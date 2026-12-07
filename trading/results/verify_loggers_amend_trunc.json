@@ -1,0 +1,88 @@
+{
+ "L_A4": {
+  "matcher": "match_controls",
+  "cuts": 12,
+  "events_checked": 5700,
+  "failed_cuts": 0,
+  "fails": []
+ },
+ "L_v0_positive_control": {
+  "matcher": "match_placebo_v0",
+  "cuts": 12,
+  "events_checked": 5700,
+  "failed_cuts": 12,
+  "fails": [
+   {
+    "cut_bar": 7027,
+    "events_full": 177,
+    "events_trunc": 177,
+    "same_events": true,
+    "events_with_different_controls": 177
+   },
+   {
+    "cut_bar": 9422,
+    "events_full": 240,
+    "events_trunc": 240,
+    "same_events": true,
+    "events_with_different_controls": 240
+   },
+   {
+    "cut_bar": 11818,
+    "events_full": 284,
+    "events_trunc": 284,
+    "same_events": true,
+    "events_with_different_controls": 277
+   },
+   {
+    "cut_bar": 14214,
+    "events_full": 345,
+    "events_trunc": 345,
+    "same_events": true,
+    "events_with_different_controls": 318
+   },
+   {
+    "cut_bar": 16609,
+    "events_full": 390,
+    "events_trunc": 390,
+    "same_events": true,
+    "events_with_different_controls": 344
+   }
+  ]
+ },
+ "G": {
+  "touches_checked": 13437,
+  "cuts": 8,
+  "failed_cuts": 0,
+  "fails": []
+ },
+ "W": {
+  "cuts": 4,
+  "failed": [],
+  "panel_rows": 120,
+  "classes_last_day": {
+   "new": 0,
+   "inactive": 5,
+   "vault": 0,
+   "mm_like": 2,
+   "basket": 1,
+   "directional": 12
+  }
+ },
+ "E2E": {
+  "gex": {
+   "numbers_compared": 436,
+   "diff_vs_truncated_folder": [],
+   "diff_vs_garbage_prices_after_cut_plus_4d": []
+  },
+  "hl": {
+   "numbers_compared": 240,
+   "diff_vs_truncated_folder": [],
+   "diff_vs_garbage_prices_after_cut_plus_4d": []
+  },
+  "liq": {
+   "numbers_compared": 112,
+   "diff_vs_truncated_folder": [],
+   "diff_vs_garbage_prices_after_cut_plus_4d": []
+  }
+ }
+}

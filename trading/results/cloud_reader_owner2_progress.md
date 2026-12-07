@@ -1,18 +1,14 @@
 # cloud_reader_owner2 progress
 
 Scratch: /tmp/claude-0/s/914018208470/scratchpad/cloud_reader_owner2/ (bin/ scripts, snap/ snapshot of deploy/sync_reports.py
-sha256 edd10bff..., journal_audit.py, tick.py; sb/ sandboxes; out/ results; corpus/ benign files)
+sha256 edd10bff..., journal_audit.py, tick.py; sb/ sandboxes; out/ results; corpus/ benign files; patched/ fixed copy)
 
-- [x] read docs + tool
-- [x] FP corpus 251 files (bin/corpus.py, bin/fp_scan.py -> out/fp_results.json, out/fp_run1.txt)
-- [x] scen1 (out/scen1.txt, scen1b.txt): 'Connection reset by peer' + next line UUID -> COMMIT_ID exit 5 (13/40 organic logs);
-      --since <code commit> -> REWRITE integrity; silent digest: 'планировщик: работает' + 'сломано: планировщик'; --again after fetch
-      uses new tip; zhao '-- --tz Europe/Chisinau' (HELP example) refused; --show-mapping -> exit 8 'FAILED (exit 0)'
-- [x] scen2 (out/scen2.txt): disabled/dormant job -> JOB_NOT_RUN exit 6; template question for cloud -> banner in 'ЧТО СЛОМАНО';
-      server-allowlisted signature -> REVOKE FIRST on 3 files (log + status/latest.md + status/daily), ack useless, secret_ok undocumented
-- [x] scen3 (out/scen3.txt): 12 tasks -> digest shows oldest 8, new blocked reply 012 not in 'сообщил', owner list cut;
-      plain `status` (digest footer advice) wipes --again baseline; cloud on another branch -> ORPHAN_REPLY x11 integrity, kept
-- [x] README audit: options/codes not documented (see report)
-- [x] fix simulation for id rules (bin/fix_sim.py): 20 -> 2 files
-- [ ] maybe: patched copy + both suites; real tick.py output
-- [ ] report trading/results/cloud_reader_owner2.md
+- [x] read docs + tool (all 3284 lines)
+- [x] FP corpus 251 files, scan + server --scan-only (out/fp_results.json, results/cloud_reader_owner2_fp_list.txt)
+- [x] scen1..scen6 end-to-end through the real sync snapshot (out/scen*.txt)
+- [x] real tick.py --status-json parsed
+- [x] README audit
+- [x] fixes F1-F8 (+F10 part) on a scratch copy: adv 23/23, author 35/36 (only the old digest wording assertion);
+      diff -> results/cloud_reader_owner2_fixes.diff; scenarios rerun on the copy (out/scen*_patched.txt)
+- [x] report results/cloud_reader_owner2.md
+- [x] structured output

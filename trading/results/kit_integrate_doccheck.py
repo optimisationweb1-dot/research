@@ -17,11 +17,21 @@ Since round 2 (trading/results/kit_round2_fix.md) it also checks the documents a
 root option, no short commit id, every clone with --no-tags, every update with the full id, the three checks
 after every pin in the runbook, systemctl show/cat only as a prohibition, --reviewed only as the owner's
 decision, the runbook's first line still DRAFT.  `--control` plants one mistake of every kind and must find all.
+
+Since round 3 (trading/results/kit_round3_fix.md, prompt v5) also: the fingerprint of the cloud signing key is the
+same in deploy/cloud_signers (computed from the key itself and written in its comment), the prompt, the runbook and
+every other document that names one; check 4 (verify-commit HEAD with deploy/cloud_signers) follows every pin of the
+clone in the runbook and in the prompt; the cloud session's rule R1 (an id only for commits it can account for, the
+exact Russian sentence for the owner) is in deploy/inbox/README.md, its owner sentence in OWNER_GUIDE.md, and the
+prompt says the cloud promises it.
 """
 from __future__ import print_function
 
+import base64
+import hashlib
 import os
 import re
+import struct
 import subprocess
 import sys
 
@@ -150,7 +160,7 @@ def consistency_problems(doc, text):
     if doc.endswith("SERVER_RUNBOOK.md"):
         if not lines or not lines[0].startswith("DRAFT"):
             out.append((doc, 1, "the first line must still start with DRAFT"))
-        # every pin of the clone is followed by the three checks of prompt section 5, step 3
+        # every pin of the clone is followed by the three checks of prompt section 5, step 3, and check 4 (round 3)
         for n, line in enumerate(lines, 1):
             if "git checkout -B claude/serene-cori-jokmev <" in line and not (lo <= n <= hi):
                 block = "\n".join(lines[n:n + 4])
@@ -158,8 +168,82 @@ def consistency_problems(doc, text):
                               "git merge-base --is-ancestor HEAD refs/remotes/origin/claude/serene-cori-jokmev"):
                     if check not in block:
                         out.append((doc, n, "the pin is not followed by the check: %s" % check))
+                if not CHECK4_RE.search("\n".join(lines[n:n + 5])):
+                    out.append((doc, n, "the pin is not followed by check 4: verify-commit HEAD with deploy/cloud_signers"))
                 if "full commit id" not in line:
                     out.append((doc, n, "the pin does not name the full commit id"))
+    return out
+
+
+# ---- round 3 (trading/results/kit_round3_fix.md): signatures and the cloud's rule R1, across documents ----------
+FP_RE = re.compile(r"SHA256:[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/=])")
+CHECK4_RE = re.compile(r'git -c gpg\.ssh\.program=ssh-keygen -c gpg\.ssh\.allowedSignersFile="\$PWD/trading/deploy/'
+                       r'cloud_signers" verify-commit HEAD')
+R1_SENTENCE = "В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся."
+R1_OWNER = "Номер защищает, только пока облачный Claude не принял в ветку чужие коммиты"
+SIGNERS = "deploy/cloud_signers"
+
+
+def key_fingerprints(text):
+    """SHA256 fingerprints of the public keys of an allowed-signers text, computed from the keys themselves."""
+    out = []
+    for line in text.splitlines():
+        toks = line.split()
+        if not toks or toks[0].startswith("#"):
+            continue
+        for i, t in enumerate(toks[:-1]):
+            if t.startswith(("ssh-", "ecdsa-", "sk-")):
+                try:
+                    blob = base64.b64decode(toks[i + 1], validate=True)
+                    n = struct.unpack(">I", blob[:4])[0]
+                    if blob[4:4 + n].decode("ascii") != t:
+                        break
+                except (ValueError, struct.error, UnicodeError):
+                    break
+                out.append("SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("="))
+                break
+    return out
+
+
+def flat(text):
+    return " ".join(text.replace("«", " ").replace("»", " ").split())
+
+
+def cross_problems(texts):
+    """texts: {path relative to trading/: text}. Rules that need more than one document."""
+    out = []
+    signers = texts.get(SIGNERS)
+    if signers is None:
+        return [(SIGNERS, 0, "the file of the pinned cloud key is missing")]
+    keys = key_fingerprints(signers)
+    if len(keys) != 1:
+        out.append((SIGNERS, 0, "deploy/cloud_signers must pin exactly one key (found %d)" % len(keys)))
+    fp = keys[0] if keys else None
+    for doc, text in sorted(texts.items()):
+        for n, line in enumerate(text.splitlines(), 1):
+            for m in FP_RE.finditer(line):
+                if fp and m.group(0) != fp:
+                    out.append((doc, n, "fingerprint %s... differs from the key in deploy/cloud_signers" % m.group(0)[:16]))
+    for doc in (SIGNERS, "deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md", "deploy/inbox/README.md",
+                "deploy/OWNER_GUIDE.md"):
+        if fp and fp not in texts.get(doc, ""):
+            out.append((doc, 0, "the fingerprint of the pinned cloud key is not written here"))
+    prompt = texts.get("deploy/SERVER_PROMPT.md", "")
+    plines = prompt.splitlines()
+    pins = [n for n, l in enumerate(plines, 1) if "git checkout -B claude/serene-cori-jokmev <" in l]
+    if not pins:
+        out.append(("deploy/SERVER_PROMPT.md", 0, "the prompt has no pin of the clone"))
+    for n in pins:
+        if not CHECK4_RE.search("\n".join(plines[n:n + 12])):
+            out.append(("deploy/SERVER_PROMPT.md", n, "the pin is not followed by check 4: verify-commit HEAD with deploy/cloud_signers"))
+    if R1_SENTENCE not in flat(texts.get("deploy/inbox/README.md", "")):
+        out.append(("deploy/inbox/README.md", 0, "the cloud rule R1 (its exact sentence for the owner) is missing"))
+    if "%G?" not in texts.get("deploy/inbox/README.md", "") or "cloud_signers" not in texts.get("deploy/inbox/README.md", ""):
+        out.append(("deploy/inbox/README.md", 0, "the cloud rule R1 does not list the commits with their signatures"))
+    if R1_OWNER not in flat(texts.get("deploy/OWNER_GUIDE.md", "")):
+        out.append(("deploy/OWNER_GUIDE.md", 0, "the owner sentence of R1 is missing (section 8, risk 1)"))
+    if R1_SENTENCE not in flat(prompt) or "inbox/README.md`," not in prompt:
+        out.append(("deploy/SERVER_PROMPT.md", 0, "the prompt does not tell the server Claude what the cloud promises (R1)"))
     return out
 
 
@@ -176,12 +260,48 @@ git rev-parse HEAD
 """
 
 
+def read_texts():
+    texts = {}
+    for doc in DOCS + [SIGNERS]:
+        path = os.path.join(TRADING, doc)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                texts[doc] = f.read()
+    return texts
+
+
 def control():
-    """Plant one mistake of every kind in a fake runbook: each must be found."""
+    """Plant one mistake of every kind in a fake runbook (and, for the round-3 rules, in copies of the real documents
+    held in memory): each must be found."""
     found = consistency_problems("deploy/SERVER_RUNBOOK.md", "\n\n\n" + CONTROL)
     kinds = ["root option", "update without the full id", "short commit id", "git clone without --no-tags",
              "systemctl show/cat outside", "--reviewed without", "user name command", "the first line must",
-             "not followed by the check: git tag -l", "does not name the full commit id"]
+             "not followed by the check: git tag -l", "does not name the full commit id",
+             "not followed by check 4"]
+    real = read_texts()
+    other_fp = "SHA256:" + "Q" * 43
+
+    def planted(doc, change):
+        texts = dict(real)
+        texts[doc] = change(texts.get(doc, ""))
+        return cross_problems(texts)
+    plants = [
+        ("fingerprint", "differs from the key", planted("deploy/SERVER_RUNBOOK.md", lambda t: t + "\nkey " + other_fp + "\n")),
+        ("fingerprint", "not written here", planted("deploy/SERVER_PROMPT.md", lambda t: FP_RE.sub("SHA256:(removed)", t))),
+        ("pinned key", "must pin exactly one key", planted(SIGNERS, lambda t: "\n".join(l for l in t.splitlines()
+                                                                                         if l.startswith("#")))),
+        ("prompt check 4", "not followed by check 4", planted("deploy/SERVER_PROMPT.md",
+                                                              lambda t: t.replace("verify-commit HEAD", "log -1"))),
+        ("R1 inbox", "cloud rule R1 (its exact sentence", planted("deploy/inbox/README.md",
+                                                                  lambda t: t.replace("не от меня", "не мои"))),
+        ("R1 owner", "owner sentence of R1", planted("deploy/OWNER_GUIDE.md",
+                                                     lambda t: t.replace("Номер защищает, только", "Номер защищает"))),
+        ("R1 prompt", "what the cloud promises", planted("deploy/SERVER_PROMPT.md",
+                                                         lambda t: t.replace("Сервер не обновляйте", "Не обновляйте"))),
+    ]
+    for _name, kind, problems in plants:
+        kinds.append(kind)
+        found += [p for p in problems if kind in p[2]]
     missed = [k for k in kinds if not any(k in what for _d, _n, what in found)]
     print("control: %d of %d planted mistakes found%s" % (len(kinds) - len(missed), len(kinds),
                                                          ("; MISSED: " + ", ".join(missed)) if missed else ""))
@@ -249,6 +369,8 @@ def main():
         cons = consistency_problems(doc, text)
         checked += 1
         problems.extend(cons)
+    problems.extend(cross_problems(read_texts()))
+    checked += 1
     for doc in DOCS:
         print("%-40s %3d flag mention(s) checked" % (doc, per_doc.get(doc, 0)))
     print("%d mention(s) of flags, files and modules checked; %d problem(s)" % (checked, len(problems)))

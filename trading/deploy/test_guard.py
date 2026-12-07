@@ -515,6 +515,11 @@ HOSTILE_FILES = [
     ("", {}, "no tool name"),
     (None, {}, "no tool name"),
     ("bash", {"command": "ls"}, "lower-case tool name is not the Bash tool"),
+    # round 3, recheck_operator L2: install.sh --cron / --uninstall save the previous crontab here; in case A it holds
+    # the old bot's cron line, with its token if it carries one
+    ("Read", {"file_path": "live/state/tick/crontab.backup.20261207T101500Z"}, "copy of the previous crontab"),
+    ("Read", {"file_path": "live/state/tick/CRONTAB.backup.x"}, "the same, other case"),
+    ("Grep", {"pattern": "TOKEN", "path": "live/state/tick"}, "search where the crontab copies are"),
 ]
 
 # ------------------------------------------------------------------------------------------------------
@@ -628,6 +633,7 @@ class Fixture(unittest.TestCase):
             "live/state/inbox_agent/guard.log": "", "live/state/state_paper.json": "{}",
             "live/state/_sync/worktree/.git": "gitdir: x\n", "live/state/outbox/a.md": "x",
             "live/state/outbox/inbox/002-x-reply.md": "x", ".venv/bin/python": "",
+            "live/state/tick/crontab.backup.20261207T101500Z": "@reboot ZHAO_TOKEN=%s /opt/zhao/run.sh\n" % FAKE_KEY,
         }
         for rel, text in files.items():
             with open(os.path.join(t, rel), "w") as f:
@@ -1247,6 +1253,35 @@ class Wrapper(unittest.TestCase):
         self.refused("is a symbolic link")
         self.assertEqual(os.stat(elsewhere).st_mode & 0o777, 0o755)        # the link target was not re-moded
         self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_a_listed_secret_file_the_kit_user_can_read_keeps_level_2_off(self):
+        # recheck_operator L4 (07.12.2026): in case A the kit user can read the old bot's keys (runbook 6, point 1).
+        # The wrapper checks it itself: a file of deploy/secret_files.local other than live/.env that this user can
+        # read means no unattended run, also for --dry-run.
+        bot = os.path.join(self.tmp, "zhao-bot")
+        os.makedirs(bot)
+        os.chmod(bot, 0o755)
+        keyfile = os.path.join(bot, ".env")
+        with open(keyfile, "w") as f:
+            f.write("BYBIT_SECRET=%s\n" % FAKE_SECRET)
+        os.chmod(keyfile, 0o644)
+        if self.uid:
+            for x in (bot, keyfile):
+                os.lchown(x, self.uid, self.uid)
+        for listing in ("# the old bot\n%s\nlive/.env\n" % keyfile, "%s/.e*\n" % bot):
+            with self.subTest(listing=listing):
+                self.write("trading/deploy/secret_files.local", listing)
+                self.refused("can read %s" % keyfile)
+                rc, out = self.agent("--dry-run")
+                self.assertEqual(rc, 1, out)
+                self.assertIn("can read", out)
+                self.assertNotIn(FAKE_SECRET, out)
+        # only live/.env (the kit's own file), a path that does not exist, a file this user cannot read: level 2 runs
+        os.chmod(keyfile, 0o000)
+        self.write("trading/deploy/secret_files.local", "live/.env\n%s\n%s/missing.env\n" % (keyfile, bot))
+        rc, out = self.agent()
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("can read", out)
 
     def test_server_settings_that_came_from_git_are_refused(self):
         self.git("-C", self.root, "add", "-f", "trading/deploy/server.env")

@@ -89,6 +89,35 @@ if [ -n "$odd" ]; then
   exit 1
 fi
 "$PY" -I deploy/headless/guard.py --self-test >/dev/null 2>&1 || { say "guard self-test failed; not running"; exit 1; }
+# the kit user must not be able to read the old bot's keys (runbook, section 6, point 1; round 3, recheck_operator L4):
+# every file of deploy/secret_files.local other than live/.env (the kit's own file) must be unreadable for this user.
+# Globs and ~ are expanded as by the secret scan; a path that does not exist is left to the scan (exit 4 there).
+readable="$("$PY" -I - "$trading" <<'PY' 2>/dev/null
+import glob, os, re, sys
+trading = sys.argv[1]
+own = {os.path.realpath(os.path.join(trading, "live", ".env"))}
+try:
+    lines = open(os.path.join(trading, "deploy", "secret_files.local"), encoding="utf-8", errors="replace").read().splitlines()
+except OSError:
+    lines = []
+for line in lines:
+    line = line.strip()
+    if not line or line.startswith("#"):
+        continue
+    pat = os.path.expanduser(line)
+    if not os.path.isabs(pat):
+        pat = os.path.join(trading, pat)
+    for p in (sorted(glob.glob(pat)) if re.search(r"[*?\[]", pat) else [pat]):
+        if os.path.isfile(p) and os.path.realpath(p) not in own and os.access(p, os.R_OK):
+            print(p)
+            sys.exit(0)
+PY
+)"
+if [ -n "$readable" ]; then
+  say "this user can read $(printf '%s' "$readable" | tr -c 'A-Za-z0-9._/~+@=:,\n-' '?' | head -c 200), a secret file listed in deploy/secret_files.local; refusing."
+  say "Level 2 needs a kit user that cannot read the old bot's keys (deploy/SERVER_RUNBOOK.md, section 6, point 1). Tell the owner."
+  exit 1
+fi
 
 # --- settings: deploy/server.env only -------------------------------------------------------------------
 CLAUDE_BIN_CFG=""; MODEL=""; MAX_TURNS=40; MAX_RUNS=6; TIMEOUT_S=1200; PASS_ENV=()

@@ -44,5 +44,7 @@
 - [ ] power study in progress (~32 s/dataset, 72 datasets); report draft being written
 - [x] report draft results/loggers_amend.md written (power table placeholder); classify_asof memory tweak (int32/float32);
       run_all: no secondary reads when secondary=False. Fast tests pass. Waiting for power study (ETA ~11:25 UTC).
-- [ ] NEXT: fill power table, rerun full test suite on final code, final run_all empty + small, StructuredOutput
+- [x] power table filled (11:25 UTC); final test suite passed earlier on final code (3m24s); run_all empty + small OK
+- [ ] NEXT: StructuredOutput
 - power study 36/72 at 11:04 UTC
+- [x] DONE 11:26 UTC: report results/loggers_amend.md complete

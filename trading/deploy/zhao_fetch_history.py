@@ -1269,8 +1269,9 @@ def key_policy(info, args):
                         "--allow-unverified-key was given. This tool only sends allowlisted GET requests.")
         else:
             ok = False
-            msgs.append("REFUSED: the permissions of this key cannot be verified. If you checked in the exchange's "
-                        "web page that the key is read-only, repeat with --allow-unverified-key.")
+            msgs.append("REFUSED: the permissions of this key cannot be verified. The OWNER checks the key in the "
+                        "exchange's web page; only after his explicit yes in this session repeat with "
+                        "--allow-unverified-key (deploy/SERVER_RUNBOOK.md, section 11, D10).")
     else:
         if info.can_withdraw:
             if args.allow_trading_key and args.allow_withdraw_key:
@@ -1278,16 +1279,18 @@ def key_policy(info, args):
                             "--allow-withdraw-key were both given. A key like this should not exist on a server.")
             else:
                 ok = False
-                msgs.append("REFUSED: this key can WITHDRAW funds. Create a read-only key instead. (Owner's "
-                            "explicit override: --allow-trading-key together with --allow-withdraw-key.)")
+                msgs.append("REFUSED: this key can WITHDRAW funds. The owner creates a read-only key instead. "
+                            "(--allow-trading-key and --allow-withdraw-key are not for the owner's server (server "
+                            "prompt, phase 1).)")
         elif info.can_trade or info.can_transfer:
             if args.allow_trading_key:
                 msgs.append("WARNING: this key can %s. Continuing because --allow-trading-key was given. This tool "
                             "only sends allowlisted GET requests." % ("TRADE" if info.can_trade else "TRANSFER funds"))
             else:
                 ok = False
-                msgs.append("REFUSED: this key can %s. Create a read-only key instead. (Owner's explicit override: "
-                            "--allow-trading-key.)" % ("TRADE" if info.can_trade else "TRANSFER funds"))
+                msgs.append("REFUSED: this key can %s. The owner creates a read-only key instead. (--allow-trading-key "
+                            "is not for the owner's server (server prompt, phase 1).)"
+                            % ("TRADE" if info.can_trade else "TRANSFER funds"))
         else:
             msgs.append("OK: the exchange reports this key as read-only.")
     if info.ip_bound is False:
@@ -2533,12 +2536,16 @@ def build_parser():
     m.add_argument("--dry-run", action="store_true", help="print the exact list of calls and stop: no network, no key")
     m.add_argument("--public-check", action="store_true", help="one public call without a key, through the same guard")
     m.add_argument("--check-key", action="store_true", help="only ask the exchange what this key may do, then stop")
-    o = p.add_argument_group("the owner's explicit overrides")
-    o.add_argument("--allow-trading-key", action="store_true", help="continue with a key that can trade or transfer")
-    o.add_argument("--allow-withdraw-key", action="store_true", help="together with --allow-trading-key: continue with a "
-                                                                    "key that can withdraw")
-    o.add_argument("--allow-unverified-key", action="store_true", help="continue when the exchange offers no way to check "
-                                                                      "the key's permissions (Bitunix)")
+    o = p.add_argument_group("overrides (server prompt, phase 1; runbook, section 11, D10)")
+    o.add_argument("--allow-trading-key", action="store_true", help="never on the owner's server (server prompt, phase 1). "
+                                                                   "Continue with a key that can trade or transfer")
+    o.add_argument("--allow-withdraw-key", action="store_true", help="never on the owner's server (server prompt, phase "
+                                                                    "1). Together with --allow-trading-key: continue "
+                                                                    "with a key that can withdraw")
+    o.add_argument("--allow-unverified-key", action="store_true", help="Bitunix only (no way to check a key's "
+                                                                      "permissions there), and only after the owner's "
+                                                                      "explicit yes in this session (runbook, section "
+                                                                      "11, D10)")
     o.add_argument("--allow-env-proxy", action="store_true", help="only with --public-check: use the proxy of the "
                                                                   "environment. A run with a key never uses a proxy")
     r = p.add_argument_group("what to fetch")

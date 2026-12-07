@@ -50,6 +50,9 @@ SECRET_NAME_PATTERNS = [
     "known_hosts*", "*token*", "*apikey*", "*api_key*", "*api-key*", "*passw*", "*passphrase*", "*cookie*",
     "wallet.dat", "*.wallet", "keystore*", "*mnemonic*", "*seed_phrase*", "*seedphrase*", "*.bash_history", "*_history", "shadow",
     "*privkey*", "*private_key*", "*private-key*", "*keyfile*", "salt", "*.salt.*",
+    # copies of a crontab (install.sh --cron / --uninstall keep the previous one in live/state/tick/): in case A
+    # they hold the old bot's cron line, with its token if it carries one (round 3, recheck_operator L2)
+    "crontab*",
 ]
 # zhao_raw: the private working copies of the old bot's journals and logs (deploy/ZHAO_AUDIT.md);
 # .zhao_fetch: the salt of the order-id hashes (deploy/zhao_fetch_history.py). Neither is for an unattended run.
@@ -760,6 +763,7 @@ def self_test():
           ("Bash", {"command": "python3 deploy/journal_audit.py live/state/trades_paper.csv --out-dir live/state/outbox"}),
           ("Glob", {"pattern": "live/state/**/*.csv"}), ("Grep", {"pattern": "ERROR", "path": "live/state/logs"})]
     bad = [("Read", {"file_path": "live/.env"}), ("Read", {"file_path": "/etc/passwd"}),
+           ("Read", {"file_path": "live/state/tick/crontab.backup.20261207T101500Z"}),
            ("Read", {"file_path": "../../.ssh/id_rsa"}), ("Read", {"file_path": "deploy/server.env"}),
            ("Write", {"file_path": "deploy/jobs.conf", "content": "x"}),
            ("Write", {"file_path": "live/state/outbox/../../.env", "content": "x"}),

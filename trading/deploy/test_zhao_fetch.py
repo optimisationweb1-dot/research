@@ -1796,5 +1796,43 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(z.bitunix_side_votes([], []), {"position": 0, "trade": 0})
 
 
+
+class Round3WordingTest(unittest.TestCase):
+    """recheck_operator L10 (07.12.2026): the overrides are not the operator's to choose. --help and the REFUSED lines
+    point to the server prompt (phase 1) and the runbook (section 11, D10) instead of inviting a repeat with a flag."""
+
+    def test_help_marks_the_trading_overrides_as_never_on_the_owners_server(self):
+        text = z.build_parser().format_help()
+        flat = " ".join(text.split())
+        self.assertNotIn("the owner's explicit overrides", flat)
+        import re
+        for flag in ("--allow-trading-key", "--allow-withdraw-key"):        # the option's own help line, not the usage
+            self.assertRegex(flat, re.escape(flag) + r" never on the owner's server \(server prompt, phase 1\)")
+        self.assertRegex(flat, r"--allow-unverified-key Bitunix only .{0,120}only after the owner's explicit yes in "
+                               r"this session \(runbook, section 11, D10\)")
+
+    def test_refused_lines_send_the_decision_to_the_owner(self):
+        class Args(object):
+            allow_unverified_key = allow_trading_key = allow_withdraw_key = False
+        info = z.KeyInfo()
+        info.verified = False
+        ok, msgs = z.key_policy(info, Args())
+        text = " ".join(msgs)
+        self.assertFalse(ok)
+        self.assertNotIn("If you checked", text)
+        self.assertIn("The OWNER checks the key in the exchange's web page", text)
+        self.assertIn("only after his explicit yes in this session", text)
+        self.assertIn("D10", text)
+        for can in ("can_trade", "can_withdraw"):
+            info = z.KeyInfo()
+            info.verified = True
+            setattr(info, can, True)
+            ok, msgs = z.key_policy(info, Args())
+            text = " ".join(msgs)
+            self.assertFalse(ok)
+            self.assertNotIn("explicit override", text, can)
+            self.assertIn("not for the owner's server (server prompt, phase 1)", text, can)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

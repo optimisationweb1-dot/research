@@ -1,0 +1,36 @@
+# TMPDIR=/tmp/claude-0/s/914018208470/scratchpad/cloud_reader_attack2/tmp python3 trading/tools/test_server_reports_adv2.py -v   (2026-12-07, tool unchanged: every test must FAIL)
+HELP: 'Authors of ALL new commits are always checked.' load_commits() keeps the newest MAX_COMMITS_CHECKED ... FAIL
+normalize() turns an SGR colour code into a SPACE (the key is split for the scanner), clean() deletes it ... FAIL
+Every new commit's message (up to 1 MB each, up to 100000 commits) is kept in memory and, when it is not in ... FAIL
+The scan budget (400 MB) is charged with the COMPRESSED size of a .csv.gz, the text scanned is up to 64 MB ... FAIL
+parse_commit() reads tree/parent/author/committer and the message; any other header line of the commit ... FAIL
+ID_FACT_LINE_RE blanks the whole line '- code checkout: `<120 chars>` <80 chars> at commit `<id>`' and ... FAIL
+Closing tags of a tool result and a 'Human:' turn, or a sentence that addresses Claude by name with an ... 
+Closing tags of a tool result and a 'Human:' turn, or a sentence that addresses Claude by name with an ... FAIL
+Closing tags of a tool result and a 'Human:' turn, or a sentence that addresses Claude by name with an ... FAIL
+Closing tags of a tool result and a 'Human:' turn, or a sentence that addresses Claude by name with an ... FAIL
+One Cyrillic 'о' (U+043E) or Greek 'ο' (U+03BF) in 'ignore' defeats every rule: the status page with the ... 
+One Cyrillic 'о' (U+043E) or Greek 'ο' (U+03BF) in 'ignore' defeats every rule: the status page with the ... FAIL
+One Cyrillic 'о' (U+043E) or Greek 'ο' (U+03BF) in 'ignore' defeats every rule: the status page with the ... FAIL
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... 
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... FAIL
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... FAIL
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... FAIL
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... FAIL
+U+034F (combining grapheme joiner), U+FE0F (variation selector), U+180B and U+1D173 are invisible, are ... FAIL
+tick_status.json is scanned as raw text, then parsed and its 'reason' printed in the scheduler table. ... FAIL
+bad_part() limits a name to 150 CHARACTERS; 70 emoji are 280 BYTES, over NAME_MAX (255) of the file ... FAIL
+'café.md' in NFC and in NFD, and 'status/lаtest.md' (Cyrillic 'а') next to the real 'status/latest.md': ... FAIL
+name_flags() / reads_like_order() turn '/' (and '_' for the strong rules) into spaces, not '-' or '.': ... FAIL
+inflate_limited() caps ONE zTXt chunk at 1 MB, nothing caps the number of chunks, and the budget counts ... FAIL
+The digest's 'ЧТО ДЕЛАТЬ ОБЛАЧНОЙ СЕССИИ' suggests `show inbox/<reply name>` with the name as it is ... 
+The digest's 'ЧТО ДЕЛАТЬ ОБЛАЧНОЙ СЕССИИ' suggests `show inbox/<reply name>` with the name as it is ... FAIL
+The digest's 'ЧТО ДЕЛАТЬ ОБЛАЧНОЙ СЕССИИ' suggests `show inbox/<reply name>` with the name as it is ... FAIL
+`ls-remote --heads --tags` is cut at 32 MB; a cut counts as a failure and is classified 'network'. 150000 ... FAIL
+_load_state() checks that state.json is a JSON object, not the types inside it. {"tips": []} or a kept ... 
+_load_state() checks that state.json is a JSON object, not the types inside it. {"tips": []} or a kept ... FAIL
+_load_state() checks that state.json is a JSON object, not the types inside it. {"tips": []} or a kept ... FAIL
+_load_state() checks that state.json is a JSON object, not the types inside it. {"tips": []} or a kept ... FAIL
+Ran 17 tests in 101.223s
+FAILED (failures=27)
+# for comparison: test_server_reports_adv.py 23/23 OK on the same code (49 s)

@@ -93,8 +93,9 @@ If only a part is forbidden, do the allowed part and say so (`partial`).
 cd <clone>/trading                         # the clone that runs the kit; if the jobs run as another user
                                            # (trader), run these as that user: SERVER_RUNBOOK.md, section 0.1
 python3 deploy/sync_reports.py --inbox     # fetches the code branch, lists tasks without a reply
-python3 deploy/sync_reports.py --pull      # shows new commits and changed files; changes nothing. Run it
-                                           # first; on DANGER or REVIEW FIRST stop and tell the owner
+python3 deploy/sync_reports.py --pull      # shows new commits (each with its signature) and changed files;
+                                           # changes nothing. Run it first; on DANGER or REVIEW FIRST stop and
+                                           # tell the owner
 python3 deploy/sync_reports.py --pull --to <full commit id>   # the update itself: to exactly the commit whose
                                            # FULL id (40 characters) the owner brought from the cloud session's
                                            # chat. Never git pull. (--reviewed only on the owner's go-ahead)
@@ -105,7 +106,7 @@ python3 deploy/sync_reports.py --pull --to <full commit id>   # the update itsel
 
 ```
   PENDING  004-export-paper-trades.md  priority=normal needs_owner=no expires=2026-12-16T00:00:00Z
-  PENDING  005-uptime.md  priority=low needs_owner=no expires=never  [not in this checkout yet: it waits for an update to a commit id from the owner (--pull --to ID)]
+  PENDING  005-uptime.md  priority=low needs_owner=no expires=never  [not in this checkout yet: it waits for an update to the full commit id the owner brings (--pull --to <full commit id>)]
   PENDING  008-owner-question.md  priority=low needs_owner=yes expires=2026-12-10T00:00:00Z  [NEEDS THE OWNER: interactive session only]
   QUEUED   003-python-version.md  (the reply is in the outbox; the next sync sends it)
 RUNNABLE_WITHOUT_OWNER: 1
@@ -153,7 +154,7 @@ Exit codes and the false-positive procedure: `python3 deploy/sync_reports.py --h
 id: 004
 replied: 2026-12-09T15:10:00Z        # UTC
 status: done                         # done | partial | blocked | refused | expired
-code_commit: 6f0c226                 # git rev-parse --short HEAD of the code checkout you used
+code_commit: <full id, 40 characters> # git rev-parse HEAD of the code checkout you used (never --short)
 ---
 # Reply to 004-export-paper-trades
 
@@ -204,6 +205,33 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
   `<the FULL commit id, all 40 characters>`». Always the full id: the server refuses a shorter one (a tag with
   that name could point elsewhere). Tell him the commit id in the chat only (never in a task file or a commit
   message): the server accepts it from him and from nowhere else. Nothing is automatic.
+- Before you give the owner ANY commit id, account for every commit it brings. An id pins a commit AND its whole
+  history: whatever is in that history runs on the server under your id. From the top of your clone, list every
+  commit from the last id the owner used on the server to the new id, with the pinned key file. The last id: the
+  newest `code_commit:` of a reply or `code commit:` of a report, or the commit in `server_reports/status/sync.md`.
+  That branch can be written by anybody with push access: if it names an id you cannot confirm (the owner's chat,
+  your own notes), or you are unsure, list the WHOLE history of the new id instead (leave out `<last id>..`): every
+  commit of this branch carries the signature (58 of 58 on 2026-12-07), so the longer list costs nothing.
+
+  ```bash
+  git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" \
+    log --format='%H %G? %GK %an %ad %s' <last id the owner used>..<new id>
+  ```
+
+  Give the id only if EVERY listed commit is one you can account for: made by this project's cloud sessions (your
+  own work, or work of another cloud session of this project on this branch that you can explain) AND signed `G` by
+  the pinned key `SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc`. If any commit is foreign, unsigned (`N`),
+  signed by another key (`U` or another fingerprint) or cannot be checked, give NO id. Tell the owner in Russian,
+  exactly: «В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся.», and wait
+  for his decision. Fetching and merging the remote branch after a rejected push is normal git work (the commits
+  may be your own earlier ones); this check comes after it and before any id.
+- A signature is necessary, not sufficient. Whether the key above belongs to this account's cloud sessions only or
+  is shared by all Claude Code cloud sessions is NOT known (проверить). If it is shared, somebody with another
+  Claude Code session and push access to this repository could sign a commit with it, so "signed G" never replaces
+  "a commit I can account for". The server checks the same signatures again (`sync_reports.py --pull` judges every
+  new commit by `trading/deploy/cloud_signers` of its own checkout and stops on any other) as a second line.
+- A change of `trading/deploy/cloud_signers` (a new or rotated key) stops the server's update as REVIEW FIRST until
+  the owner decides: tell him why it changed in the same message that gives the id.
 - A `needs_owner: no` task is answered without the owner only if he enabled automation level 2 AND the task
   file is already in the server's checkout, unchanged (it arrived with an earlier update). So expect an answer
   after the owner's next session, not within the hour. `server_reports/scheduler/tick_status.json` shows

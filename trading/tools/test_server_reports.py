@@ -34,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 # SERVER_REPORTS_TOOL_UNDER_TEST: run the same tests against a modified copy (mutation check of the tests)
 TOOL = os.environ.get("SERVER_REPORTS_TOOL_UNDER_TEST") or os.path.join(HERE, "server_reports.py")
-SYNC = os.path.join(os.path.dirname(HERE), "deploy", "sync_reports.py")
+SYNC = os.environ.get("SERVER_REPORTS_SYNC_UNDER_TEST") or os.path.join(os.path.dirname(HERE), "deploy", "sync_reports.py")
 FIXTURES = os.path.join(os.path.dirname(HERE), "deploy", "fixtures")
 CODE_BRANCH = "claude/serene-cori-jokmev"
 NOW = "2026-12-07T10:00:00Z"
@@ -418,7 +418,7 @@ class Genuine(Base):
         self.assertTrue(doc["scheduler"]["alive"])
         self.assertEqual(doc["scheduler"]["failing"], [])
         self.assertEqual(doc["scheduler"]["off_by_design"], ["inbox_agent"])
-        self.assertEqual(doc["sync_note"]["code_commit"], sb.code_commit[:12])
+        self.assertTrue(sb.code_commit.startswith(doc["sync_note"]["code_commit"]))   # 12 or 40 characters
         self.assertTrue(doc["sync_note"]["code_commit_known"])
         self.assertFalse(doc["sync_note"]["scan_blind"])
         tasks = dict((t["num"], t) for t in doc["inbox"]["tasks"])
@@ -550,7 +550,7 @@ class Genuine(Base):
         lines = r[1].rstrip("\n").splitlines()
         self.assertLessEqual(len(lines), 61, r[1])                   # 60 lines + the path of the JSON file
         for want in ("ДАЙДЖЕСТ СЕРВЕРА", "ЧТО СООБЩИЛ СЕРВЕР", "ЧТО СЛОМАНО", "ЧТО ДЕЛАТЬ ОБЛАЧНОЙ СЕССИИ",
-                     "ЧТО РЕШИТЬ ВЛАДЕЛЬЦУ", "задачи падают: paper_tsmom", "задача 001: ответ done",
+                     "ЧТО РЕШИТЬ ВЛАДЕЛЬЦУ", "задачи падают: paper_tsmom", "задача 001: НОВЫЙ ответ, статус «выполнена»",
                      "задача 001: в ответе 1 вопрос(ов) к владельцу"):
             self.assertIn(want, r[1])
         path = lines[-1].split("JSON: ", 1)[1]

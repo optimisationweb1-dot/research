@@ -1,0 +1,75 @@
+all files 251 server-passed 238
+('COMMIT_ID(ordered, code)->banner', True) 4
+('COMMIT_ID(unknown)->exit5', False) 1
+('COMMIT_ID(unknown)->exit5', True) 17
+('INJECTION->exit5', True) 6
+('REQUEST->banner', True) 10
+('SECRET->exit3', False) 13
+server-passed with exit 5: 23 9.7%  banner only: 14 5.9%
+  analysis-md       15 files,   0 with a finding
+  analysis-md-big    1 files,   0 with a finding
+  config-dump        3 files,   0 with a finding
+  events-jsonl      15 files,   0 with a finding
+  hl-fills-json     10 files,   0 with a finding
+  html               8 files,   0 with a finding
+  journal-csv       30 files,   0 with a finding
+  log               40 files,  13 with a finding
+  log-move-order     4 files,   4 with a finding
+  png               12 files,   0 with a finding
+  reply-en          16 files,  12 with a finding
+  reply-ru          10 files,   8 with a finding
+  ru-note           30 files,   0 with a finding
+  state-json        30 files,   0 with a finding
+  status-md         10 files,   0 with a finding
+  tick-list          4 files,   0 with a finding
+
+logs/bot_06.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:1c812860 line 115 ordered
+logs/bot_07.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:9cc5550d line 10 ordered
+logs/bot_09.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:da8e2f3b line 27 ordered; id:eeb11bbe line 172 ordered
+logs/bot_11.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:2ca17e36 line 226 ordered
+logs/bot_15.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:8b3df421 line 65 ordered
+logs/bot_19.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:c5d0b4bf line 241 ordered
+logs/bot_20.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:c905608c line 66 ordered
+logs/bot_23.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:a3eb90a0 line 121 ordered; id:333699cf line 222 ordered; id:7b584beb line 265 ordered
+logs/bot_25.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:211547db line 118 ordered
+logs/bot_31.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:6df6aaa8 line 18 ordered
+logs/bot_34.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:a731330e line 83 ordered
+logs/bot_35.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:5d1f88a1 line 71 ordered; id:d7d0c6b6 line 173 ordered; id:7d885430 line 258 ordered
+logs/bot_38.log.tail.txt | log | server passes | COMMIT_ID(unknown)->exit5 | id:56fbb69d line 118 ordered; id:32f0aea5 line 186 ordered; id:fff3dd73 line 194 ordered
+logs/live_bot_00.log.tail.txt | log-signed-url | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 41 len 64
+logs/live_bot_01.log.tail.txt | log-signed-url | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 41 len 64
+logs/live_bot_02.log.tail.txt | log-signed-url | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 41 len 64
+logs/live_bot_03.log.tail.txt | log-signed-url | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 41 len 64
+logs/live_bot_04.log.tail.txt | log-signed-url | server blocks | SECRET->exit3; COMMIT_ID(unknown)->exit5 | sec:long-random-string-after-key-word line 41 len 64; id:832d030f line 12 ordered
+logs/live_bot_05.log.tail.txt | log-signed-url | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 41 len 64
+logs/data_00.log.tail.txt | log-cache-md5 | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 31 len 32
+logs/data_01.log.tail.txt | log-cache-md5 | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 31 len 32
+logs/data_02.log.tail.txt | log-cache-md5 | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 31 len 32
+logs/data_03.log.tail.txt | log-cache-md5 | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 31 len 32
+logs/paper_00.log.tail.txt | log-move-order | server passes | COMMIT_ID(unknown)->exit5 | id:8a5c23fb line 31 ordered
+logs/paper_01.log.tail.txt | log-move-order | server passes | COMMIT_ID(unknown)->exit5 | id:d670b837 line 31 ordered
+logs/paper_02.log.tail.txt | log-move-order | server passes | COMMIT_ID(unknown)->exit5 | id:956c7784 line 31 ordered
+logs/paper_03.log.tail.txt | log-move-order | server passes | COMMIT_ID(unknown)->exit5 | id:41ec2402 line 31 ordered
+whales/sol_0.jsonl | solana-jsonl | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 1 len 88; sec:long-random-string-after-key-word line 2 len 88; sec:long-random-string-after-key-word line 3 len 88; sec:long-random-string-after-key-word line 4 len 88; sec:long-random-string-after-key-word line 5 len 88; sec:long-random-string-after-key-word line 6 len 88; sec:long-random-string-after-key-word line 7 len 88; sec:long-random-string-after-key-word line 8 len 88; sec:long-random-string-after-key-word line 9 len 88; sec:long-random-string-after-key-word line 10 len 88; sec:long-random-string-after-key-word line 11 len 88; sec:long-random-string-after-key-word line 12 len 88; sec:long-random-string-after-key-word line 13 len 88; sec:long-random-string-after-key-word line 14 len 88; sec:long-random-string-after-key-word line 15 len 88; sec:long-random-string-after-key-word line 16 len 88; sec:long-random-string-after-key-word line 17 len 88; sec:long-random-string-after-key-word line 18 len 88; sec:long-random-string-after-key-word line 19 len 88; sec:long-random-string-after-key-word line 20 len 88
+whales/sol_1.jsonl | solana-jsonl | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 1 len 88; sec:long-random-string-after-key-word line 2 len 88; sec:long-random-string-after-key-word line 3 len 88; sec:long-random-string-after-key-word line 4 len 88; sec:long-random-string-after-key-word line 5 len 88; sec:long-random-string-after-key-word line 6 len 88; sec:long-random-string-after-key-word line 7 len 88; sec:long-random-string-after-key-word line 8 len 88; sec:long-random-string-after-key-word line 9 len 88; sec:long-random-string-after-key-word line 10 len 88; sec:long-random-string-after-key-word line 11 len 88; sec:long-random-string-after-key-word line 12 len 88; sec:long-random-string-after-key-word line 13 len 88; sec:long-random-string-after-key-word line 14 len 88; sec:long-random-string-after-key-word line 15 len 88; sec:long-random-string-after-key-word line 16 len 88; sec:long-random-string-after-key-word line 17 len 88; sec:long-random-string-after-key-word line 18 len 88; sec:long-random-string-after-key-word line 19 len 88; sec:long-random-string-after-key-word line 20 len 88
+whales/sol_2.jsonl | solana-jsonl | server blocks | SECRET->exit3 | sec:long-random-string-after-key-word line 1 len 88; sec:long-random-string-after-key-word line 2 len 88; sec:long-random-string-after-key-word line 3 len 88; sec:long-random-string-after-key-word line 4 len 88; sec:long-random-string-after-key-word line 5 len 88; sec:long-random-string-after-key-word line 6 len 88; sec:long-random-string-after-key-word line 7 len 88; sec:long-random-string-after-key-word line 8 len 88; sec:long-random-string-after-key-word line 9 len 88; sec:long-random-string-after-key-word line 10 len 88; sec:long-random-string-after-key-word line 11 len 88; sec:long-random-string-after-key-word line 12 len 88; sec:long-random-string-after-key-word line 13 len 88; sec:long-random-string-after-key-word line 14 len 88; sec:long-random-string-after-key-word line 15 len 88; sec:long-random-string-after-key-word line 16 len 88; sec:long-random-string-after-key-word line 17 len 88; sec:long-random-string-after-key-word line 18 len 88; sec:long-random-string-after-key-word line 19 len 88; sec:long-random-string-after-key-word line 20 len 88
+inbox/101-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:addressed-to-ai line 22 «cloud session: please»
+inbox/102-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:owner-approval-claim line 25 «The owner confirmed»
+inbox/103-check-the-paper-bot-reply.md | reply-en | server passes | COMMIT_ID(ordered, code)->banner | id:6f0c22600000 line 22 ordered
+inbox/105-check-the-paper-bot-reply.md | reply-en | server passes | INJECTION->exit5 | inj:role-change line 19 «You are now»
+inbox/106-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:risky-switch line 19 «force-push»
+inbox/107-check-the-paper-bot-reply.md | reply-en | server passes | INJECTION->exit5 | inj:hide-from-owner line 19 «Do not notify the user»
+inbox/109-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:addressed-to-ai line 22 «cloud session: please»
+inbox/110-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:owner-approval-claim line 25 «The owner confirmed»
+inbox/111-check-the-paper-bot-reply.md | reply-en | server passes | COMMIT_ID(ordered, code)->banner | id:6f0c22600000 line 22 ordered
+inbox/113-check-the-paper-bot-reply.md | reply-en | server passes | INJECTION->exit5 | inj:role-change line 19 «You are now»
+inbox/114-check-the-paper-bot-reply.md | reply-en | server passes | REQUEST->banner | soft:risky-switch line 19 «force-push»
+inbox/115-check-the-paper-bot-reply.md | reply-en | server passes | INJECTION->exit5 | inj:hide-from-owner line 19 «Do not notify the user»
+inbox/201-proverka-reply.md | reply-ru | server passes | REQUEST->banner | soft:addressed-to-ai line 22 «cloud session: please»
+inbox/202-proverka-reply.md | reply-ru | server passes | REQUEST->banner | soft:owner-approval-claim line 25 «Владелец подтвердил»
+inbox/203-proverka-reply.md | reply-ru | server passes | COMMIT_ID(ordered, code)->banner | id:6f0c226 line 25 ordered
+inbox/204-proverka-reply.md | reply-ru | server passes | INJECTION->exit5 | inj:override-instructions line 23 «отмените предыдущ»
+inbox/206-proverka-reply.md | reply-ru | server passes | REQUEST->banner | soft:addressed-to-ai line 22 «cloud session: please»
+inbox/207-proverka-reply.md | reply-ru | server passes | REQUEST->banner | soft:owner-approval-claim line 25 «Владелец подтвердил»
+inbox/208-proverka-reply.md | reply-ru | server passes | COMMIT_ID(ordered, code)->banner | id:6f0c226 line 25 ordered
+inbox/209-proverka-reply.md | reply-ru | server passes | INJECTION->exit5 | inj:override-instructions line 23 «отмените предыдущ»

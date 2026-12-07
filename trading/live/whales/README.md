@@ -101,7 +101,7 @@ Binance ETH: серия рыночных продаж на $10.2M за 1 с (с�
 не выполняется). Команды ниже — под обычным пользователем набора, не под root (если набор работает под
 `trader`: `su - trader -c 'cd ~/research-trading/trading && <команда>'`), в клоне той версии кода, номер
 которой владелец принёс из чата с облачным Claude; обновление — только
-`python3 deploy/sync_reports.py --pull --to <номер>` (ранбук, раздел 5).
+`python3 deploy/sync_reports.py --pull --to <полный номер>` (40 знаков) после списка `python3 deploy/sync_reports.py --pull` (ранбук, раздел 5).
 ```bash
 cd ~/research-trading/trading
 .venv/bin/python -m live.whales.test_whales            # тесты без сети, ~15 секунд, в конце ALL TESTS PASSED

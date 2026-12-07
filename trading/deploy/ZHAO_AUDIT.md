@@ -56,12 +56,16 @@ lines and logs. A secret must not appear on your screen, because your screen is 
   - MASK-ALL, for logs and for source files from that list:
     `sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g" <file>`
     (it also hides long paths and identifiers; that is the price);
-  - MASK-PATHS, for a `crontab -l` and for the start lines of a unit or compose file, where you need to see
-    the folder: the same without `/`, so that paths stay readable:
+  - MASK-PATHS, for a `crontab -l` and for the `WorkingDirectory=`, `User=`, `Restart=` lines of a unit file
+    and the `image`, `restart`, `working_dir` lines of a compose file, where you need to see the folder: the
+    same without `/`, so that paths stay readable:
     `sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"`
     A key that contains `/` is then shown in pieces shorter than 16 characters: when a line can carry a key
     (`KEY=...`, `--secret ...`, `Environment=`), use MASK-ALL and take the folder from
     `readlink /proc/<pid>/cwd` instead. A folder name of 16 or more characters is hidden by this mask too.
+  - The start line itself (`ExecStart=` of a unit, `command:` / `entrypoint:` of a compose file) is where a bot
+    gets `--api-key K`: always MASK-ALL on it (since 2026-12-07, round 3); the folder comes from
+    `WorkingDirectory=` or `readlink /proc/<pid>/cwd`.
   Read through `tail -n 200` or `sed -n '1,200p'`, never through a pager (`less` cannot be driven by your
   command tool).
 - A key shorter than 16 characters that stands alone passes both masks. So a config file (JSON, YAML, INI,
@@ -135,18 +139,23 @@ readlink /proc/<pid>/cwd; readlink /proc/<pid>/exe         # folder and interpre
 systemctl list-units --type=service --all --no-pager | grep -iE "zhao|bot|trade"
 systemctl --user list-units --type=service --all --no-pager 2>/dev/null | grep -iE "zhao|bot|trade"
 systemctl is-enabled <unit>; systemctl is-active <unit>    # NOT systemctl show / cat (they print Environment=)
-grep -hE "^(ExecStart|WorkingDirectory|User|Restart)=" /etc/systemd/system/<unit>.service \
-  | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"             # only these four lines of the unit file, MASK-PATHS
+grep -hE "^(WorkingDirectory|User|Restart)=" /etc/systemd/system/<unit>.service \
+  | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"             # folder, user, restart policy: MASK-PATHS
+grep -hE "^ExecStart=" /etc/systemd/system/<unit>.service \
+  | sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g"           # the start line can carry --api-key: MASK-ALL
 crontab -l 2>/dev/null | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"; ls /etc/cron.d 2>/dev/null
 tmux ls 2>/dev/null; screen -ls 2>/dev/null
 docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.CreatedAt}}' 2>/dev/null     # NOT docker inspect
-grep -nE "^[[:space:]]*(image|restart|working_dir|command|entrypoint):" <compose file> | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"
+grep -nE "^[[:space:]]*(image|restart|working_dir):" <compose file> | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"
+grep -nE "^[[:space:]]*(command|entrypoint):" <compose file> | sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g"   # MASK-ALL
 pm2 jlist 2>/dev/null | python3 -c "import json,sys; [print(p['name'], p['pm2_env'].get('status'), p['pm2_env'].get('pm_cwd'), p['pm2_env'].get('pm_uptime'), p['pm2_env'].get('restart_time')) for p in json.load(sys.stdin)]"
 ```
 
 The process list shows the program name only, never its arguments (a key can be an argument). Which script
 runs, you learn from the folder (`readlink /proc/<pid>/cwd`, `ls` there) and from the start line of the unit,
-the crontab or the compose file. If a start line could carry a key, use MASK-ALL of section 1 on it.
+the crontab or the compose file. `ExecStart=` and compose `command:` / `entrypoint:` lines always go through
+MASK-ALL (section 1); the folder comes from `WorkingDirectory=` or `readlink /proc/<pid>/cwd`. A crontab line
+that could carry a key (`KEY=...`, `--secret ...`) gets MASK-ALL too.
 
 Record: code folder, how it is started, is it running, since when, how many restarts, which user (as
 "root", "the kit user" or "another user": no user names in reports).
