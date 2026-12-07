@@ -40,3 +40,9 @@
       on later rows) -> fixed with mergesort (also whales find_events).
 - [ ] power study running: python3 -m live.analysis.synth --power --reps 24 --workers 1 --csv results/loggers_amend_power.csv
       (resumable: re-run the same command, it skips datasets already in results/loggers_amend_power_runs.csv)
+- [x] README updated; run_all empty (rc 0) and small synthetic 30 d v2 (rc 0, 20 s, 77 lines) done
+- [ ] power study in progress (~32 s/dataset, 72 datasets); report draft being written
+- [x] report draft results/loggers_amend.md written (power table placeholder); classify_asof memory tweak (int32/float32);
+      run_all: no secondary reads when secondary=False. Fast tests pass. Waiting for power study (ETA ~11:25 UTC).
+- [ ] NEXT: fill power table, rerun full test suite on final code, final run_all empty + small, StructuredOutput
+- power study 36/72 at 11:04 UTC

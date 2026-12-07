@@ -227,16 +227,16 @@ def classify_asof(data):
     days = pd.date_range(d0, periods=n_days, freq="1D")
     tr = data["tracked"]
     act = tr & (data["npos"] > 0)
-    g = data["gross"].astype(float)
+    g = data["gross"].astype(np.float32)
     with np.errstate(invalid="ignore", divide="ignore"):
-        ratio = np.abs(data["net"]) / np.where(g > 0, g, np.nan)
+        ratio = np.abs(data["net"]).astype(np.float32) / np.where(g > 0, g, np.float32(np.nan))
     ind = [tr, act, act & (data["npos"] >= MM_COINS), act & data["two"], act & (ratio <= MM_NET),
            act & (ratio > BASKET_NET)]
     starts = np.flatnonzero(np.r_[True, np.diff(di) > 0])
     before = []
     for x in ind:
         per = np.zeros((n_days, n_w), np.int64)
-        per[di[starts]] = np.add.reduceat(x.astype(np.int64), starts, axis=0)
+        per[di[starts]] = np.add.reduceat(x.astype(np.int32), starts, axis=0)      # int32: memory on a year of data
         cum = np.cumsum(per, axis=0)
         before.append(np.vstack([np.zeros((1, n_w), np.int64), cum[:-1]]))        # strictly before day D
     T, A, many, two, lo, hi = before

@@ -410,7 +410,7 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
         notes = []
         for day, cutoff, after in sched:
             todo = [i for i in prim_ids if i not in fz["tests"]]
-            sec_left = 3 - len(fz["secondary_read"])
+            sec_left = (3 - len(fz["secondary_read"])) if secondary else 0
             if not todo and sec_left <= 0:
                 break
             key = str(day)
