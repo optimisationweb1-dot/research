@@ -1,0 +1,5 @@
+ts,exchange,connected,url,msgs_total,rows_total,msgs_since_hb,rows_since_hb,last_msg_age_s,reconnects,last_error
+2026-12-07T05:19:29+00:00,okx,1,wss://ws.okx.com/ws/v5/public,80,74,80,74,2.7,0,
+2026-12-07T05:21:29+00:00,okx,1,wss://ws.okx.com/ws/v5/public,99,87,19,13,5.1,0,
+2026-12-07T05:23:29+00:00,okx,1,wss://ws.okx.com/ws/v5/public,123,105,24,18,12.2,0,
+2026-12-07T05:25:29+00:00,okx,1,wss://ws.okx.com/ws/v5/public,172,147,49,42,0.6,1,"2026-12-07T05:25:22.043+00:00 ConnectionClosedError(None, None, None)"

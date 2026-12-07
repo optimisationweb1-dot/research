@@ -89,7 +89,8 @@ class Config:
     tg_floors: CoinMap = None
     tg_cooldown_sec: float = 900.0   # per kind+coin
     tg_escalate: float = 2.0         # an event this many times larger than the last alerted one ignores the cooldown
-    tg_max_per_hour: int = 4         # messages per hour, hard cap
+    tg_max_per_hour: int = 6         # messages per hour, hard cap
+    tg_busy_mult: float = 1.5        # every message sent in the last hour raises the Telegram bar by this factor
     tg_batch_sec: float = 45.0       # events are collected this long and sent as one message
     tg_urgent_sec: float = 5.0       # events >= tg_urgent_mult * Telegram threshold wait only this long
     tg_urgent_mult: float = 3.0
@@ -145,7 +146,7 @@ class Config:
         self.floors = self.floors or CoinMap.parse(
             "BTC:1000000 ETH:500000 SOL:250000 XRP:250000 HYPE:250000", 100_000)
         self.tg_floors = self.tg_floors or CoinMap.parse(
-            "BTC:3000000 ETH:2000000 SOL:750000 XRP:750000 HYPE:750000", 300_000)
+            "BTC:5000000 ETH:3000000 SOL:1500000 XRP:1500000 HYPE:1500000 DOGE:1500000 BNB:1500000", 1_000_000)
         self.liq_floors = self.liq_floors or CoinMap.parse("BTC:500000 ETH:500000 ALL:2000000", 200_000)
         self.liq_tg = self.liq_tg or CoinMap.parse("BTC:3000000 ETH:3000000 ALL:10000000", 1_000_000)
 
@@ -170,10 +171,11 @@ class Config:
             cex_gap_ms=_f(e, "WHALES_CEX_GAP_MS", d.cex_gap_ms),
             cex_max_sec=_f(e, "WHALES_CEX_MAX_SEC", d.cex_max_sec),
             tg_per_day=_f(e, "WHALES_TG_PER_DAY", d.tg_per_day),
-            tg_floors=CoinMap.parse(e.get("WHALES_TG_FLOOR_USD", ""), 300_000) if e.get("WHALES_TG_FLOOR_USD") else None,
+            tg_floors=CoinMap.parse(e.get("WHALES_TG_FLOOR_USD", ""), 1_000_000) if e.get("WHALES_TG_FLOOR_USD") else None,
             tg_cooldown_sec=_f(e, "WHALES_TG_COOLDOWN_SEC", d.tg_cooldown_sec),
             tg_escalate=_f(e, "WHALES_TG_ESCALATE", d.tg_escalate),
             tg_max_per_hour=_i(e, "WHALES_TG_MAX_PER_HOUR", d.tg_max_per_hour),
+            tg_busy_mult=max(1.0, _f(e, "WHALES_TG_BUSY_MULT", d.tg_busy_mult)),
             tg_batch_sec=_f(e, "WHALES_TG_BATCH_SEC", d.tg_batch_sec),
             tg_urgent_sec=_f(e, "WHALES_TG_URGENT_SEC", d.tg_urgent_sec),
             tg_urgent_mult=_f(e, "WHALES_TG_URGENT_MULT", d.tg_urgent_mult),

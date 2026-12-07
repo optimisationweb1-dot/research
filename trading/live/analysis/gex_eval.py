@@ -250,7 +250,7 @@ def touch_events(df, px, src, types, buckets=BUCKETS):
         return pd.DataFrame()
     spot = df[spot_col].to_numpy(float)
     # perp / index basis: median over the last 4 snapshots of (perp close at the snapshot / snapshot spot)
-    bar_of_snap = np.searchsorted(idx.asi8, df.index.as_unit("ns").asi8, side="right") - 1
+    bar_of_snap = np.searchsorted(C.ns(idx), C.ns(df.index), side="right") - 1
     px_at = np.where((bar_of_snap >= 1) & (bar_of_snap <= len(c)), c[np.clip(bar_of_snap - 1, 0, len(c) - 1)], np.nan)
     basis = pd.Series(px_at / spot).rolling(4, min_periods=1).median().to_numpy()
     basis = np.where(np.isfinite(basis), basis, 1.0)
@@ -328,7 +328,7 @@ def _touch_stats(ev, col, kinds=None):
     st["n_real"], st["n_plac"] = int(real.sum()), int(len(real) - real.sum())
     st["p"] = float("nan")
     if st["n_real"] >= 5 and st["n_plac"] >= 5 and np.isfinite(st["est"]):
-        day = pd.DatetimeIndex(ev["t"]).floor("1D").asi8
+        day = C.ns(pd.DatetimeIndex(ev["t"]).floor("1D"))
         st["p"] = _perm_p_within_day(ev[col].to_numpy(float), real, day, st["est"])
     return st
 
@@ -340,6 +340,8 @@ def touch_test(tid, label, ev, t0, t1, col="y1h", kinds=None, primary=True):
         res.update(verdict="INSUFFICIENT", why="insufficient data: no level touches found", n=0,
                    full={}, exp={}, conf={})
         return res
+    n_touch_all = int((ev["kind"] == "real").sum())
+    ev = ev[np.isfinite(ev[col])]                 # touches whose forward window is not complete yet are not usable
     part = C.part_of(ev["t"], t0, t1, pd.Timedelta(hours=4))
     full, exp, conf = (_touch_stats(e, col, kinds) for e in (ev, ev[part == "EXP"], ev[part == "CONF"]))
     realm = ev["kind"] == "real"
@@ -362,7 +364,7 @@ def touch_test(tid, label, ev, t0, t1, col="y1h", kinds=None, primary=True):
     real_ev = ev[realm]
     sd = float(np.nanstd(ev[col])) if len(ev) > 2 else float("nan")
     n_r, n_p = conf["n_real"], conf["n_plac"]
-    res.update(full=full, exp=exp, conf=conf, n=full["n_real"],
+    res.update(full=full, exp=exp, conf=conf, n=full["n_real"], n_touch_all=n_touch_all,
                mde=(C.T_STAR + C.POWER_Z) * sd * math.sqrt(1 / n_r + 1 / n_p) if n_r > 1 and n_p > 1 else float("nan"),
                rev_real=float(np.nanmean(real_ev["rev"])) if real_ev["rev"].notna().any() else float("nan"),
                rev_plac=float(np.nanmean(ev.loc[~realm, "rev"])) if ev.loc[~realm, "rev"].notna().any() else float("nan"),
@@ -375,7 +377,7 @@ def touch_test(tid, label, ev, t0, t1, col="y1h", kinds=None, primary=True):
 def regime_frame(df, px, col, hz):
     """Grid every hz bars (aligned to UTC midnight): neg flag at the grid bar, forward/backward realized variance."""
     idx, o, _h, _l, c = C.price_arrays(px)
-    if len(idx) < 600 or col not in df:
+    if len(idx) < 300 or col not in df:
         return pd.DataFrame()
     r5 = np.diff(np.log(c), prepend=np.nan)
     sq = pd.Series(r5 ** 2)
@@ -386,41 +388,48 @@ def regime_frame(df, px, col, hz):
     net = np.full(len(idx), np.nan)
     ok = snap_i >= 0
     net[ok] = df[col].to_numpy(float)[snap_i[ok]]
-    sec = (idx.asi8 // 10 ** 9) % 86400
+    sec = (C.ns(idx) // 10 ** 9) % 86400
     on_grid = (sec % (hz * C.BAR_S)) == 0
     g = np.flatnonzero(on_grid)
     out = pd.DataFrame({"t": idx[g], "net": net[g], "rv_f": rv_f[g], "rv_b": rv_b[g], "rv_b24": rv_b24[g],
                         "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g]})
     out["neg"] = np.where(np.isfinite(out["net"]), (out["net"] < 0).astype(float), np.nan)
+    win = max(int(14 * 288 / hz), 10)
+    prev = out["net"].shift(1)
+    sd = prev.rolling(win, min_periods=max(win // 3, 5)).std()
+    out["zneg"] = -(out["net"] - prev.rolling(win, min_periods=max(win // 3, 5)).mean()) / sd.where(sd > 0)
     return out
 
 
-def _rv_fit(fr, shift=0):
-    neg = fr["neg"].to_numpy(float)
-    if shift:
-        neg = np.roll(neg, shift)
+def _rv_prep(fr, col="neg"):
     with np.errstate(divide="ignore", invalid="ignore"):
         y = np.log(fr["rv_f"].to_numpy(float))
-        X = [neg, np.log(fr["rv_b"].to_numpy(float)), np.log(fr["rv_b24"].to_numpy(float))]
+        rest = [np.log(fr["rv_b"].to_numpy(float)), np.log(fr["rv_b24"].to_numpy(float))]
     slots = sorted(fr["slot"].unique())[1:]
-    X += [(fr["slot"].to_numpy() == s).astype(float) for s in slots]
-    X = np.column_stack(X)
-    X[~np.isfinite(X)] = np.nan
+    rest += [(fr["slot"].to_numpy() == s).astype(float) for s in slots]
+    rest = np.column_stack(rest)
+    rest[~np.isfinite(rest)] = np.nan
     y[~np.isfinite(y)] = np.nan
-    return C.ols_cluster(X, y, fr["t"])
+    neg, t = fr[col].to_numpy(float), pd.DatetimeIndex(fr["t"])
+
+    def fit(shift=0, est_only=False):
+        x = np.roll(neg, shift) if shift else neg
+        return C.ols_cluster(np.column_stack([x, rest]), y, t, est_only=est_only)
+    return fit
 
 
-def _ac_fit(fr, shift=0):
-    neg = fr["neg"].to_numpy(float)
-    if shift:
-        neg = np.roll(neg, shift)
+def _ac_prep(fr, col="neg"):
+    neg, t = fr[col].to_numpy(float), pd.DatetimeIndex(fr["t"])
     r = np.diff(np.log(fr["open"].to_numpy(float)), append=np.nan)        # return of the period starting at t
     prev = np.concatenate([[np.nan], r[:-1]])
-    X = np.column_stack([prev * neg, prev, neg])
-    return C.ols_cluster(X, r, fr["t"])
+
+    def fit(shift=0, est_only=False):
+        x = np.roll(neg, shift) if shift else neg
+        return C.ols_cluster(np.column_stack([prev * x, prev, x]), r, t, est_only=est_only)
+    return fit
 
 
-def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True):
+def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="neg"):
     res = {"id": tid, "label": label, "primary": primary, "unit": "coef", "family": "gex"}
     if fr is None or len(fr) == 0 or fr["neg"].notna().sum() < 20:
         res.update(verdict="INSUFFICIENT", why="insufficient data: no usable snapshots on the price grid",
@@ -433,16 +442,18 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True):
     stats = {}
     for name, sub in (("full", fr), ("exp", fr[part == "EXP"]), ("conf", fr[part == "CONF"])):
         sub = sub.reset_index(drop=True)
-        st = fit(sub)
+        f = fit(sub, col)
+        st = f()
         offs = C.shift_offsets(len(sub), min_shift)
-        st["p"] = C.placebo_p(st["est"], [fit(sub, int(s))["est"] for s in offs]) if len(offs) and np.isfinite(st["est"]) \
+        st["p"] = C.placebo_p(st["est"], [f(int(s), True)["est"] for s in offs]) if len(offs) and np.isfinite(st["est"]) \
             else float("nan")
         v = sub["neg"].dropna()
         st["share_neg"] = float(v.mean()) if len(v) else float("nan")
         stats[name] = st
     good_days = int((fr.dropna(subset=["neg"]).groupby(fr["t"].dt.floor("1D"))["neg"].count() >= 0.8 * per_day).sum())
-    shares_ok = all(np.isfinite(stats[p]["share_neg"]) and MIN_REGIME_SHARE <= stats[p]["share_neg"] <= 1 - MIN_REGIME_SHARE
-                    for p in ("exp", "conf"))
+    shares_ok = col != "neg" or all(
+        np.isfinite(stats[p]["share_neg"]) and MIN_REGIME_SHARE <= stats[p]["share_neg"] <= 1 - MIN_REGIME_SHARE
+        for p in ("exp", "conf"))
     min_ok = good_days >= MIN_REGIME_DAYS and shares_ok
     need = None
     if not min_ok:
@@ -521,13 +532,13 @@ def evaluate(folder, prices, secondary=True):
     px = {}
     for coin in ("BTC", "ETH"):
         px[coin] = prices.get(coin, t0 - pad, t1 + pd.Timedelta(hours=5))
-    if len(px["BTC"]) < 600:
+    if len(px["BTC"]) < 300:
         msg = "insufficient data: no BTC prices for the logger period"
         out["tests"] = [{"id": i, "label": lb, "primary": True, "family": "gex", "verdict": "INSUFFICIENT", "why": msg,
                          "n": 0, "full": {}, "exp": {}, "conf": {}} for i, lb in prim]
         out["warnings"].append("gex: prices unavailable - tests skipped")
         return out
-    ev = {src: touch_events(df, px[SRC_COIN[src]], src, TYPES) if len(px[SRC_COIN[src]]) >= 600 else pd.DataFrame()
+    ev = {src: touch_events(df, px[SRC_COIN[src]], src, TYPES) if len(px[SRC_COIN[src]]) >= 300 else pd.DataFrame()
           for src in SRC_COIN}
     eb = ev["deribit_BTC"]
 
@@ -538,8 +549,8 @@ def evaluate(folder, prices, secondary=True):
     out["tests"].append(touch_test("G4", prim[1][1], sel(eb, ("zero_gamma",)), t0, t1))
     fr4 = regime_frame(df, px["BTC"], "deribit_BTC.all.net", 48)
     fr1 = regime_frame(df, px["BTC"], "deribit_BTC.all.net", 12)
-    out["tests"].append(regime_test("G2", prim[2][1], fr4, t0, t1, _rv_fit, ECON_RV, 48))
-    out["tests"].append(regime_test("G3", prim[3][1], fr1, t0, t1, _ac_fit, ECON_AC, 12))
+    out["tests"].append(regime_test("G2", prim[2][1], fr4, t0, t1, _rv_prep, ECON_RV, 48))
+    out["tests"].append(regime_test("G3", prim[3][1], fr1, t0, t1, _ac_prep, ECON_AC, 12))
 
     d = out["desc"]
     if len(eb):
@@ -582,26 +593,33 @@ def evaluate(folder, prices, secondary=True):
                                           sel(e, types), t0, t1, col=col, primary=False))
         sec.append(touch_test("g.touch.deribit_BTC.walls.y1h.P3", "Deribit BTC walls vs neighbouring round strikes (P3)",
                               sel(eb, walls), t0, t1, kinds=["P3"], primary=False))
+        for b in BUCKETS:
+            sec.append(touch_test(f"g.touch.deribit_BTC.walls.{b}.y1h", f"Deribit BTC walls, bucket {b} only, 1h",
+                                  eb[(eb["bucket"] == b) & eb["typ"].isin(walls)] if len(eb) else eb, t0, t1, primary=False))
+        sec.append(regime_test("g.rv.deribit_BTC.all.4h.z", "z-score of negative gamma -> RV 4h", fr4, t0, t1,
+                               _rv_prep, ECON_RV, 48, primary=False, col="zneg"))
+        sec.append(regime_test("g.ac.deribit_BTC.all.1h.z", "z-score of negative gamma -> 1h autocorrelation", fr1, t0, t1,
+                               _ac_prep, ECON_AC, 12, primary=False, col="zneg"))
         for b in ("0dte", "1dte"):
             sec.append(regime_test(f"g.rv.deribit_BTC.{b}.4h", f"neg gamma {b} -> RV 4h",
-                                   regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48), t0, t1, _rv_fit, ECON_RV, 48,
+                                   regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
                                    primary=False))
-        sec.append(regime_test("g.rv.deribit_BTC.all.1h", "neg gamma all -> RV 1h", fr1, t0, t1, _rv_fit, ECON_RV, 12,
+        sec.append(regime_test("g.rv.deribit_BTC.all.1h", "neg gamma all -> RV 1h", fr1, t0, t1, _rv_prep, ECON_RV, 12,
                                primary=False))
         sec.append(regime_test("g.rv.deribit_BTC.all.24h", "neg gamma all -> RV 24h",
-                               regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288), t0, t1, _rv_fit, ECON_RV, 288,
+                               regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288), t0, t1, _rv_prep, ECON_RV, 288,
                                primary=False))
         sec.append(regime_test("g.rv.ibit.all.4h", "neg gamma IBIT -> RV 4h",
-                               regime_frame(df, px["BTC"], "ibit.all.net", 48), t0, t1, _rv_fit, ECON_RV, 48,
+                               regime_frame(df, px["BTC"], "ibit.all.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
                                primary=False))
         sec.append(regime_test("g.ac.deribit_BTC.all.4h", "neg gamma all -> 4h return autocorrelation", fr4, t0, t1,
-                               _ac_fit, ECON_AC, 48, primary=False))
-        if len(px["ETH"]) >= 600:
+                               _ac_prep, ECON_AC, 48, primary=False))
+        if len(px["ETH"]) >= 300:
             sec.append(regime_test("g.rv.deribit_ETH.all.4h", "ETH neg gamma all -> RV 4h",
-                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48), t0, t1, _rv_fit, ECON_RV, 48,
+                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
                                    primary=False))
             sec.append(regime_test("g.ac.deribit_ETH.all.1h", "ETH neg gamma all -> 1h return autocorrelation",
-                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12), t0, t1, _ac_fit, ECON_AC, 12,
+                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12), t0, t1, _ac_prep, ECON_AC, 12,
                                    primary=False))
         out["secondary"] = sec
     return out

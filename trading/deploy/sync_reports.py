@@ -1,0 +1,2740 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""sync_reports.py - the server -> cloud report bridge of the trading workstream.
+
+Python standard library only. Runs on Python 3.8+. Needs git, no root, no exchange keys.
+Run it from the trading/ directory of the code checkout (it also works from any directory).
+
+WHAT IT DOES (default mode)
+    1. COLLECT   sanitized copies into a staging folder (never the raw state):
+                 status, paper-trade journals, bot state without caches, log tails, the analysis
+                 report, scheduler status, per-folder statistics of the loggers, small whale-monitor
+                 products and everything found in the outbox live/state/outbox/.
+    2. SCAN      every outgoing file for secrets. One hit blocks the WHOLE push (exit 3).
+                 If the scan itself cannot run, nothing is pushed (exit 4, "fail closed").
+    3. SCRUB     IPv4/IPv6 addresses and e-mail addresses in outgoing text are masked.
+    4. PUBLISH   copy staging -> server_reports/ in a dedicated git worktree of branch 'server-sync'
+                 (live/state/_sync/worktree), commit, `git push origin server-sync`.
+                 Never force-pushes, never touches the code branch or the code worktree.
+    5. OUTBOX    after a successful push the sent outbox files are moved to
+                 live/state/outbox_sent/<UTC date>/.
+
+USAGE
+    python3 deploy/sync_reports.py                  collect, scan, commit, push
+    python3 deploy/sync_reports.py --dry-run        collect + scan only; show what would be pushed
+    python3 deploy/sync_reports.py --no-push        commit locally, do not push (outbox stays)
+    python3 deploy/sync_reports.py --scan-only PATH scan one file or folder as an outgoing file
+    python3 deploy/sync_reports.py --inbox          list cloud tasks (deploy/inbox/NNN-*.md) without a reply
+    python3 deploy/sync_reports.py --pull           fast-forward the code checkout, only if
+                                                    deploy/server.env has AUTO_PULL=1; otherwise report
+    add --verbose to any of them for details.
+
+EXIT CODES
+    0   ok (pushed / nothing new / dry-run clean / scan clean / inbox listed / pull done or reported)
+    1   unexpected internal error (nothing was pushed)
+    2   usage or setup error (not a git checkout, state folder not ignored, bad argument ...)
+    3   SECRET FOUND: the push is blocked, nothing left the server, the outbox is untouched
+    4   the secret scan could not run (unreadable secret file, bad allowlist): nothing is pushed
+    5   network error after retries; the report commit is kept locally and goes out with the next run
+    6   push rejected (no write access, protected branch ...); deploy-key instructions are printed
+    7   another sync_reports.py is running (lock held)
+    8   --pull refused: local modifications, detached HEAD or a history that is not a fast-forward
+
+LAYOUT ON BRANCH 'server-sync'
+    README.md                               what this branch is (created once)
+    server_reports/
+      status/latest.md                      output of `python -m live.status` (or the built-in fallback)
+      status/daily/YYYY-MM-DD.md            the last status of each UTC day
+      status/sync.md                        report of this script: what was sent, skipped, masked
+      journals/trades_*.csv                 bot journals (copies)
+      state/state_*.json                    bot state, bulky caches replaced by a stub
+      logs/NAME.log.tail.txt                last 300 lines of live/state/*.log and live/state/logs/*.log
+      analysis/analysis_report.md           live/state/analysis_report.md
+      scheduler/tick_status.json            `python3 deploy/tick.py --status-json`
+      loggers/stats.json                    per-folder statistics (count, bytes, first/last time); no raw data
+      whales/dashboard.html, digest_latest.png, heartbeat.json, events_YYYY-MM-DD.jsonl (last 3 days)
+      inbox/NNN-<slug>-reply.md             replies to cloud tasks     (from outbox/inbox/)
+      <anything else>                       free-form files            (from outbox/<same path>)
+    The eight folders status, journals, state, logs, analysis, scheduler, loggers and whales are
+    rewritten by every run (a file that disappeared on the server disappears from the branch tip).
+    Everything else only accumulates.
+
+OUTBOX (how a free-form report travels)
+    Put the file into live/state/outbox/ (sub-folders are kept): outbox/zhao/audit.md arrives as
+    server_reports/zhao/audit.md, outbox/inbox/001-first-contact-reply.md as server_reports/inbox/...
+    Allowed: UTF-8 text of any extension, .png, .csv.gz. At most 5 MB per file.
+    Ignored: names starting with "." and names ending in .tmp / .part / ~ (use them while writing).
+    Not followed: symbolic links. The eight automatic folder names above are reserved.
+    Check a file first:  python3 deploy/sync_reports.py --scan-only live/state/outbox/zhao/audit.md
+
+LIMITS
+    5 MB per file, 30 MB of changed data per push, warning when the branch grows over 500 MB.
+    A file that is too large is skipped and listed in status/sync.md; nothing is ever cut silently
+    (log tails are tails by design and say so in their first line).
+
+SECRET SCAN
+    (1) exact values. Secret VALUES are read (into memory only) from live/.env, live/.env.* and from
+        every file listed in deploy/secret_files.local (one path or glob per line; this is where the
+        .env / config of other bots on this server belongs, and ~/.git-credentials if it exists;
+        .env, shell, YAML, JSON, INI, source code, PEM and one-token files are understood).
+        A value counts when the name of its key has a credential word (KEY, SECRET, TOKEN, PASS,
+        PRIVATE, SIGN, AUTH, SEED ... as a word: API_KEY and secretKey yes, SIGNAL_MIN and KEYWORDS
+        no) and it has 6+ characters, or when it has 16+ characters whatever the name.
+        Not counted, because their shape cannot be a credential: empty values and placeholders,
+        on/off and algorithm words, numbers (below 10 digits under a credential name, below 16
+        otherwise), dates, file paths, URLs without user:password / random parts, host names,
+        e-mail and IP addresses (masked anyway), public 0x addresses (40 hex), lists of short
+        items, and market symbols under a name whose only credential word is TOKEN.
+        Also added: credentials inside the URLs of the git remotes, and credential-named variables
+        of the process environment.
+        An outgoing file (its name included) that contains such a value - as is, URL-encoded,
+        base64 at any alignment, or hex - blocks the push. These values can NOT be allowlisted.
+    (2) patterns. PEM private keys, Telegram bot tokens, Authorization / API-key headers, AWS,
+        GitHub, Slack, sk-... and JWT tokens, URLs with user:password@, long random hex/base64
+        strings (32+) right after words like key / secret / token / signature / passphrase, and
+        seed phrases (12+ BIP39 words, at least 10 different).
+    A hit prints file, line, rule and the match masked as "abc..." (len N). The secret itself is
+    never printed, logged or stored, not even hashed.
+    Not covered: text inside the pixels of an image, a secret that was split, re-worded or
+    encoded in another way. Never put one into a report in any form.
+
+FALSE POSITIVES
+    Pattern hits (2) only. Open the reported file at the reported line, find the string that
+    starts with the shown characters and has the shown length, make sure it is not a secret, and
+    add exactly that string (for a seed-phrase hit: the words separated by single spaces) as one
+    line to deploy/scan_allow.local (not in git; at least 8 characters; # starts a comment line).
+    A line that equals, contains or is part of a value from a secret file is refused (exit 4).
+    PEM blocks, URLs with credentials and exact-value hits (1) can never be allowlisted: remove
+    the secret from your own file. If it sits in a log or a state file, tell the owner: the key
+    has to be revoked on the exchange first. If an exact-value hit names a setting that truly is
+    not a secret, report the NAME of the setting to the cloud session; do not work around the scan.
+
+SETTINGS
+    deploy/server.env (not in git)  AUTO_PULL=1   lets --pull fast-forward the code checkout
+                                    CODE_BRANCH=  code branch to follow when HEAD is detached
+    deploy/config.env, server.env   TICK_PY=      interpreter for `-m live.status`
+                                                  (default trading/.venv/bin/python, then this python)
+    Server-only files of deploy/ (secret_files.local, scan_allow.local, server.env) are git-ignored by
+    trading/.gitignore (deploy/*.local, deploy/server.env); the script warns when they are not.
+"""
+from __future__ import print_function
+
+import argparse
+import base64
+import errno
+import glob
+import gzip
+import hashlib
+import io
+import ipaddress
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import time
+import traceback
+import zlib
+from datetime import datetime, timedelta, timezone
+
+try:
+    from urllib.parse import quote, quote_plus, urlsplit
+except ImportError:  # pragma: no cover - Python 2 is not supported
+    raise SystemExit("sync_reports.py needs Python 3.8 or newer")
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - not Linux
+    fcntl = None
+
+VERSION = 1
+
+# ----------------------------------------------------------------------------------------------- constants
+
+EXIT_OK = 0
+EXIT_INTERNAL = 1
+EXIT_USAGE = 2
+EXIT_SECRET = 3
+EXIT_SCAN_UNAVAILABLE = 4
+EXIT_NETWORK = 5
+EXIT_REJECTED = 6
+EXIT_BUSY = 7
+EXIT_PULL_REFUSED = 8
+
+SYNC_BRANCH = "server-sync"
+DEFAULT_CODE_BRANCH = "claude/serene-cori-jokmev"
+REPORT_ROOT = "server_reports"
+BOT_NAME = "server-bot"
+BOT_EMAIL = "server-bot@localhost"
+
+MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_PUSH_BYTES = 30 * 1024 * 1024
+if os.environ.get("SYNC_TEST_LOWER_LIMITS"):            # "file_bytes,push_bytes"; can only LOWER them (tests)
+    try:
+        _f, _p = [int(x) for x in os.environ["SYNC_TEST_LOWER_LIMITS"].split(",")]
+        MAX_FILE_BYTES, MAX_PUSH_BYTES = min(MAX_FILE_BYTES, _f), min(MAX_PUSH_BYTES, _p)
+    except ValueError:
+        pass
+BRANCH_WARN_BYTES = 500 * 1024 * 1024
+MAX_GZ_EXPANDED = 64 * 1024 * 1024
+MAX_SECRET_FILE_BYTES = 4 * 1024 * 1024
+LOG_TAIL_LINES = 300
+LOG_LINE_MAX = 2000
+EVENT_DAYS = 3
+STATE_BULK_BYTES = 64 * 1024
+LOW_DISK_BYTES = 5 * 1024 * 1024 * 1024
+
+# Folders under server_reports/ that every run rewrites (mirror). Outbox files may not use them.
+AUTO_DIRS = ("status", "journals", "state", "logs", "analysis", "scheduler", "loggers", "whales")
+# Inside AUTO_DIRS these only accumulate.
+KEEP_PREFIXES = ("status/daily/",)
+
+DEPLOY_DIR = os.path.dirname(os.path.abspath(__file__))
+TRADING_DIR = os.path.dirname(DEPLOY_DIR)
+LIVE_DIR = os.path.join(TRADING_DIR, "live")
+
+PREFIX = "sync_reports: "
+VERBOSE = False
+
+
+def say(msg):
+    print(PREFIX + msg)
+    sys.stdout.flush()
+
+
+def warn(msg):
+    print(PREFIX + "WARNING: " + msg, file=sys.stderr)
+    sys.stderr.flush()
+
+
+def vsay(msg):
+    if VERBOSE:
+        say(msg)
+
+
+class SyncError(Exception):
+    """An expected failure with a plain-English message and an exit code."""
+
+    def __init__(self, code, message):
+        Exception.__init__(self, message)
+        self.code = code
+        self.message = message
+
+
+def utc_now():
+    """Current UTC time. SYNC_REPORTS_NOW=2026-12-07T10:00:00Z pins it (tests)."""
+    fake = os.environ.get("SYNC_REPORTS_NOW")
+    if fake:
+        return datetime.strptime(fake, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc)
+
+
+def iso(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def human(n):
+    n = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return ("%d %s" % (n, unit)) if unit == "B" else ("%.1f %s" % (n, unit))
+        n /= 1024.0
+    return "%.1f GB" % n
+
+
+def mask(s):
+    """How a matched secret is shown: a short prefix and the length, never the value."""
+    s = s.strip()
+    shown = 3 if len(s) >= 12 else 1
+    return '"%s..." (len %d)' % (re.sub(r"[^\x21-\x7e]", "?", s[:shown]), len(s))
+
+
+def redact_url(text):
+    """Remove user:password@ from URLs before a git message is printed."""
+    return re.sub(r"([A-Za-z][A-Za-z0-9+.\-]*://)[^/\s@]+@", r"\1***@", text or "")
+
+
+def read_env_file(path):
+    """NAME=VALUE lines of a NON-secret settings file (deploy/config.env, deploy/server.env)."""
+    out = {}
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                v = re.split(r"\s+#", v, 1)[0].strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                    v = v[1:-1]
+                out[k.strip()] = v
+    except (IOError, OSError):
+        pass
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- processes
+
+def run_cmd(cmd, cwd=None, timeout=60, env=None, data=None):
+    """Run a command without a shell. Returns (returncode, stdout, stderr) as text; never raises for
+    a failing command. rc 124 = timeout, rc 127 = could not start."""
+    try:
+        p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except (OSError, ValueError) as e:
+        return 127, "", "cannot start %s: %s" % (cmd[0], e.__class__.__name__)
+    try:
+        out, err = p.communicate(data, timeout=timeout)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out, err = p.communicate()
+        rc = 124
+        err = (err or b"") + b"\ntimed out after %d s" % int(timeout)
+    return rc, (out or b"").decode("utf-8", "replace"), (err or b"").decode("utf-8", "replace")
+
+
+def git_env():
+    env = dict(os.environ)
+    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"):
+        env.pop(k, None)
+    # English messages (they are classified below), never wait for a password, never take optional locks.
+    env.update({"LC_ALL": "C", "LANG": "C", "LANGUAGE": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"})
+    return env
+
+
+class Git(object):
+    def __init__(self, cwd):
+        self.cwd = cwd
+        self.env = git_env()
+
+    def __call__(self, *args, **kw):
+        cwd = kw.pop("cwd", None) or self.cwd
+        timeout = kw.pop("timeout", 120)
+        data = kw.pop("data", None)
+        cmd = ["git", "-c", "core.autocrlf=false", "-c", "core.quotepath=false", "-c", "commit.gpgsign=false",
+               "-c", "gc.autoDetach=false"] + list(args)
+        rc, out, err = run_cmd(cmd, cwd=cwd, timeout=timeout, env=self.env, data=data)
+        if VERBOSE:
+            say("git %s -> %d" % (" ".join(redact_url(a) for a in args[:6]), rc))
+        return rc, out, err
+
+    def ok(self, *args, **kw):
+        return self(*args, **kw)[0] == 0
+
+    def out(self, *args, **kw):
+        rc, out, _ = self(*args, **kw)
+        return out.strip() if rc == 0 else ""
+
+    def must(self, *args, **kw):
+        rc, out, err = self(*args, **kw)
+        if rc != 0:
+            raise SyncError(EXIT_INTERNAL, "git %s failed (exit %d): %s"
+                            % (" ".join(args[:3]), rc, redact_url(err.strip()[-600:])))
+        return out
+
+
+NONFF_MARKERS = ("non-fast-forward", "fetch first", "tip of your current branch is behind")
+DENIED_MARKERS = (
+    "permission denied", "permission to ", "authentication failed", "could not read username",
+    "could not read password", "terminal prompts disabled", "returned error: 403", "returned error: 401",
+    "write access to repository not granted", "marked as read only", "read-only", "protected branch",
+    "hook declined", "remote rejected", "not allowed to push", "repository not found", "access denied",
+    "denied to ", "invalid username or password", "invalid credentials", "deploy key", "http 403", "http 401")
+NETWORK_MARKERS = (
+    "could not resolve host", "couldn't resolve host", "name or service not known",
+    "temporary failure in name resolution", "failed to connect", "couldn't connect", "could not connect",
+    "connection timed out", "connection refused", "connection reset", "network is unreachable",
+    "no route to host", "timed out", "unexpected disconnect", "early eof", "rpc failed",
+    "the remote end hung up unexpectedly", "gnutls", "ssl", "tls", "returned error: 5", "returned error: 429",
+    "http 5", "proxy", "broken pipe", "connection closed by", "kex_exchange_identification",
+    "empty reply from server", "recv failure", "send failure", "unable to access")
+
+
+def classify_remote_error(text):
+    """'nonff' | 'denied' | 'network' | 'other' for the stderr of a failed fetch / ls-remote / push."""
+    low = (text or "").lower()
+    if any(m in low for m in NONFF_MARKERS):
+        return "nonff"
+    if any(m in low for m in DENIED_MARKERS):
+        return "denied"
+    if any(m in low for m in NETWORK_MARKERS):
+        return "network"
+    return "other"
+
+
+def retry_delays():
+    raw = os.environ.get("SYNC_RETRY_DELAYS", "5,20,60")
+    try:
+        return [max(0.0, float(x)) for x in raw.split(",") if x.strip()]
+    except ValueError:
+        return [5.0, 20.0, 60.0]
+
+
+# ----------------------------------------------------------------------------------------------- context
+
+class Ctx(object):
+    """Paths and facts shared by all modes."""
+
+    def __init__(self, need_git=True):
+        self.now = utc_now()
+        self.today = self.now.strftime("%Y-%m-%d")
+        self.trading = TRADING_DIR
+        self.deploy = DEPLOY_DIR
+        self.live = LIVE_DIR
+        self.state = os.path.abspath(os.environ.get("LIVE_STATE_DIR") or os.path.join(LIVE_DIR, "state"))
+        self.sync_dir = os.path.join(self.state, "_sync")
+        self.worktree = os.path.join(self.sync_dir, "worktree")
+        self.staging = os.path.join(self.sync_dir, "staging")
+        self.outbox = os.path.join(self.state, "outbox")
+        self.outbox_sent = os.path.join(self.state, "outbox_sent")
+        self.config_env = read_env_file(os.path.join(self.deploy, "config.env"))
+        self.server_env = read_env_file(os.path.join(self.deploy, "server.env"))
+        self.remote = os.environ.get("SYNC_REMOTE") or "origin"
+        self.git = Git(self.trading)
+        self.repo = None
+        self.prefix = ""                 # path of trading/ inside the repository, "" or "trading"
+        self.notes = []                  # lines for status/sync.md
+        self._stats = {}
+        if need_git:
+            self._find_repo()
+
+    def _find_repo(self):
+        rc, out, err = self.git("rev-parse", "--show-toplevel")
+        if rc == 127:
+            raise SyncError(EXIT_USAGE, "git is not installed or not on PATH. Install git (the owner approves "
+                                        "the package), then run this again.")
+        if rc != 0 or not out.strip():
+            raise SyncError(EXIT_USAGE, "%s is not inside a git checkout (git said: %s). Run this script from the "
+                                        "trading/ folder of the cloned repository."
+                            % (self.trading, redact_url(err.strip()[-300:]) or "nothing"))
+        self.repo = os.path.realpath(out.strip())
+        rel = os.path.relpath(os.path.realpath(self.trading), self.repo)
+        self.prefix = "" if rel == "." else rel.replace(os.sep, "/")
+
+    def repo_path(self, *parts):
+        """Repository-relative posix path below trading/."""
+        return "/".join([p for p in (self.prefix,) + parts if p])
+
+    def code_branch(self):
+        """(branch name, detached?) of the code checkout."""
+        rc, out, _ = self.git("symbolic-ref", "-q", "--short", "HEAD")
+        if rc == 0 and out.strip():
+            return out.strip(), False
+        name = (os.environ.get("SYNC_CODE_BRANCH") or self.server_env.get("CODE_BRANCH")
+                or self.config_env.get("CODE_BRANCH") or DEFAULT_CODE_BRANCH)
+        return name, True
+
+    def python_for_modules(self):
+        cands = [os.environ.get("SYNC_PYTHON"), self.server_env.get("TICK_PY"), self.config_env.get("TICK_PY"),
+                 os.path.join(self.trading, ".venv", "bin", "python"),
+                 os.path.join(self.trading, "venv", "bin", "python")]
+        for c in cands:
+            if c and os.path.isfile(c) and os.access(c, os.X_OK):
+                return c
+        return sys.executable or "python3"
+
+
+class RunLock(object):
+    def __init__(self, ctx):
+        self.path = os.path.join(ctx.sync_dir, "lock")
+        self.f = None
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.f = open(self.path, "a")
+        if fcntl is not None:
+            try:
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (IOError, OSError) as e:
+                self.f.close()
+                if e.errno in (errno.EAGAIN, errno.EACCES):
+                    raise SyncError(EXIT_BUSY, "another sync_reports.py is running (lock %s). Nothing done." % self.path)
+                raise
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            self.f.close()
+        except Exception:
+            pass
+        return False
+
+
+# ======================================================================================================
+#                                           SECRET SCANNER
+# ======================================================================================================
+
+class Hit(object):
+    def __init__(self, rel, line, rule, token, detail="", allowable=True):
+        self.rel = rel
+        self.line = line
+        self.rule = rule
+        self.token = token          # the matched text; ONLY ever shown through mask()
+        self.detail = detail
+        self.allowable = allowable
+
+    def render(self):
+        where = "%s:%s" % (self.rel, self.line) if self.line else self.rel
+        extra = (" [%s]" % self.detail) if self.detail else ""
+        return "BLOCKED  %s  %s%s  %s" % (where, self.rule, extra, mask(self.token))
+
+
+# ---- which key names look like credentials ------------------------------------------------------------
+
+STRONG_NAME_PARTS = ("secret", "token", "passw", "passphrase", "private", "privkey", "apikey", "accesskey",
+                     "signature", "credential", "mnemonic", "authoriz", "cookie", "totp", "bearer", "seedphrase",
+                     "listenkey")
+WEAK_NAME_WORDS = frozenset(("key", "keys", "pass", "sign", "sig", "seed", "auth", "pwd", "jwt"))
+
+
+def is_credential_name(name):
+    """KEY|SECRET|TOKEN|PASS|PRIVATE|SIGN ... as a WORD of the name: BINGX_API_KEY, apiKey, secretKey,
+    SIGN, PASSPHRASE match; SIGNAL_MIN_USD, PASSIVE_MODE, KEYWORDS do not."""
+    if not name:
+        return False
+    squeezed = re.sub(r"[^a-z0-9]", "", name.lower())
+    if any(p in squeezed for p in STRONG_NAME_PARTS):
+        return True
+    humps = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    for word in re.split(r"[^A-Za-z0-9]+", humps):
+        if word.lower().rstrip("0123456789") in WEAK_NAME_WORDS:
+            return True
+    return False
+
+
+# ---- which values are plain settings, not secrets -----------------------------------------------------
+
+STOPWORDS = frozenset((
+    "true", "false", "yes", "no", "on", "off", "none", "null", "nil", "enabled", "disabled", "enable", "disable",
+    "default", "bearer", "basic", "digest", "apikey", "api_key", "hmac", "hmacsha256", "hmac-sha256", "hmac_sha256",
+    "sha256", "sha512", "hs256", "hs512", "rs256", "es256", "ed25519", "secp256k1", "ecdsa", "testnet", "mainnet",
+    "sandbox", "production", "header", "query", "required", "optional", "readonly", "read-only", "unknown",
+    "changeme", "change_me", "password", "secret", "token", "example", "placeholder", "redacted", "removed",
+    "hidden", "todo", "localhost"))
+PLACEHOLDER_RE = re.compile(
+    r"^(?:[xX*#.\-_?]{3,}|<[^>]*>|\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_]+%|\{\{[^}]*\}\}|your[_\- ].*"
+    r"|.*(?:_here|example|placeholder|changeme|redacted).*)$", re.I)
+NUMBER_RE = re.compile(r"^[+-]?\d+(?:[.,]\d+)?%?$")
+EVM_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+ISO_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+HOST_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?$")
+EMAIL_FULL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}$")
+URL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
+
+
+TICKER_RE = re.compile(r"^[A-Za-z0-9]{2,12}(?:[-_/:][A-Za-z0-9]{2,12}){0,3}$")
+ASSET_CODE_RE = re.compile(r"USDT|USDC|USD|BTC|ETH|PERP|SWAP", re.I)
+
+
+def is_ticker_list(v):
+    """BTCUSDT / BTC-USDT-SWAP / "BTC,ETH,SOL": market symbols, which crypto configs often call TOKEN."""
+    items = [i for i in re.split(r"[\s,;|]+", v.strip().strip("\"'`[]()")) if i]
+    return bool(items) and all(
+        len(i) < 16 and TICKER_RE.match(i) and (i.isupper() or i.islower())
+        and ((len(i) <= 6 and i.isupper()) or ASSET_CODE_RE.search(i)) for i in items)
+
+
+def token_means_coin(name):
+    """True when the only credential-like part of the name is 'token' (TOKEN, TOKENS, BASE_TOKEN ...)."""
+    squeezed = re.sub(r"[^a-z0-9]", "", name.lower())
+    if [p for p in STRONG_NAME_PARTS if p in squeezed] != ["token"]:
+        return False
+    humps = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
+    return not any(w.lower().rstrip("0123456789") in WEAK_NAME_WORDS for w in re.split(r"[^A-Za-z0-9]+", humps))
+
+
+def looks_random(tok):
+    """True for strings that look generated (keys, hashes): 16+ chars, digits and letters well mixed."""
+    core = re.sub(r"[^A-Za-z0-9]", "", tok)
+    if len(core) < 16 or not re.search(r"\d", core) or not re.search(r"[A-Za-z]", core):
+        return False
+    hexonly = re.match(r"^[0-9a-fA-F]+$", core) is not None
+    prev, changes = None, 0
+    for ch in core:
+        cls = "d" if ch.isdigit() else ("a" if hexonly else ("u" if ch.isupper() else "l"))
+        if prev is not None and cls != prev:
+            changes += 1
+        prev = cls
+    return changes >= 6
+
+
+def is_ip(s):
+    try:
+        ipaddress.ip_address(s)
+        return True
+    except ValueError:
+        return False
+
+
+def is_plain_path(s):
+    if not re.match(r"^(?:~|\.{1,2})?/|^[A-Za-z]:[\\/]", s) or re.search(r"\s", s):
+        return False
+    parts = [p for p in re.split(r"[\\/]", s) if p]
+    return all(len(p) < 64 and not looks_random(p) for p in parts)
+
+
+def url_secret_parts(s):
+    """Credential-bearing pieces of a URL: password (and user-info), a random-looking user, random path
+    segments, query values that look random or sit under a credential name. Empty for an ordinary URL."""
+    out = []
+    try:
+        u = urlsplit(s)
+    except ValueError:
+        return [s]
+    netloc = u.netloc
+    if "@" in netloc:
+        userinfo = netloc.rsplit("@", 1)[0]
+        user, _, pw = userinfo.partition(":")
+        if pw:
+            out.append(userinfo)
+            out.append(pw)
+        elif len(user) >= 20 or looks_random(user):         # https://TOKEN@host
+            out.append(user)
+    for seg in u.path.split("/"):
+        if len(seg) >= 16 and looks_random(seg) and not EVM_ADDRESS_RE.match(seg):
+            out.append(seg)
+    for pair in re.split(r"[&;]", u.query):
+        k, _, v = pair.partition("=")
+        if EVM_ADDRESS_RE.match(v):
+            continue
+        if looks_random(v) or (is_credential_name(k) and len(v) >= 6 and v.lower() not in STOPWORDS
+                               and not PLACEHOLDER_RE.match(v)):
+            out.append(v)
+    if u.fragment and looks_random(u.fragment):
+        out.append(u.fragment)
+    return out
+
+
+def is_plain_value(v, cred):
+    """True when the value is a setting that cannot be a credential by its shape."""
+    s = v.strip()
+    if not s:
+        return True
+    low = s.lower()
+    if low in STOPWORDS or PLACEHOLDER_RE.match(s):
+        return True
+    if NUMBER_RE.match(s):                  # a number is a secret only when long (10+ under a credential name)
+        return len(s) < (10 if cred else 16)
+    if EVM_ADDRESS_RE.match(s) or ISO_TIME_RE.match(s) or EMAIL_FULL_RE.match(s) or is_ip(s):
+        return True
+    if HOST_RE.match(low):
+        return True
+    if is_plain_path(s):
+        return True
+    if URL_RE.match(s) and not re.search(r"\s", s):
+        return not url_secret_parts(s)
+    if ":" in s and "/" in s and not re.search(r"\s", s):          # PATH-like list of folders
+        parts = [p for p in s.split(":") if p]
+        if len(parts) > 1 and all(is_plain_path(p) for p in parts):
+            return True
+    return False
+
+
+def secret_strings(key, raw):
+    """The strings of one KEY=VALUE that must never leave the server (possibly none)."""
+    v = raw.strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'`":
+        v = v[1:-1].strip()
+    cred = is_credential_name(key)
+    out = set()
+    if is_plain_value(v, cred):
+        return out
+    if cred and token_means_coin(key) and is_ticker_list(v):
+        return out                          # TOKEN=BTCUSDT is a market symbol, not an API token
+    if URL_RE.match(v) and not re.search(r"\s", v):
+        out.add(v)
+        for part in url_secret_parts(v):
+            if len(part) >= 6 and not is_plain_value(part, True):
+                out.add(part)
+        return out
+    items = [i for i in re.split(r"[\s,;|]+", v) if i]
+    atom_min = 8 if cred else 16
+    if len(items) > 1:
+        seedlike = sum(1 for i in items if i.strip("\"'`").lower() in bip39_index()) >= 12
+        harmless = all(len(i) < 16 or is_plain_value(i, False) for i in items)
+        if not cred and harmless and not seedlike:
+            return out                      # a list of short or public things: symbols, hosts, addresses
+        if cred and all(is_plain_value(i, True) for i in items):
+            return out
+        for i in items:
+            i = i.strip("\"'`()[]{}")
+            if len(i) >= atom_min and not is_plain_value(i, cred):
+                out.add(i)
+                if URL_RE.match(i):
+                    out.update(p for p in url_secret_parts(i) if len(p) >= 6)
+    if (cred and len(v) >= 6) or len(v) >= 16:
+        out.add(v)
+    return out
+
+
+# ---- reading the secret files -------------------------------------------------------------------------
+
+PEM_BEGIN_RE = re.compile(r"-----BEGIN[ A-Z0-9]*PRIVATE KEY(?: BLOCK)?-----")
+PEM_ANY_BEGIN_RE = re.compile(r"-----BEGIN [A-Z0-9 ]+-----")
+PEM_ANY_END_RE = re.compile(r"-----END [A-Z0-9 ]+-----")
+ASSIGN_LINE_RE = re.compile(r"^\s*(?:export\s+|set\s+|setenv\s+|declare\s+-x\s+)?[\"']?([A-Za-z_][A-Za-z0-9_.\-]*)[\"']?"
+                            r"\s*(?:=|:(?!//))\s*(.*)$")
+QUOTED_PAIR_RE = re.compile(r"""(?<![A-Za-z0-9_.\-])["']?([A-Za-z_][A-Za-z0-9_.\-]{0,80})["']?\s*(?:=>|[:=])\s*(["'`])"""
+                            r"""((?:(?!\2).){1,4096})\2""")
+QUOTED_LITERAL_RE = re.compile(r"""(["'`])((?:(?!\1)\S){16,1024})\1""")
+BARE_TOKEN_RE = re.compile(r"^\S{8,4096}$")
+
+
+class Secrets(object):
+    """Secret values held in memory for comparison only. Nothing in here is ever printed or written."""
+
+    def __init__(self):
+        self.values = {}            # secret string -> label (key name @ source), first one wins
+        self.needles = []           # (needle, label, form, numeric)
+        self.sources = []           # display names of the files that were read
+        self.n_env = 0
+
+    def add(self, value, label):
+        value = value.strip()
+        if len(value) >= 6 and value not in self.values:
+            self.values[value] = label
+
+    def add_pair(self, key, raw, source, lineno=0):
+        label = "%s in %s" % (key, source)
+        for s in secret_strings(key, raw):
+            self.add(s, label)
+
+    def build(self):
+        seen = set()
+        out = []
+
+        def put(needle, label, form, minlen):
+            if len(needle) >= minlen and needle not in seen:
+                seen.add(needle)
+                out.append((needle, label, form, needle.isdigit()))
+
+        for value, label in self.values.items():
+            put(value, label, "", 6)
+        for value, label in self.values.items():
+            raw = value.encode("utf-8")
+            for q in (quote(value, safe=""), quote_plus(value)):
+                if q != value:
+                    put(q, label, "url-encoded", 8)
+                    put(re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), q), label, "url-encoded", 8)
+            if "/" in value:
+                put(value.replace("/", "\\/"), label, "json-escaped", 8)
+            for off in range(3):
+                enc = base64.b64encode(b"\x00" * off + raw).decode("ascii").rstrip("=")
+                core = enc[(0, 2, 3)[off]: len(enc) - (0 if (off + len(raw)) % 3 == 0 else 1)]
+                put(core, label, "base64", 8)
+                put(core.replace("+", "-").replace("/", "_"), label, "base64", 8)
+            hx = raw.hex()
+            put(hx, label, "hex", 12)
+            put(hx.upper(), label, "hex", 12)
+            if re.match(r"^[0-9a-fA-F]{16,}$", value):
+                put(value.lower(), label, "", 6)
+                put(value.upper(), label, "", 6)
+        self.needles = out
+        return self
+
+    def collides(self, text):
+        """True when an allowlist line would let a secret value through."""
+        for value in self.values:
+            if text == value or value in text or (len(text) >= 8 and text in value):
+                return True
+        for needle, _, _, _ in self.needles:
+            if text == needle or needle in text:
+                return True
+        return False
+
+
+def parse_secret_file(path, display, secrets):
+    """Collect secret values from one file: .env / shell / YAML / JSON / INI / source code / PEM / token file."""
+    try:
+        st = os.stat(path)
+        if not stat.S_ISREG(st.st_mode):
+            raise SyncError(EXIT_SCAN_UNAVAILABLE, "secret file %s is not a regular file" % display)
+        if st.st_size > MAX_SECRET_FILE_BYTES:
+            raise SyncError(EXIT_SCAN_UNAVAILABLE, "secret file %s is larger than %s: list the small file that "
+                                                   "really holds the keys" % (display, human(MAX_SECRET_FILE_BYTES)))
+        with open(path, "rb") as f:
+            data = f.read()
+    except (IOError, OSError) as e:
+        raise SyncError(EXIT_SCAN_UNAVAILABLE, "cannot read secret file %s (%s). The secret scan cannot run, so "
+                                               "nothing is pushed. Fix the path or the permissions."
+                        % (display, e.strerror or e.__class__.__name__))
+    if b"\x00" in data:
+        raise SyncError(EXIT_SCAN_UNAVAILABLE, "secret file %s is binary; only text files can be used for the scan. "
+                                               "Remove it from deploy/secret_files.local." % display)
+    text = data.decode("utf-8", "replace")
+    before = len(secrets.values)
+    try:                                               # JSON: exact strings, whatever the layout
+        doc = json.loads(text)
+    except ValueError:
+        doc = None
+
+    def walk(key, node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(str(k), v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(key, v)
+        elif isinstance(node, str):
+            secrets.add_pair(key or "value", node, display)
+
+    if isinstance(doc, (dict, list)):
+        walk("", doc)
+    in_pem = False
+    small_file = sum(1 for l in text.splitlines() if l.strip()) <= 3       # a dedicated token / password file
+    for lineno, line in enumerate(text.splitlines(), 1):
+        s = line.strip()
+        if PEM_ANY_BEGIN_RE.search(s):
+            in_pem = True
+            continue
+        if PEM_ANY_END_RE.search(s):
+            in_pem = False
+            continue
+        if in_pem:
+            if len(s) >= 16:
+                secrets.add(s, "PEM block in %s" % display)
+            continue
+        s = re.sub(r"^(?:#+|//+|;+|--|REM\s)\s*", "", s)      # a commented-out key is still a key
+        if not s:
+            continue
+        m = ASSIGN_LINE_RE.match(s)
+        if m:
+            key, raw = m.group(1), m.group(2).strip()
+            cands = {raw, re.split(r"\s+#", raw, 1)[0].strip(), raw.rstrip(",;").strip()}
+            first = raw.split()[0] if raw.split() else ""
+            cands.add(first.rstrip(",;"))
+            for c in cands:
+                if c:
+                    secrets.add_pair(key, c, display, lineno)
+        for m in QUOTED_PAIR_RE.finditer(s):
+            secrets.add_pair(m.group(1), m.group(3), display, lineno)
+        for m in QUOTED_LITERAL_RE.finditer(s):            # Client("AbC123...", "xYz456...")
+            lit = m.group(2)
+            if looks_random(lit) and not is_plain_value(lit, False):
+                secrets.add(lit, "quoted string in %s" % display)
+        if not ASSIGN_LINE_RE.match(s) and BARE_TOKEN_RE.match(s):          # a line that is one single word
+            if URL_RE.match(s):
+                for part in url_secret_parts(s):
+                    if len(part) >= 6:
+                        secrets.add(part, "URL credential in %s" % display)
+                if url_secret_parts(s):
+                    secrets.add(s, "URL in %s" % display)
+            elif not is_plain_value(s, small_file) and (
+                    small_file or (looks_random(s) and re.match(r"^[A-Za-z0-9+/=_\-.:~]+$", s))):
+                secrets.add(s, "bare value in %s" % display)
+    return len(secrets.values) - before
+
+
+def load_secrets(ctx):
+    """Gather every secret value this server is known to hold. Raises SyncError(4) if a source is unreadable."""
+    secrets = Secrets()
+    files = []
+    for p in sorted(glob.glob(os.path.join(ctx.live, ".env*"))):
+        if os.path.basename(p) in (".env.example", ".env.sample", ".env.template") or not os.path.isfile(p):
+            continue
+        files.append((p, os.path.relpath(p, ctx.trading)))
+    listing = os.path.join(ctx.deploy, "secret_files.local")
+    if os.path.lexists(listing):
+        try:
+            with open(listing, "r", encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+        except (IOError, OSError) as e:
+            raise SyncError(EXIT_SCAN_UNAVAILABLE, "cannot read deploy/secret_files.local (%s): the secret scan "
+                                                   "cannot run, nothing is pushed" % (e.strerror or "error"))
+        for n, line in enumerate(lines, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            pat = os.path.expanduser(line)
+            if not os.path.isabs(pat):
+                pat = os.path.join(ctx.trading, pat)
+            matches = sorted(glob.glob(pat)) if re.search(r"[*?\[]", pat) else [pat]
+            if not re.search(r"[*?\[]", pat) and not os.path.exists(pat):
+                raise SyncError(EXIT_SCAN_UNAVAILABLE,
+                                "deploy/secret_files.local line %d: %s does not exist. The secret scan cannot run "
+                                "without it, so nothing is pushed. Correct the path or delete the line." % (n, line))
+            for mpath in matches:
+                if os.path.isdir(mpath):
+                    if not re.search(r"[*?\[]", pat):
+                        raise SyncError(EXIT_SCAN_UNAVAILABLE, "deploy/secret_files.local line %d: %s is a folder; "
+                                        "list files (a glob like %s/*.env is fine)" % (n, line, line.rstrip("/")))
+                    continue
+                files.append((mpath, line if len(matches) == 1 else "%s (%s)" % (line, os.path.basename(mpath))))
+    seen = set()
+    for path, display in files:
+        real = os.path.realpath(path)
+        if real in seen:
+            continue
+        seen.add(real)
+        parse_secret_file(path, display, secrets)
+        secrets.sources.append(display)
+    # credentials embedded in the URLs of the git remotes (https://user:token@github.com/...)
+    if ctx.repo:
+        rc, out, _ = ctx.git("config", "--get-regexp", r"^remote\..*\.(push)?url$")
+        if rc == 0:
+            for line in out.splitlines():
+                parts = line.split(None, 1)
+                if len(parts) == 2 and "@" in parts[1]:
+                    for piece in url_secret_parts(parts[1].strip()):
+                        if len(piece) >= 6 and not is_plain_value(piece, True) and piece not in ("git",):
+                            secrets.add(piece, "credential in the URL of a git remote")
+    # credential-named variables of this process (ANTHROPIC_API_KEY, GITHUB_TOKEN, ...)
+    for k, v in os.environ.items():
+        if is_credential_name(k) and len(v) >= 8:
+            n0 = len(secrets.values)
+            secrets.add_pair(k, v, "the process environment")
+            secrets.n_env += len(secrets.values) - n0
+    return secrets.build()
+
+
+def load_allowlist(ctx, secrets):
+    path = os.path.join(ctx.deploy, "scan_allow.local")
+    allow = set()
+    if not os.path.lexists(path):
+        return allow
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except (IOError, OSError) as e:
+        raise SyncError(EXIT_SCAN_UNAVAILABLE, "cannot read deploy/scan_allow.local (%s): nothing is pushed"
+                        % (e.strerror or "error"))
+    for n, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if len(s) < 8:
+            raise SyncError(EXIT_SCAN_UNAVAILABLE, "deploy/scan_allow.local line %d is shorter than 8 characters: "
+                                                   "too broad to be safe. Remove it." % n)
+        if secrets.collides(s):
+            raise SyncError(EXIT_SCAN_UNAVAILABLE,
+                            "deploy/scan_allow.local line %d matches a value from a secret file. Secret values can "
+                            "never be allowlisted. Remove that line (and if the value appeared in a report or a "
+                            "log, tell the owner)." % n)
+        allow.add(s)
+    return allow
+
+
+# ---- pattern rules ------------------------------------------------------------------------------------
+
+TOKEN_CHARS = r"A-Za-z0-9+/_\-"
+KEYWORD = (r"(?:secret|passphrase|password|passwd|signature|api[_\-]?key|private[_\-]?key|privkey|access[_\-]?key"
+           r"|listen[_\-]?key|token|bearer|credential|mnemonic|(?<![A-Za-z])(?:key|sign|sig|auth|pwd|seed)(?![A-Za-z]))")
+GENERIC_RE = re.compile(
+    r"(?i)" + KEYWORD + r"[A-Za-z0-9_\-]{0,24}[\"'`]?\s{0,4}(?:=>|->|[:=]|\bis\b)?\s{0,4}[\"'`(\[]{0,2}(?:0x)?"
+    r"(?<![" + TOKEN_CHARS + r"])([" + TOKEN_CHARS + r"]{32,}={0,2})(?![" + TOKEN_CHARS + r"=])")
+CAMEL_RE = re.compile(
+    r"[a-z](?:Key|Secret|Token|Sign|Signature|Passphrase|Password)[A-Za-z0-9_]{0,12}[\"'`]?\s{0,4}(?:=>|[:=])"
+    r"\s{0,4}[\"'`(\[]{0,2}(?:0x)?([" + TOKEN_CHARS + r"]{32,}={0,2})(?![" + TOKEN_CHARS + r"=])")
+TELEGRAM_RE = re.compile(r"(?<!\d)(\d{6,12}:[A-Za-z0-9_\-]{30,})")
+AUTH_HEADER_RE = re.compile(
+    r"(?i)\b(?:proxy-)?authorization[\"']?\s*[:=]\s*[\"']?((?:bearer|basic|token|digest|apikey|hmac[a-z0-9\-]*"
+    r"|aws4-hmac-sha256)\s+)?([A-Za-z0-9._~+/=\-]{12,})")
+BEARER_RE = re.compile(r"(?i)\bbearer\s+([A-Za-z0-9._~+/=\-]{20,})")
+APIKEY_HEADER_RE = re.compile(
+    r"(?i)\b(?:x-[a-z0-9\-]{0,40}?(?:api-?key|sign|signature|passphrase|token|secret)[a-z0-9\-]{0,40}"
+    r"|ok-access-(?:key|sign|passphrase)|access-(?:key|sign|token|passphrase)|api-?key)[\"']?\s*[:=]\s*[\"']?"
+    r"([A-Za-z0-9._~+/=\-]{16,})")
+AWS_RE = re.compile(r"(?<![A-Z0-9])((?:AKIA|ASIA)[A-Z0-9]{16})(?![A-Z0-9])")
+VENDOR_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|xox[baprs]-[A-Za-z0-9\-]{10,}"
+    r"|sk-[A-Za-z0-9_\-]{20,}|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}"
+    r"|eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,})")
+URL_CRED_RE = re.compile(r"(?<![A-Za-z0-9+.\-])[A-Za-z][A-Za-z0-9+.\-]{0,30}://([^/\s:@\"'<>]{0,128}:[^/\s@\"'<>]{3,256})"
+                         r"@[A-Za-z0-9\[]")
+SEED_PREFILTER_RE = re.compile(r"(?:[A-Za-z]{3,8}[\s,.;\"'`\[\]()\-*\d]{1,8}){11}[A-Za-z]{3,8}")
+SEED_TOKEN_RE = re.compile(r"[A-Za-z]+|\d+|\n|[^\sA-Za-z\d]")
+SEED_NEUTRAL = frozenset(".)\"'`[]-*,")
+
+_BIP39 = {}
+
+
+def bip39_index():
+    if not _BIP39:
+        for i, w in enumerate(BIP39_WORDS.split()):
+            _BIP39[w] = i
+        if len(_BIP39) != 2048:
+            raise SyncError(EXIT_SCAN_UNAVAILABLE, "internal: the BIP39 word list is damaged; the scan cannot run")
+    return _BIP39
+
+
+def bip39_checksum_ok(indices):
+    n = len(indices)
+    if n not in (12, 15, 18, 21, 24):
+        return False
+    bits = 0
+    for i in indices:
+        bits = (bits << 11) | i
+    cs_len = n // 3
+    ent_len = n * 11 - cs_len
+    entropy = (bits >> cs_len).to_bytes(ent_len // 8, "big")
+    digest = hashlib.sha256(entropy).digest()
+    return (bits & ((1 << cs_len) - 1)) == (digest[0] >> (8 - cs_len))
+
+
+def find_seed_phrases(text):
+    """[(offset, phrase, valid_checksum)] for runs of 12+ BIP39 words of which at least 10 in a row of 12 differ.
+    Words may be separated by spaces, new lines, numbering ("1. word"), quotes or ", " - but not by the bare
+    comma of a CSV row. The checksum only decides how the finding is named."""
+    out = []
+    words = bip39_index()
+    pos = 0
+    while True:
+        m = SEED_PREFILTER_RE.search(text, pos)
+        if not m:
+            break
+        start = m.start()
+        run, stop = [], len(text)
+        for t in SEED_TOKEN_RE.finditer(text, start):
+            tok = t.group(0)
+            stop = t.end()
+            if tok[0].isalpha():
+                low = tok.lower()
+                if low in words and (tok.islower() or tok.isupper() or tok.istitle()):
+                    run.append((low, t.start()))
+                    continue
+                break
+            if tok.isdigit():
+                if len(tok) <= 2:
+                    continue
+                break
+            if tok == "\n":
+                continue
+            if tok in SEED_NEUTRAL:
+                if tok == "," and text[t.end():t.end() + 1].isalnum():
+                    break                                   # word,word = cells of a CSV row, not a phrase
+                continue
+            break
+        else:
+            stop = len(text)
+        if len(run) >= 12:
+            # windows of 12 words with at least 10 different ones (sliding count: linear in the run length)
+            counts, good = {}, []
+            for i, (w, _) in enumerate(run):
+                counts[w] = counts.get(w, 0) + 1
+                if i >= 12:
+                    old = run[i - 12][0]
+                    counts[old] -= 1
+                    if not counts[old]:
+                        del counts[old]
+                if i >= 11 and len(counts) >= 10:
+                    good.append(i - 11)
+            if good:
+                idx = [words[w] for w, _ in run]
+                valid = False
+                for g0 in good[:40]:                        # the checksum only names the finding
+                    for n in (24, 21, 18, 15, 12):
+                        for i in range(max(0, g0 - n + 12), min(g0, len(idx) - n) + 1):
+                            if bip39_checksum_ok(idx[i:i + n]):
+                                valid = True
+                                break
+                        if valid:
+                            break
+                    if valid:
+                        break
+                first = good[0]
+                last = min(len(run), good[-1] + 12)
+                out.append((run[first][1], " ".join(w for w, _ in run[first:last][:48]), valid))
+        pos = max(stop, start + 1)          # a run that starts inside this one would end at the same place
+    return out
+
+
+def has_digit(s):
+    return re.search(r"\d", s) is not None
+
+
+def scan_text(text, rel, secrets, allow, line_base=0, where="", patterns=True):
+    """All hits in one decoded text. `where` is added to the rule (e.g. 'file name').
+    patterns=False (raw bytes of an image): only exact values and private-key blocks."""
+    hits = []
+
+    def line_of(off):
+        return line_base + text.count("\n", 0, off) + 1
+
+    def add(off, rule, token, detail="", allowable=True):
+        if allowable and (token in allow or token.strip("\"'` ") in allow):
+            return
+        hits.append(Hit(rel, line_of(off), rule + ((" in " + where) if where else ""), token, detail, allowable))
+
+    # (1) exact values
+    reported = set()
+    for needle, label, form, numeric in secrets.needles:
+        off = text.find(needle)
+        if off < 0:
+            continue
+        if numeric:                                          # a number must stand alone, not inside a longer one
+            m = re.search(r"(?<!\d)" + re.escape(needle) + r"(?!\d)", text)
+            if not m:
+                continue
+            off = m.start()
+        if (label, off) in reported:
+            continue
+        reported.add((label, off))
+        add(off, "exact-value", needle, "%s%s" % (label, (", %s form" % form) if form else ""), allowable=False)
+
+    # (2) patterns
+    for m in PEM_BEGIN_RE.finditer(text):
+        add(m.start(), "private-key-block", m.group(0), allowable=False)
+    if not patterns:
+        return hits
+    for m in URL_CRED_RE.finditer(text):
+        cred = m.group(1)
+        pw = cred.split(":", 1)[1]
+        if pw.strip("*x.") and not PLACEHOLDER_RE.match(pw) and pw.lower() not in STOPWORDS:
+            add(m.start(1), "url-with-credentials", cred, allowable=False)
+    for m in TELEGRAM_RE.finditer(text):
+        add(m.start(1), "telegram-bot-token", m.group(1))
+    for m in AUTH_HEADER_RE.finditer(text):
+        if m.group(1) or has_digit(m.group(2)):
+            add(m.start(2), "authorization-header", m.group(2))
+    for m in BEARER_RE.finditer(text):
+        if has_digit(m.group(1)):
+            add(m.start(1), "bearer-token", m.group(1))
+    for m in APIKEY_HEADER_RE.finditer(text):
+        if has_digit(m.group(1)) and not PLACEHOLDER_RE.match(m.group(1)):
+            add(m.start(1), "api-key-header", m.group(1))
+    for m in AWS_RE.finditer(text):
+        add(m.start(1), "aws-access-key", m.group(1))
+    for m in VENDOR_RE.finditer(text):
+        add(m.start(1), "vendor-token", m.group(1))
+    seen_tok = set()
+    for rx in (GENERIC_RE, CAMEL_RE):
+        for m in rx.finditer(text):
+            tok = m.group(1)
+            if (m.start(1), tok) in seen_tok or not looks_random(tok):
+                continue
+            seen_tok.add((m.start(1), tok))
+            add(m.start(1), "long-random-string-after-key-word", tok)
+    if SEED_PREFILTER_RE.search(text):
+        for off, phrase, valid in find_seed_phrases(text):
+            add(off, "seed-phrase" if valid else "seed-phrase-like", phrase,
+                "valid BIP39 checksum" if valid else "12+ BIP39 words")
+    hits.sort(key=lambda h: (h.line, h.rule))
+    return hits
+
+
+# ---- file kinds ---------------------------------------------------------------------------------------
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def detect_kind(name, data):
+    """'text' | 'png' | 'csv.gz' | None (not allowed) and a reason."""
+    low = name.lower()
+    if low.endswith(".png"):
+        return ("png", "") if data.startswith(PNG_MAGIC) else (None, "has a .png name but is not a PNG image")
+    if low.endswith(".csv.gz"):
+        return ("csv.gz", "") if data[:2] == b"\x1f\x8b" else (None, "has a .csv.gz name but is not gzip data")
+    if b"\x00" in data:
+        return None, "binary file (only UTF-8 text, .png and .csv.gz are allowed)"
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "not UTF-8 text (convert it to UTF-8 first)"
+    return "text", ""
+
+
+def gunzip_limited(data):
+    out = io.BytesIO()
+    with gzip.GzipFile(fileobj=io.BytesIO(data)) as g:
+        while True:
+            chunk = g.read(1024 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            if out.tell() > MAX_GZ_EXPANDED:
+                raise ValueError("expands to more than %s" % human(MAX_GZ_EXPANDED))
+    return out.getvalue()
+
+
+def png_texts(data):
+    """Text hidden in PNG metadata chunks (tEXt / zTXt / iTXt)."""
+    texts = []
+    pos = len(PNG_MAGIC)
+    while pos + 8 <= len(data):
+        length, ctype = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8: pos + 8 + length]
+        pos += 12 + length
+        try:
+            if ctype == b"tEXt":
+                texts.append(body.replace(b"\x00", b"\n").decode("latin-1"))
+            elif ctype == b"zTXt":
+                key, _, rest = body.partition(b"\x00")
+                texts.append(key.decode("latin-1") + "\n" + zlib.decompress(rest[1:]).decode("latin-1"))
+            elif ctype == b"iTXt":
+                key, _, rest = body.partition(b"\x00")
+                flag = rest[0:1]
+                rest = rest[2:]
+                _, _, rest = rest.partition(b"\x00")
+                _, _, rest = rest.partition(b"\x00")
+                if flag == b"\x01":
+                    rest = zlib.decompress(rest)
+                texts.append(key.decode("latin-1") + "\n" + rest.decode("utf-8", "replace"))
+        except Exception:
+            raise ValueError("unreadable PNG metadata chunk")
+        if ctype == b"IEND":
+            break
+    return texts
+
+
+def name_findings(rel, secrets, allow):
+    """(hits, printable name) for a file NAME. A name that contains a secret is only ever shown masked."""
+    hits = scan_text(rel, rel, secrets, allow, line_base=-1, where="file name")
+    shown = rel
+    for h in hits:
+        shown = shown.replace(h.token, "[%s]" % mask(h.token).replace('"', ""))
+    for h in hits:
+        h.line = 0
+        h.rel = shown
+    return hits, shown
+
+
+def scan_blob(rel, data, kind, secrets, allow):
+    """Hits for one outgoing file (its name included). Raises ValueError when the file cannot be read as its kind."""
+    hits, shown = name_findings(rel, secrets, allow)
+    hits += _scan_content(shown, data, kind, secrets, allow)
+    return hits
+
+
+def _scan_content(rel, data, kind, secrets, allow):
+    hits = []
+    if kind == "text":
+        hits += scan_text(data.decode("utf-8", "replace"), rel, secrets, allow)
+    elif kind == "csv.gz":
+        hits += scan_text(gunzip_limited(data).decode("utf-8", "replace"), rel, secrets, allow)
+    elif kind == "png":
+        for t in png_texts(data):
+            for h in scan_text(t, rel, secrets, allow, where="PNG metadata"):
+                h.line = 0
+                hits.append(h)
+        for h in scan_text(data.decode("latin-1"), rel, LongNeedles(secrets), allow, where="PNG bytes", patterns=False):
+            h.line = 0
+            hits.append(h)
+    return hits
+
+
+class LongNeedles(object):
+    """View of Secrets for raw binary data: only values of 12+ characters (short ones match noise)."""
+
+    def __init__(self, secrets):
+        self.needles = [n for n in secrets.needles if len(n[0]) >= 12]
+
+
+# ---- privacy scrub ------------------------------------------------------------------------------------
+
+_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+IPV4_RE = re.compile(r"(?<![\w.])" + _OCTET + r"(?:\." + _OCTET + r"){3}(?![\w]|\.\d)")
+IPV6_RE = re.compile(r"(?<![A-Za-z0-9:.])(?:[0-9A-Fa-f]{0,4}:){2,7}(?:[0-9A-Fa-f]{1,4}|:)?(?![A-Za-z0-9:])")
+EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}(?![A-Za-z0-9])")
+KEEP_IPS = frozenset(("127.0.0.1", "0.0.0.0", "::", "::1"))
+KEEP_EMAILS = frozenset(("git@github.com", "git@gitlab.com", "git@bitbucket.org"))
+
+
+def scrub_text(text):
+    """Mask IP and e-mail addresses. Returns (new text, {'ipv4': n, 'ipv6': n, 'email': n})."""
+    counts = {"ipv4": 0, "ipv6": 0, "email": 0}
+
+    def email(m):
+        if m.group(0).lower() in KEEP_EMAILS:
+            return m.group(0)
+        counts["email"] += 1
+        return "[email]"
+
+    def v4(m):
+        if m.group(0) in KEEP_IPS:
+            return m.group(0)
+        counts["ipv4"] += 1
+        return "[IPv4]"
+
+    def v6(m):
+        s = m.group(0)
+        groups = [g for g in s.split(":") if g]
+        if s in KEEP_IPS or s.count(":") < 2 or not (len(groups) >= 4 or any(len(g) >= 3 for g in groups)):
+            return s                                        # "::1", "a::b" (code), clock times: left alone
+        try:
+            ipaddress.IPv6Address(s)
+        except ValueError:
+            return s
+        counts["ipv6"] += 1
+        return "[IPv6]"
+
+    text = EMAIL_RE.sub(email, text)
+    text = IPV4_RE.sub(v4, text)
+    if ":" in text:
+        text = IPV6_RE.sub(v6, text)
+    return text, counts
+
+
+def scrub_blob(data, kind):
+    """(new bytes, counts) for one outgoing file."""
+    if kind == "text":
+        new, counts = scrub_text(data.decode("utf-8", "replace"))
+        return (new.encode("utf-8") if any(counts.values()) else data), counts
+    if kind == "csv.gz":
+        new, counts = scrub_text(gunzip_limited(data).decode("utf-8", "replace"))
+        if not any(counts.values()):
+            return data, counts
+        buf = io.BytesIO()
+        with gzip.GzipFile(filename="", mode="wb", fileobj=buf, mtime=0) as g:
+            g.write(new.encode("utf-8"))
+        return buf.getvalue(), counts
+    return data, {"ipv4": 0, "ipv6": 0, "email": 0}
+
+
+# ======================================================================================================
+#                                             COLLECT
+# ======================================================================================================
+
+class Item(object):
+    def __init__(self, rel, kind, size, category, outbox_src=None, src_sig=None):
+        self.rel = rel
+        self.kind = kind
+        self.size = size
+        self.category = category
+        self.outbox_src = outbox_src
+        self.src_sig = src_sig
+
+
+class Staging(object):
+    """The staging folder: the only place outgoing files are read from."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.root = ctx.staging
+        self.items = []
+        self.by_rel = {}
+        self.skipped = []           # (rel or source name, size or None, reason, outbox?)
+        self.info = {}
+        if os.path.lexists(self.root):
+            shutil.rmtree(self.root)
+        os.makedirs(self.root)
+
+    def path(self, rel):
+        return os.path.join(self.root, *rel.split("/"))
+
+    def skip(self, rel, size, reason, outbox=False):
+        # not printed here: names are shown only after they passed the scan (see scan_staging)
+        self.skipped.append((rel, size, reason, outbox))
+
+    def add(self, rel, data, category, kind=None, outbox_src=None, src_sig=None):
+        """Stage one outgoing file. Returns True when staged."""
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        if kind is None:
+            kind, why = detect_kind(rel, data)
+            if kind is None:
+                self.skip(rel, len(data), why, outbox_src is not None)
+                return False
+        if len(data) > MAX_FILE_BYTES:
+            self.skip(rel, len(data), "larger than %s" % human(MAX_FILE_BYTES), outbox_src is not None)
+            return False
+        if rel in self.by_rel:
+            self.skip(rel, len(data), "two sources map to the same name", outbox_src is not None)
+            return False
+        p = self.path(rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+        it = Item(rel, kind, len(data), category, outbox_src, src_sig)
+        self.items.append(it)
+        self.by_rel[rel] = it
+        return True
+
+    def read(self, item):
+        with open(self.path(item.rel), "rb") as f:
+            return f.read()
+
+    def rewrite(self, item, data):
+        with open(self.path(item.rel), "wb") as f:
+            f.write(data)
+        item.size = len(data)
+
+    def remove(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+def read_regular(path, limit=MAX_FILE_BYTES):
+    """(bytes, size, reason). bytes is None when the file is not a readable regular file within the limit."""
+    try:
+        st = os.lstat(path)
+    except OSError as e:
+        return None, None, "cannot stat (%s)" % (e.strerror or "error")
+    if stat.S_ISLNK(st.st_mode):
+        return None, None, "symbolic link (not followed)"
+    if not stat.S_ISREG(st.st_mode):
+        return None, None, "not a regular file"
+    if st.st_size > limit:
+        return None, st.st_size, "larger than %s" % human(limit)
+    try:
+        with open(path, "rb") as f:
+            return f.read(limit + 1), st.st_size, ""
+    except (IOError, OSError) as e:
+        return None, st.st_size, "cannot read (%s)" % (e.strerror or "error")
+
+
+def text_or_replace(data, ctx, name):
+    """Our own state files are text; undecodable bytes are replaced and the fact is reported."""
+    try:
+        data.decode("utf-8")
+        return data
+    except UnicodeDecodeError:
+        ctx.notes.append("%s: undecodable bytes were replaced by U+FFFD" % name)
+        return data.replace(b"\x00", b" ").decode("utf-8", "replace").encode("utf-8")
+
+
+def tail_lines(path, n=LOG_TAIL_LINES, max_bytes=4 * 1024 * 1024):
+    """Last n lines of a (possibly huge) file as text lines; long lines are cut with a visible marker."""
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        pos = f.tell()
+        data = b""
+        block = 65536
+        while pos > 0 and data.count(b"\n") <= n and len(data) < max_bytes:
+            step = min(block, pos)
+            pos -= step
+            f.seek(pos)
+            data = f.read(step) + data
+            block = min(block * 2, 1024 * 1024)
+    lines = data.split(b"\n")
+    if pos > 0 and len(lines) > 1:
+        lines = lines[1:]                       # the first one is probably cut in the middle
+    if lines and lines[-1] == b"":
+        lines = lines[:-1]
+    out = []
+    for raw in lines[-n:]:
+        s = raw.replace(b"\x00", b" ").decode("utf-8", "replace").rstrip("\r")
+        if len(s) > LOG_LINE_MAX:
+            s = s[:LOG_LINE_MAX] + " ...[line cut by sync_reports: +%d chars]" % (len(s) - LOG_LINE_MAX)
+        out.append(s)
+    return out
+
+
+DATE_IN_NAME_RE = re.compile(r"(?<!\d)(20\d{2}-\d{2}(?:-\d{2})?)(?!\d)")
+
+
+def folder_stats(path):
+    """Counts and time range of one folder tree. Raw content is never read."""
+    tot = {"files": 0, "bytes": 0, "oldest_mtime": None, "newest_mtime": None, "newest_file": None,
+           "first_date_in_names": None, "last_date_in_names": None, "subfolders": {}}
+    oldest, newest = None, None
+    for root, dirs, files in os.walk(path):
+        dirs[:] = sorted(d for d in dirs if not os.path.islink(os.path.join(root, d)))
+        rel_root = os.path.relpath(root, path)
+        top = "" if rel_root == "." else rel_root.split(os.sep)[0]
+        for fn in files:
+            p = os.path.join(root, fn)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            tot["files"] += 1
+            tot["bytes"] += st.st_size
+            if oldest is None or st.st_mtime < oldest:
+                oldest = st.st_mtime
+            if newest is None or st.st_mtime > newest:
+                newest = st.st_mtime
+                tot["newest_file"] = {"name": os.path.relpath(p, path).replace(os.sep, "/"), "bytes": st.st_size}
+            for d in DATE_IN_NAME_RE.findall(fn):
+                if tot["first_date_in_names"] is None or d < tot["first_date_in_names"]:
+                    tot["first_date_in_names"] = d
+                if tot["last_date_in_names"] is None or d > tot["last_date_in_names"]:
+                    tot["last_date_in_names"] = d
+            if top:
+                sub = tot["subfolders"].setdefault(top, {"files": 0, "bytes": 0, "newest_mtime": None})
+                sub["files"] += 1
+                sub["bytes"] += st.st_size
+                if sub["newest_mtime"] is None or st.st_mtime > sub["newest_mtime"]:
+                    sub["newest_mtime"] = st.st_mtime
+    tot["oldest_mtime"] = iso(oldest) if oldest is not None else None
+    tot["newest_mtime"] = iso(newest) if newest is not None else None
+    for sub in tot["subfolders"].values():
+        sub["newest_mtime"] = iso(sub["newest_mtime"]) if sub["newest_mtime"] is not None else None
+    return tot
+
+
+def state_folders(ctx):
+    """{name: stats} for every data folder under live/state (cached)."""
+    if ctx._stats:
+        return ctx._stats
+    out = {}
+    try:
+        names = sorted(os.listdir(ctx.state))
+    except OSError:
+        names = []
+    for name in names:
+        p = os.path.join(ctx.state, name)
+        if name in ("_sync", "outbox", "outbox_sent") or name.startswith(".") or os.path.islink(p):
+            continue
+        if os.path.isdir(p):
+            out[name] = folder_stats(p)
+    ctx._stats = out
+    return out
+
+
+def log_files(ctx):
+    """[(published name, absolute path)] of live/state/*.log and live/state/logs/*.log."""
+    out, used = [], set()
+    for folder, prefix in ((ctx.state, ""), (os.path.join(ctx.state, "logs"), "logs__")):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            p = os.path.join(folder, name)
+            if not name.endswith(".log") or os.path.islink(p) or not os.path.isfile(p):
+                continue
+            pub = name if name not in used else prefix + name
+            used.add(pub)
+            out.append((pub, p))
+    return out
+
+
+def builtin_status(ctx, reason):
+    """Minimal status when live/status.py is missing or failed: which state files exist, sizes, times, log ends."""
+    L = ["# Server status (built-in fallback of sync_reports.py)", "", "Why the fallback: %s." % reason, "",
+         "## live/state", "", "| entry | kind | size | files | last modified (UTC) |", "|---|---|---|---|---|"]
+    folders = state_folders(ctx)
+    try:
+        names = sorted(os.listdir(ctx.state))
+    except OSError:
+        names = []
+    shown = 0
+    for name in names:
+        p = os.path.join(ctx.state, name)
+        if name in ("_sync", "outbox", "outbox_sent") or name.startswith("."):
+            continue
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            fs = folders.get(name) or folder_stats(p)
+            L.append("| %s/ | folder | %s | %d | %s |" % (name, human(fs["bytes"]), fs["files"], fs["newest_mtime"] or "-"))
+        elif stat.S_ISREG(st.st_mode):
+            L.append("| %s | file | %s | | %s |" % (name, human(st.st_size), iso(st.st_mtime)))
+        else:
+            continue
+        shown += 1
+    if not shown:
+        L.append("| (empty: nothing has run yet) | | | | |")
+    logs = log_files(ctx)
+    L += ["", "## Last 5 lines of each log", ""]
+    if not logs:
+        L.append("No *.log files yet.")
+    for pub, p in logs:
+        L.append("### %s" % pub)
+        L.append("")
+        try:
+            lines = tail_lines(p, 5, 256 * 1024)
+        except (IOError, OSError) as e:
+            lines = ["(cannot read: %s)" % (e.strerror or "error")]
+        for s in lines or ["(empty)"]:
+            L.append("    " + s[:400])
+        L.append("")
+    return "\n".join(L).rstrip("\n") + "\n"
+
+
+def has_module(ctx, name):
+    return (os.path.isfile(os.path.join(ctx.live, name + ".py"))
+            or os.path.isfile(os.path.join(ctx.live, name, "__main__.py")))
+
+
+def child_env():
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUNBUFFERED"] = "1"
+    return env
+
+
+def collect_status(ctx, sg):
+    text, reason = None, ""
+    if has_module(ctx, "status"):
+        py = ctx.python_for_modules()
+        rc, out, err = run_cmd([py, "-m", "live.status"], cwd=ctx.trading, timeout=120, env=child_env())
+        if rc == 0 and out.strip():
+            text = out if out.endswith("\n") else out + "\n"
+            sg.info["status_source"] = "live.status"
+        else:
+            last = [l for l in err.strip().splitlines() if l.strip()][-3:]
+            reason = "`python -m live.status` failed (exit %d)%s" % (rc, (": " + " | ".join(last)) if last else "")
+            ctx.notes.append(reason)
+    else:
+        reason = "live/status.py is not in this checkout yet"
+    if text is None:
+        text = builtin_status(ctx, reason)
+        sg.info["status_source"] = "built-in fallback (%s)" % reason.split(":")[0]
+    sg.add("status/latest.md", text, "status", kind="text")
+    sg.add("status/daily/%s.md" % ctx.today, text, "status", kind="text")
+
+
+def collect_journals(ctx, sg):
+    for p in sorted(glob.glob(os.path.join(ctx.state, "trades_*.csv"))):
+        name = os.path.basename(p)
+        data, size, why = read_regular(p)
+        if data is None:
+            sg.skip("journals/" + name, size, why)
+            continue
+        sg.add("journals/" + name, text_or_replace(data, ctx, name), "journals", kind="text")
+
+
+def strip_bulk(node, name=""):
+    """Replace caches and other bulky values of a bot state by a small stub."""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            ks = str(k)
+            if isinstance(v, (dict, list)):
+                size = len(json.dumps(v, separators=(",", ":"), default=str))
+                if ks.lower().endswith("cache") or size > STATE_BULK_BYTES:
+                    out[ks] = {"_stripped_by_sync_reports": "cache" if ks.lower().endswith("cache") else "bulky",
+                               "bytes": size, "items": len(v)}
+                    continue
+            out[ks] = strip_bulk(v, ks)
+        return out
+    if isinstance(node, list):
+        return [strip_bulk(v, name) for v in node]
+    return node
+
+
+def collect_state(ctx, sg):
+    for p in sorted(glob.glob(os.path.join(ctx.state, "state_*.json"))):
+        name = os.path.basename(p)
+        data, size, why = read_regular(p, 64 * 1024 * 1024)
+        if data is None:
+            sg.skip("state/" + name, size, why)
+            continue
+        try:
+            doc = json.loads(data.decode("utf-8", "replace"))
+        except ValueError:
+            sg.skip("state/" + name, size, "not valid JSON right now (being written?); raw state is never sent")
+            continue
+        text = json.dumps(strip_bulk(doc), indent=1, sort_keys=True, ensure_ascii=False, default=str) + "\n"
+        sg.add("state/" + name, text, "state", kind="text")
+
+
+def collect_logs(ctx, sg):
+    for pub, p in log_files(ctx):
+        try:
+            st = os.lstat(p)
+            lines = tail_lines(p)
+        except (IOError, OSError) as e:
+            sg.skip("logs/%s.tail.txt" % pub, None, "cannot read (%s)" % (e.strerror or "error"))
+            continue
+        head = "# tail of live/state/%s: last %d line(s); the file has %d bytes, modified %s" % (
+            os.path.relpath(p, ctx.state).replace(os.sep, "/"), len(lines), st.st_size, iso(st.st_mtime))
+        sg.add("logs/%s.tail.txt" % pub, "\n".join([head] + lines) + "\n", "logs", kind="text")
+
+
+def collect_analysis(ctx, sg):
+    p = os.path.join(ctx.state, "analysis_report.md")
+    if not os.path.lexists(p):
+        return
+    data, size, why = read_regular(p)
+    if data is None:
+        sg.skip("analysis/analysis_report.md", size, why)
+        return
+    sg.add("analysis/analysis_report.md", text_or_replace(data, ctx, "analysis_report.md"), "analysis", kind="text")
+
+
+def collect_scheduler(ctx, sg):
+    tick = os.path.join(ctx.deploy, "tick.py")
+    if not os.path.isfile(tick):
+        sg.info["scheduler"] = "deploy/tick.py is not in this checkout yet"
+        return
+    rc, out, err = run_cmd([sys.executable or "python3", tick, "--status-json"], cwd=ctx.trading, timeout=60,
+                           env=child_env())
+    if rc != 0 or not out.strip():
+        last = [l for l in err.strip().splitlines() if l.strip()][-2:]
+        sg.info["scheduler"] = "`tick.py --status-json` failed (exit %d)%s" % (rc, (": " + " | ".join(last)) if last else "")
+        ctx.notes.append(sg.info["scheduler"])
+        return
+    try:
+        doc = json.loads(out)
+        text = json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        sg.add("scheduler/tick_status.json", text, "scheduler", kind="text")
+        sg.info["scheduler"] = "tick.py --status-json"
+    except ValueError:
+        sg.add("scheduler/tick_status.txt", out, "scheduler")
+        sg.info["scheduler"] = "tick.py --status-json (output was not JSON, sent as text)"
+
+
+def collect_logger_stats(ctx, sg):
+    stats = state_folders(ctx)
+    if stats:
+        sg.add("loggers/stats.json", json.dumps(stats, indent=1, sort_keys=True) + "\n", "loggers", kind="text")
+
+
+def collect_whales(ctx, sg):
+    roots = [os.path.join(ctx.state, "whales"), ctx.state]
+    dash = [os.path.join(r, "dashboard.html") for r in roots if os.path.isfile(os.path.join(r, "dashboard.html"))]
+    if dash:
+        p = max(dash, key=lambda x: os.path.getmtime(x))
+        data, size, why = read_regular(p)
+        if data is None:
+            sg.skip("whales/dashboard.html", size, why)
+        else:
+            sg.add("whales/dashboard.html", text_or_replace(data, ctx, "dashboard.html"), "whales", kind="text")
+    pngs = []
+    for r in roots:
+        for pat in ("*digest*.png", os.path.join("*digest*", "*.png")):
+            pngs += [p for p in glob.glob(os.path.join(r, pat)) if os.path.isfile(p) and not os.path.islink(p)]
+    if pngs:
+        p = max(pngs, key=lambda x: os.path.getmtime(x))
+        data, size, why = read_regular(p)
+        if data is None:
+            sg.skip("whales/digest_latest.png", size, why)
+        elif sg.add("whales/digest_latest.png", data, "whales"):
+            sg.info["digest_png"] = os.path.relpath(p, ctx.state).replace(os.sep, "/")
+    hb = os.path.join(ctx.state, "whales", "heartbeat.json")
+    if os.path.isfile(hb):
+        data, size, why = read_regular(hb, 256 * 1024)
+        if data is not None:
+            sg.add("whales/heartbeat.json", text_or_replace(data, ctx, "heartbeat.json"), "whales", kind="text")
+    days = set((ctx.now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(EVENT_DAYS))
+    for r in roots:
+        for p in sorted(glob.glob(os.path.join(r, "events_*.jsonl"))):
+            name = os.path.basename(p)
+            m = re.match(r"^events_(\d{4}-\d{2}-\d{2})\.jsonl$", name)
+            if not m or m.group(1) not in days or ("whales/" + name) in sg.by_rel:
+                continue
+            data, size, why = read_regular(p)
+            if data is None:
+                sg.skip("whales/" + name, size, why)
+                continue
+            sg.add("whales/" + name, text_or_replace(data, ctx, name), "whales", kind="text")
+
+
+BAD_NAME_RE = re.compile(r"[\x00-\x1f\x7f\\]")
+
+
+def collect_outbox(ctx, sg):
+    if not os.path.isdir(ctx.outbox):
+        return
+    for root, dirs, files in os.walk(ctx.outbox):
+        keep = []
+        for d in sorted(dirs):
+            if os.path.islink(os.path.join(root, d)):
+                rel = os.path.relpath(os.path.join(root, d), ctx.outbox).replace(os.sep, "/")
+                sg.skip(rel + "/", None, "symbolic link (not followed)", True)
+            elif not d.startswith("."):
+                keep.append(d)
+        dirs[:] = keep
+        for fn in sorted(files):
+            p = os.path.join(root, fn)
+            rel = os.path.relpath(p, ctx.outbox).replace(os.sep, "/")
+            if fn.startswith(".") or fn.endswith((".tmp", ".part", "~")):
+                continue                                         # being written: ignored on purpose
+            if BAD_NAME_RE.search(rel) or len(rel) > 200 or ".." in rel.split("/"):
+                sg.skip(rel[:80], None, "file name has control characters, a backslash or is too long", True)
+                continue
+            if rel.split("/")[0] in AUTO_DIRS:
+                sg.skip(rel, None, "'%s/' is reserved for automatic reports; use another folder name"
+                        % rel.split("/")[0], True)
+                continue
+            data, size, why = read_regular(p)
+            if data is None:
+                sg.skip(rel, size, why, True)
+                continue
+            st = os.lstat(p)
+            sg.add(rel, data, "outbox", outbox_src=p, src_sig=(st.st_size, st.st_mtime_ns))
+
+
+def collect_all(ctx):
+    sg = Staging(ctx)
+    for fn in (collect_status, collect_outbox, collect_journals, collect_state, collect_analysis,
+               collect_scheduler, collect_logger_stats, collect_logs, collect_whales):
+        fn(ctx, sg)
+    return sg
+
+
+def scan_staging(ctx, sg, secrets, allow):
+    hits = []
+    for it in list(sg.items):
+        try:
+            hits += scan_blob(it.rel, sg.read(it), it.kind, secrets, allow)
+        except (ValueError, EOFError, OSError, zlib.error) as e:
+            # a file we cannot open as its kind cannot be scanned: it does not go out
+            sg.items.remove(it)
+            del sg.by_rel[it.rel]
+            sg.skip(it.rel, it.size, "cannot be scanned (%s)" % e.__class__.__name__, it.outbox_src is not None)
+    for rel, size, why, outbox in sg.skipped:           # their NAMES are published in status/sync.md
+        hits += name_findings(rel, secrets, allow)[0]
+    return hits
+
+
+def scrub_staging(ctx, sg):
+    total = {"ipv4": 0, "ipv6": 0, "email": 0}
+    for it in list(sg.items):
+        try:
+            data = sg.read(it)
+            new, counts = scrub_blob(data, it.kind)
+        except (ValueError, EOFError, OSError, zlib.error):
+            continue
+        for k in total:
+            total[k] += counts[k]
+        if new != data:
+            sg.rewrite(it, new)
+    sg.info["scrub"] = total
+    return total
+
+
+def print_hits(hits):
+    err = sys.stderr
+    print(PREFIX + "SECRET SCAN FAILED: %d finding(s). NOTHING was pushed and the outbox was not touched." % len(hits),
+          file=err)
+    for h in hits[:60]:
+        print("  " + h.render(), file=err)
+    if len(hits) > 60:
+        print("  ... and %d more" % (len(hits) - 60), file=err)
+    print(PREFIX + "What to do:", file=err)
+    print("  - exact-value / private-key-block / url-with-credentials: a real secret is in that file. Remove it from",
+          file=err)
+    print("    the file (outbox) or tell the owner (log, state): the key must be revoked on the exchange first.",
+          file=err)
+    print("  - other rules, if you are SURE it is not a secret: add the exact string as one line to", file=err)
+    print("    deploy/scan_allow.local, then run again. See --help, section FALSE POSITIVES.", file=err)
+    err.flush()
+
+
+# ======================================================================================================
+#                                             PUBLISH
+# ======================================================================================================
+
+BRANCH_README = """# server-sync
+
+Machine-written branch. Only `trading/deploy/sync_reports.py` on the owner's server commits here.
+Do not merge it into a code branch and do not commit to it by hand.
+
+Everything is under `server_reports/`:
+
+| path | what |
+|---|---|
+| `status/latest.md`, `status/daily/YYYY-MM-DD.md` | server status (overwritten every run; one copy per UTC day) |
+| `status/sync.md` | what the last sync sent, skipped and masked |
+| `journals/`, `state/`, `logs/` | paper-bot journals, bot state without caches, log tails (300 lines) |
+| `analysis/`, `scheduler/`, `loggers/`, `whales/` | analysis report, scheduler status, logger folder statistics, whale-monitor products |
+| `inbox/NNN-<slug>-reply.md` | replies of the server Claude to tasks `trading/deploy/inbox/NNN-<slug>.md` |
+| anything else | free-form reports the server Claude put into its outbox |
+
+Every file passed a secret scan before it was committed; IP and e-mail addresses are masked.
+"""
+
+
+def check_local_files_ignored(ctx):
+    """The server-only files of deploy/ must be git-ignored (trading/.gitignore does that). Only warns."""
+    loose = []
+    for name in ("secret_files.local", "scan_allow.local", "server.env"):
+        path = os.path.join(ctx.deploy, name)
+        if os.path.lexists(path) and ctx.git("check-ignore", "-q", path)[0] == 1:
+            loose.append("deploy/" + name)
+    if loose:
+        warn("%s %s not git-ignored in this checkout. Expected lines in trading/.gitignore: deploy/*.local and "
+             "deploy/server.env. Never commit these files." % (", ".join(loose), "is" if len(loose) == 1 else "are"))
+
+
+def check_state_ignored(ctx):
+    rc, _, err = ctx.git("check-ignore", "-q", ctx.sync_dir)
+    if rc == 1:
+        raise SyncError(EXIT_USAGE, "the state folder %s is inside the repository but NOT git-ignored. Refusing to "
+                                    "work there: add 'state/' to trading/live/.gitignore first." % ctx.state)
+
+
+def ensure_identity(ctx):
+    """Commits need an author. If git has none configured, set a repository-level one (never global)."""
+    if not ctx.git.out("config", "user.name"):
+        ctx.git.must("config", "--local", "user.name", BOT_NAME)
+        say("git had no user.name: set repository-level user.name=%s" % BOT_NAME)
+    if not ctx.git.out("config", "user.email"):
+        ctx.git.must("config", "--local", "user.email", BOT_EMAIL)
+        say("git had no user.email: set repository-level user.email=%s" % BOT_EMAIL)
+
+
+STARTED = time.time()
+RETRY_UNTIL_S = 330          # no new retry later than this after start: the scheduler allows the job 10 minutes
+
+
+def with_retries(fn, what):
+    """Run fn() -> (rc, out, err); retry on NETWORK errors only, with backoff. Returns (rc, out, err, kind)."""
+    delays = retry_delays()
+    attempt = 0
+    while True:
+        rc, out, err = fn()
+        if rc == 0:
+            return rc, out, err, "ok"
+        kind = classify_remote_error(err)
+        if rc == 124:
+            kind = "network"
+        if kind != "network" or attempt >= len(delays) or time.time() - STARTED + delays[attempt] > RETRY_UNTIL_S:
+            return rc, out, err, kind
+        warn("%s: network error, retry %d of %d in %g s" % (what, attempt + 1, len(delays), delays[attempt]))
+        time.sleep(delays[attempt])
+        attempt += 1
+
+
+def probe_remote(ctx):
+    """('exists', sha) | ('absent', None) | ('network'|'denied'|'other', error text). Fetches the branch when it exists."""
+    g = ctx.git
+    rc, out, err, kind = with_retries(
+        lambda: g("ls-remote", "--heads", ctx.remote, "refs/heads/" + SYNC_BRANCH, timeout=60), "git ls-remote")
+    if rc != 0:
+        return kind, err
+    if not out.strip():
+        g("update-ref", "-d", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
+        return "absent", None
+    rc, out, err, kind = with_retries(
+        lambda: g("fetch", "--no-tags", ctx.remote,
+                  "+refs/heads/%s:refs/remotes/%s/%s" % (SYNC_BRANCH, ctx.remote, SYNC_BRANCH), timeout=120), "git fetch")
+    if rc != 0:
+        return kind, err
+    return "exists", g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
+
+
+def common_dir(git):
+    d = git.out("rev-parse", "--git-common-dir")
+    if not d:
+        return ""
+    return os.path.realpath(d if os.path.isabs(d) else os.path.join(git.cwd, d))
+
+
+def ensure_worktree(ctx):
+    """Make live/state/_sync/worktree a clean checkout of the local branch 'server-sync' (created if needed)."""
+    g = ctx.git
+    wt = ctx.worktree
+    g("worktree", "prune")
+    local = g.out("rev-parse", "--verify", "-q", "refs/heads/" + SYNC_BRANCH)
+    remote = g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
+    if not local:
+        if remote:
+            g.must("update-ref", "refs/heads/" + SYNC_BRANCH, remote)
+            say("created local branch %s from %s/%s" % (SYNC_BRANCH, ctx.remote, SYNC_BRANCH))
+        else:
+            blob = g.must("hash-object", "-w", "--stdin", data=BRANCH_README.encode("utf-8")).strip()
+            tree = g.must("mktree", data=("100644 blob %s\tREADME.md\n" % blob).encode("ascii")).strip()
+            commit = g.must("commit-tree", tree, "-m", "server-sync: start the report branch").strip()
+            g.must("update-ref", "refs/heads/" + SYNC_BRANCH, commit)
+            say("created the new orphan branch %s (it does not exist on %s yet)" % (SYNC_BRANCH, ctx.remote))
+    wg = Git(wt)
+    healthy = False
+    if os.path.isfile(os.path.join(wt, ".git")):
+        top = wg.out("rev-parse", "--show-toplevel")
+        head = wg.out("symbolic-ref", "-q", "--short", "HEAD")
+        healthy = (bool(top) and os.path.realpath(top) == os.path.realpath(wt) and head == SYNC_BRANCH
+                   and common_dir(wg) == common_dir(g) != "")      # belongs to THIS clone, not to a copy's origin
+    if not healthy:
+        if os.path.lexists(wt):
+            shutil.rmtree(wt, ignore_errors=True)
+        g("worktree", "prune")
+        rc, out, err = g("worktree", "add", wt, SYNC_BRANCH)
+        if rc != 0 and re.search(r"_sync/worktree'?\s*$", err.strip()) and "already" in err:
+            # the clone was copied: the registration still points at the report worktree of the original
+            rc, out, err = g("worktree", "add", "--force", wt, SYNC_BRANCH)
+        if rc != 0:
+            raise SyncError(EXIT_USAGE, "cannot create the report worktree %s: %s\nIf the branch '%s' is checked out "
+                                        "somewhere else, remove that checkout (git worktree list)."
+                            % (wt, redact_url(err.strip()[-400:]), SYNC_BRANCH))
+        vsay("created worktree %s" % wt)
+    wg.must("reset", "-q", "--hard", "HEAD")          # leftovers of an interrupted run (our own folder only)
+    wg.must("clean", "-q", "-fd")
+    if remote:
+        local = wg.out("rev-parse", "HEAD")
+        if local != remote:
+            if wg.ok("merge-base", "--is-ancestor", local, remote):
+                wg.must("reset", "-q", "--hard", remote)
+                vsay("fast-forwarded the local report branch to %s" % remote[:10])
+            elif wg.ok("merge-base", "--is-ancestor", remote, local):
+                vsay("local report branch is ahead of the remote (unpushed commits)")
+            else:
+                wg.must("reset", "-q", "--hard", remote)
+                ctx.notes.append("local report history differed from the remote one and was re-based on the remote "
+                                 "(nothing is lost: the reports are rebuilt from the server state)")
+    return wg
+
+
+def tree_files(root):
+    out = []
+    for r, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for fn in files:
+            out.append(os.path.relpath(os.path.join(r, fn), root).replace(os.sep, "/"))
+    return out
+
+
+def same_content(path, data):
+    try:
+        if os.path.getsize(path) != len(data):
+            return False
+        with open(path, "rb") as f:
+            return f.read() == data
+    except (IOError, OSError):
+        return False
+
+
+def branch_disk_bytes(wg):
+    """On-disk (compressed) size of everything reachable from the report branch."""
+    rc, out, _ = wg("rev-list", "--objects", "HEAD", timeout=120)
+    if rc != 0:
+        return None
+    ids = "\n".join(line.split(" ", 1)[0] for line in out.splitlines() if line) + "\n"
+    rc, out, _ = wg("cat-file", "--batch-check=%(objectsize:disk)", data=ids.encode("ascii"), timeout=120)
+    if rc != 0:
+        return None
+    total = 0
+    for line in out.split():
+        if line.isdigit():
+            total += int(line)
+    return total
+
+
+def sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow):
+    """status/sync.md: deterministic for an unchanged server (no clock in it), so an idle run makes no commit."""
+    branch, detached = ctx.code_branch()
+    head = ctx.git.out("rev-parse", "--short=12", "HEAD") or "unknown"
+    dirty = [l[3:] for l in ctx.git.out("status", "--porcelain", "--untracked-files=no").splitlines() if l.strip()]
+    off = time.strftime("%z")
+    L = ["# Sync report (trading/deploy/sync_reports.py v%d)" % VERSION, "",
+         "- code checkout: `%s`%s at commit `%s`" % (branch, " (HEAD is detached; this is the configured code branch)"
+                                                    if detached else "", head),
+         "- tracked files modified on the server: %s" % (("%d (%s)" % (len(dirty), ", ".join(dirty[:20]))) if dirty else "none"),
+         "- python %s, git %s, %s" % (platform.python_version(),
+                                      (ctx.git.out("--version").replace("git version ", "") or "?"),
+                                      platform.system() + " " + platform.machine()),
+         "- runs as: %s; server UTC offset %s" % ("root" if hasattr(os, "geteuid") and os.geteuid() == 0 else "a normal user",
+                                                 (off[:3] + ":" + off[3:]) if len(off) == 5 else "?"),
+         "- status source: %s" % sg.info.get("status_source", "?"),
+         "- scheduler status: %s" % sg.info.get("scheduler", "?")]
+    cats = {}
+    standing = [it for it in sent if it.category != "outbox"]      # outbox deliveries are in the commit itself
+    for it in standing:
+        c = cats.setdefault(it.category, [0, 0])
+        c[0] += 1
+        c[1] += it.size
+    L.append("- automatic report files: %d (%s)" % (len(standing), human(sum(i.size for i in standing))))
+    for c in sorted(cats):
+        L.append("  - %s: %d file(s), %s" % (c, cats[c][0], human(cats[c][1])))
+    if sg.info.get("digest_png"):
+        L.append("- whales/digest_latest.png is live/state/%s" % sg.info["digest_png"])
+    sc = sg.info.get("scrub", {})
+    L.append("- privacy scrub: masked %d IPv4, %d IPv6 and %d e-mail address(es)"
+             % (sc.get("ipv4", 0), sc.get("ipv6", 0), sc.get("email", 0)))
+    if secrets.sources:
+        L.append("- secret scan: clean. Exact values from %d secret file(s)%s. Pattern rules on. Allowlist lines: %d"
+                 % (len(secrets.sources), " (live/.env and %d listed in deploy/secret_files.local)"
+                    % (len(secrets.sources) - 1) if "live/.env" in [x.replace(os.sep, "/") for x in secrets.sources]
+                    else " (no live/.env; all listed in deploy/secret_files.local)", len(allow)))
+    else:
+        L.append("- secret scan: clean, pattern rules only. NO secret file is configured (no live/.env, nothing in "
+                 "deploy/secret_files.local): list the .env / config files of other bots there")
+    skipped = sg.skipped + [(it.rel, it.size, "over the %s per-push budget; goes out with a later run"
+                             % human(MAX_PUSH_BYTES), it.outbox_src is not None) for it in deferred]
+    L += ["", "## Skipped (NOT sent)", ""]
+    if skipped:
+        L += ["| file | size | why | still in the outbox |", "|---|---|---|---|"]
+        for rel, size, why, outbox in sorted(skipped, key=lambda s: s[0]):
+            L.append("| `%s` | %s | %s | %s |" % (rel, human(size) if size is not None else "-", why, "yes" if outbox else ""))
+    else:
+        L.append("Nothing was skipped.")
+    notes = list(ctx.notes)
+    if branch_bytes is not None and branch_bytes > BRANCH_WARN_BYTES:
+        notes.append("the report branch uses about %d MB of git storage (limit for a warning: %d MB). Ask the owner "
+                     "whether old history may be dropped" % (int(branch_bytes / (50.0 * 1048576)) * 50,
+                                                             BRANCH_WARN_BYTES // 1048576))
+    try:
+        du = shutil.disk_usage(ctx.state)
+        if du.free < LOW_DISK_BYTES:
+            notes.append("LOW DISK: about %d GB free on the partition of live/state" % (du.free // (1024 ** 3)))
+    except OSError:
+        pass
+    if notes:
+        L += ["", "## Notes", ""] + ["- " + n for n in notes]
+    return "\n".join(L) + "\n"
+
+
+def apply_staging(ctx, sg, wg, secrets, allow):
+    """Copy staging -> worktree/server_reports with the per-push budget; mirror the automatic folders.
+    Returns (sent items, deferred items)."""
+    root = os.path.join(ctx.worktree, REPORT_ROOT)
+    os.makedirs(root, exist_ok=True)
+    branch_bytes = branch_disk_bytes(wg)
+    if branch_bytes is not None:
+        vsay("the report branch uses %s of git storage" % human(branch_bytes))
+    sent, deferred, budget = [], [], 0
+    blobs = {}
+    for it in sg.items:
+        data = sg.read(it)
+        dst = os.path.join(root, *it.rel.split("/"))
+        changed = not same_content(dst, data)
+        if changed and budget + len(data) > MAX_PUSH_BYTES and it.category != "status":
+            deferred.append(it)
+            continue
+        if changed:
+            budget += len(data)
+            blobs[it.rel] = data
+        sent.append(it)
+    report = sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow)
+    rhits = scan_text(report, "status/sync.md", secrets, allow)
+    if rhits:
+        raise SecretFound(rhits)
+    report, _ = scrub_text(report)
+    report = report.encode("utf-8")
+    if not same_content(os.path.join(root, "status", "sync.md"), report):
+        blobs["status/sync.md"] = report
+    for rel, data in blobs.items():
+        dst = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        tmp = dst + ".sync-tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, dst)
+    # mirror: drop files of the automatic folders that the server no longer has
+    keep = set(it.rel for it in sent) | set(["status/sync.md"])
+    stale = set(it.rel for it in deferred) | set(s[0] for s in sg.skipped)
+    for rel in tree_files(root):
+        top = rel.split("/")[0]
+        if top not in AUTO_DIRS or rel in keep or rel in stale or rel.startswith(KEEP_PREFIXES):
+            continue
+        os.remove(os.path.join(root, *rel.split("/")))
+    for r, dirs, files in os.walk(root, topdown=False):
+        if r != root and not os.listdir(r):
+            os.rmdir(r)
+    if branch_bytes is not None and branch_bytes > BRANCH_WARN_BYTES:
+        warn("the report branch uses about %s of git storage (warning limit %s)"
+             % (human(branch_bytes), human(BRANCH_WARN_BYTES)))
+    return sent, deferred
+
+
+class SecretFound(Exception):
+    def __init__(self, hits):
+        Exception.__init__(self, "secret found")
+        self.hits = hits
+
+
+def commit_worktree(ctx, wg):
+    """Commit whatever changed in the report worktree. Returns the short commit id or '' when nothing changed."""
+    wg.must("add", "-A", "--", ".")
+    status = wg.out("status", "--porcelain")
+    if not status:
+        return ""
+    lines = [l for l in status.splitlines() if l.strip()]
+    added = sum(1 for l in lines if l[:2].strip() in ("A", "??"))
+    deleted = sum(1 for l in lines if l[:2].strip() == "D")
+    msg = "server-sync: %s (%d file(s): +%d -%d ~%d)" % (
+        ctx.now.strftime("%Y-%m-%dT%H:%M:%SZ"), len(lines), added, deleted, len(lines) - added - deleted)
+    rc, out, err = wg("commit", "-q", "--no-verify", "-m", msg)
+    if rc != 0:
+        raise SyncError(EXIT_INTERNAL, "git commit in the report worktree failed: %s" % redact_url(err.strip()[-400:]))
+    return wg.out("rev-parse", "--short=10", "HEAD")
+
+
+def remote_display(ctx):
+    return redact_url(ctx.git.out("remote", "get-url", "--push", ctx.remote)
+                      or ctx.git.out("config", "--get", "remote.%s.url" % ctx.remote) or ctx.remote)
+
+
+def deploy_key_help(ctx, err, denied=True):
+    url = remote_display(ctx)
+    m = re.search(r"github\.com[:/]+([^/\s:]+)/([^/\s]+?)(?:\.git)?/?$", url)
+    owner_repo = "%s/%s" % (m.group(1), m.group(2)) if m else "OWNER/REPO"
+    key = "~/.ssh/server_sync_ed25519"
+    lines = [
+        ("PUSH REJECTED: this server may not write to %s" if denied else
+         "PUSH FAILED: git could not use the remote %s (not a network error)") % url,
+        "git said: %s" % (redact_url((err or "").strip().replace("\n", " | "))[-500:] or "(no message)"),
+        "",
+        "Nothing is lost: the report commit stays in the local branch '%s' and the outbox is untouched." % SYNC_BRANCH,
+        "The next successful run pushes everything.",
+        "",
+        "HOW TO GIVE THIS SERVER WRITE ACCESS WITH A GITHUB DEPLOY KEY (once)%s:"
+        % ("" if denied else " - only if the message above is about access; otherwise fix what git reports"),
+        "  1. On the server, create a key pair that is used for this repository only:",
+        "       ssh-keygen -t ed25519 -N \"\" -C server-sync -f %s" % key,
+        "  2. Show ONLY the public half and give that single line to the owner:",
+        "       cat %s.pub" % key,
+        "     Never print, copy or send the file WITHOUT .pub - that one is the private key.",
+        "  3. The owner opens https://github.com/%s/settings/keys -> 'Add deploy key', pastes the line," % owner_repo,
+        "     ticks 'Allow write access' and saves.",
+        "  4. On the server, tell git to use that key for this repository only:",
+        "       git -C %s config core.sshCommand \"ssh -i %s -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new\""
+        % (ctx.repo, key),
+        "       git -C %s remote set-url %s git@github.com:%s.git" % (ctx.repo, ctx.remote, owner_repo),
+        "  5. Run again:  python3 deploy/sync_reports.py",
+        "",
+        "Notes: a deploy key belongs to this one repository, but with write access it can push to any of its",
+        "branches; this script only ever pushes '%s' and never force-pushes. The owner can additionally" % SYNC_BRANCH,
+        "protect the code branch in GitHub (Settings -> Rules). Do not ask the owner for a personal token in chat.",
+    ]
+    return "\n".join(lines)
+
+
+def move_outbox(ctx, items):
+    """Move the outbox files that are now on the remote branch to outbox_sent/<UTC date>/."""
+    moved, left = 0, 0
+    for it in items:
+        if not it.outbox_src:
+            continue
+        src = it.outbox_src
+        try:
+            st = os.lstat(src)
+            if (st.st_size, st.st_mtime_ns) != it.src_sig:
+                left += 1                              # changed while we were running: goes out next time
+                continue
+            dst = os.path.join(ctx.outbox_sent, ctx.today, *it.rel.split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            n = 0
+            base = dst
+            while os.path.lexists(dst):
+                n += 1
+                dst = "%s.%d" % (base, n)
+            os.replace(src, dst)
+            moved += 1
+        except OSError as e:
+            warn("could not move %s to outbox_sent (%s); it will be sent again" % (it.rel, e.strerror or "error"))
+            left += 1
+    for r, dirs, files in os.walk(ctx.outbox, topdown=False):
+        if r not in (ctx.outbox, os.path.join(ctx.outbox, "inbox")) and not os.listdir(r):
+            try:
+                os.rmdir(r)
+            except OSError:
+                pass
+    return moved, left
+
+
+def publish(ctx, sg, secrets, allow, push):
+    g = ctx.git
+    ensure_identity(ctx)
+    state, info = ("offline", None)
+    if push:
+        state, info = probe_remote(ctx)
+        if state in ("network", "denied", "other"):
+            warn("cannot use the remote '%s' (%s): %s" % (ctx.remote, {"network": "network error", "denied": "access "
+                 "denied"}.get(state, "git error"), redact_url((info or "").strip().replace("\n", " | "))[-300:]))
+    # When the remote cannot be asked, the report is still committed locally (a new local branch if there is
+    # none). Should the remote turn out to have its own history, the next run rebuilds on top of it.
+    last_err = ""
+    for attempt in range(3):
+        wg = ensure_worktree(ctx)
+        sent, deferred = apply_staging(ctx, sg, wg, secrets, allow)
+        commit = commit_worktree(ctx, wg)
+        if commit:
+            say("committed %s to the local branch %s (%d file(s) in the report set)" % (commit, SYNC_BRANCH, len(sent)))
+        else:
+            say("no change since the last report: nothing to commit")
+        for rel, size, why, outbox in (sg.skipped if attempt == 0 else []):
+            warn("NOT sent: %s (%s): %s" % (rel, human(size) if size is not None else "-", why))
+        for it in (deferred if attempt == 0 else []):
+            warn("NOT sent this time (per-push budget): %s (%s)" % (it.rel, human(it.size)))
+        if not push:
+            say("--no-push: not pushed, the outbox is left as it is")
+            return EXIT_OK
+        if state == "network":
+            raise SyncError(EXIT_NETWORK, "network error: the report is committed locally and goes out with the next "
+                                          "run. The outbox is untouched.")
+        if state in ("denied", "other"):
+            print(deploy_key_help(ctx, info, state == "denied"), file=sys.stderr)
+            raise SyncError(EXIT_REJECTED, "the remote could not be used; the report is committed locally, the outbox "
+                                           "is untouched.")
+        local = wg.out("rev-parse", "HEAD")
+        remote = g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
+        if state == "exists" and local == remote:
+            say("%s/%s is already up to date" % (ctx.remote, SYNC_BRANCH))
+            kind = "ok"
+        else:
+            rc, out, err, kind = with_retries(
+                lambda: wg("push", "--no-verify", ctx.remote, "refs/heads/%s:refs/heads/%s" % (SYNC_BRANCH, SYNC_BRANCH),
+                           timeout=180), "git push")
+            last_err = err
+            if kind == "ok":
+                g("update-ref", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH), local)
+                say("pushed %s to %s/%s" % (local[:10], ctx.remote, SYNC_BRANCH))
+        if kind == "ok":
+            moved, left = move_outbox(ctx, sent)
+            if moved or left:
+                say("outbox: %d file(s) moved to live/state/outbox_sent/%s/%s"
+                    % (moved, ctx.today, (", %d left (changed during the run)" % left) if left else ""))
+            return EXIT_OK
+        if kind == "nonff" and attempt < 2:
+            warn("the remote branch moved; fetching it and rebuilding the report on top (never force-pushing)")
+            state, info = probe_remote(ctx)
+            if state not in ("exists", "absent"):
+                kind = state if state in ("network", "denied") else "other"
+                last_err = info or last_err
+            else:
+                continue
+        if kind == "network":
+            raise SyncError(EXIT_NETWORK, "push failed after retries (network): %s\nThe report is committed locally "
+                                          "and goes out with the next run. The outbox is untouched."
+                            % redact_url(last_err.strip().replace("\n", " | "))[-300:])
+        print(deploy_key_help(ctx, last_err, kind == "denied"), file=sys.stderr)
+        raise SyncError(EXIT_REJECTED, "push rejected; the report is committed locally, the outbox is untouched.")
+    raise SyncError(EXIT_REJECTED, "the remote branch kept moving; gave up without force-pushing. Run again later.")
+
+
+# ======================================================================================================
+#                                               MODES
+# ======================================================================================================
+
+def mode_sync(args):
+    ctx = Ctx()
+    check_state_ignored(ctx)
+    with RunLock(ctx):
+        for d in (ctx.outbox, os.path.join(ctx.outbox, "inbox")):
+            os.makedirs(d, exist_ok=True)
+        check_local_files_ignored(ctx)
+        secrets = load_secrets(ctx)
+        allow = load_allowlist(ctx, secrets)
+        vsay("secret scan: %d value(s) from %d file(s), %d allowlist line(s)"
+             % (len(secrets.values), len(secrets.sources), len(allow)))
+        sg = collect_all(ctx)
+        keep_staging = False
+        try:
+            hits = scan_staging(ctx, sg, secrets, allow)
+            if hits:
+                print_hits(hits)
+                return EXIT_SECRET
+            scrub = scrub_staging(ctx, sg)
+            total = sum(i.size for i in sg.items)
+            say("collected %d file(s), %s; secret scan clean; masked %d IP and %d e-mail address(es)"
+                % (len(sg.items), human(total), scrub["ipv4"] + scrub["ipv6"], scrub["email"]))
+            if args.dry_run:
+                root = os.path.join(ctx.worktree, REPORT_ROOT)
+                say("--dry-run: this would be published under %s/ on branch %s:" % (REPORT_ROOT, SYNC_BRANCH))
+                for it in sg.items:
+                    dst = os.path.join(root, *it.rel.split("/"))
+                    mark = "same" if same_content(dst, sg.read(it)) else ("changed" if os.path.exists(dst) else "new")
+                    print("  %-7s %10s  %s" % (mark, human(it.size), it.rel))
+                for rel, size, why, outbox in sg.skipped:
+                    print("  SKIPPED %10s  %s  (%s)" % (human(size) if size is not None else "-", rel, why))
+                say("--dry-run: nothing was committed or pushed; the staged copies are in %s" % ctx.staging)
+                keep_staging = True
+                return EXIT_OK
+            try:
+                return publish(ctx, sg, secrets, allow, push=not args.no_push)
+            except SecretFound as e:
+                print_hits(e.hits)
+                return EXIT_SECRET
+        finally:
+            if not keep_staging:            # staged copies never outlive the run, except after a clean --dry-run
+                sg.remove()
+
+
+def mode_scan_only(args):
+    target = os.path.abspath(args.scan_only)
+    if not os.path.lexists(target):
+        raise SyncError(EXIT_USAGE, "--scan-only: %s does not exist" % args.scan_only)
+    try:
+        ctx = Ctx()
+    except SyncError:
+        ctx = Ctx(need_git=False)
+    secrets = load_secrets(ctx)
+    allow = load_allowlist(ctx, secrets)
+    files = []
+    if os.path.isdir(target) and not os.path.islink(target):
+        for r, dirs, fns in os.walk(target):
+            dirs[:] = sorted(d for d in dirs if not os.path.islink(os.path.join(r, d)) and d != ".git")
+            for fn in sorted(fns):
+                files.append(os.path.join(r, fn))
+    else:
+        files.append(target)
+    hits, scanned, problems = [], 0, 0
+    totals = {"ipv4": 0, "ipv6": 0, "email": 0}
+    base = target if os.path.isdir(target) else os.path.dirname(target)
+    for p in files:
+        rel = os.path.relpath(p, base).replace(os.sep, "/")
+        nhits, shown = name_findings(rel, secrets, allow)
+        hits += nhits
+        data, size, why = read_regular(p, 64 * 1024 * 1024)
+        if data is None:
+            say("WOULD NOT BE SENT: %s (%s)" % (shown, why))
+            problems += 1
+            continue
+        kind, why = detect_kind(rel, data)
+        if kind is None:
+            say("WOULD NOT BE SENT: %s (%s)" % (shown, why))
+            problems += 1
+            # still look inside: a secret in a rejected file is worth knowing about
+            hits += scan_text(data.replace(b"\x00", b" ").decode("utf-8", "replace"), shown, secrets, allow)
+            continue
+        if len(data) > MAX_FILE_BYTES:
+            say("WOULD NOT BE SENT: %s (%s is over the %s per-file limit)" % (shown, human(len(data)), human(MAX_FILE_BYTES)))
+            problems += 1
+        try:
+            hits += _scan_content(shown, data, kind, secrets, allow)
+            _, counts = scrub_blob(data, kind)
+            for k in totals:
+                totals[k] += counts[k]
+        except (ValueError, EOFError, OSError, zlib.error) as e:
+            say("WOULD NOT BE SENT: %s (cannot be scanned: %s)" % (shown, e.__class__.__name__))
+            problems += 1
+            continue
+        scanned += 1
+    if hits:
+        print_hits(hits)
+        return EXIT_SECRET
+    say("scan clean: %d file(s), no secret found (exact values from %d secret file(s) + pattern rules)"
+        % (scanned, len(secrets.sources)))
+    if any(totals.values()):
+        say("on sending, %d IP and %d e-mail address(es) would be masked"
+            % (totals["ipv4"] + totals["ipv6"], totals["email"]))
+    if not secrets.sources:
+        say("note: no secret file is configured (no live/.env, nothing in deploy/secret_files.local): only the "
+            "pattern rules ran")
+    return EXIT_OK
+
+
+def fetch_code_branch(ctx, branch):
+    """Fetch the code branch. Returns (ok, ref) where ref is the best available ref of the remote branch."""
+    g = ctx.git
+    ref = "refs/remotes/%s/%s" % (ctx.remote, branch)
+    rc, out, err, kind = with_retries(
+        lambda: g("fetch", "--no-tags", ctx.remote, "+refs/heads/%s:%s" % (branch, ref), timeout=120), "git fetch")
+    if rc != 0:
+        warn("could not fetch %s/%s (%s): %s" % (ctx.remote, branch, kind,
+                                                 redact_url(err.strip().replace("\n", " | "))[-300:]))
+    have = bool(g.out("rev-parse", "--verify", "-q", ref))
+    return rc == 0, (ref if have else "")
+
+
+FRONT_KEYS = ("id", "created", "priority", "needs_owner", "expires", "class")
+
+
+def parse_front_matter(text):
+    meta = {}
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return meta
+    for line in lines[1:60]:
+        if line.strip() == "---":
+            break
+        k, sep, v = line.partition(":")
+        if sep and k.strip().lower() in FRONT_KEYS:
+            meta[k.strip().lower()] = re.split(r"\s+#", v, 1)[0].strip().strip("\"'")
+    return meta
+
+
+def parse_utc(s):
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?", s or "")
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0), int(m.group(5) or 0),
+                        int(m.group(6) or 0), tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+TASK_RE = re.compile(r"^(\d{3,})-[^/]+\.md$")
+REPLY_RE = re.compile(r"^(\d{3,})(?:-[^/]*)?-reply\.md$")
+
+
+def mode_inbox(args):
+    ctx = Ctx()
+    check_local_files_ignored(ctx)
+    g = ctx.git
+    branch, detached = ctx.code_branch()
+    fetched, ref = fetch_code_branch(ctx, branch)
+    inbox_dir = ctx.repo_path("deploy", "inbox")
+    tasks = {}                                               # name -> (text, in_checkout)
+    if ref:
+        rc, out, _ = g("ls-tree", "-r", "--name-only", ref, "--", inbox_dir + "/", cwd=ctx.repo)
+        for path in out.splitlines() if rc == 0 else []:
+            name = path.rsplit("/", 1)[-1]
+            if TASK_RE.match(name) and path == inbox_dir + "/" + name:
+                rc2, text, _ = g("show", "%s:%s" % (ref, path), cwd=ctx.repo)
+                tasks[name] = (text if rc2 == 0 else "", os.path.isfile(os.path.join(ctx.deploy, "inbox", name)))
+    local_dir = os.path.join(ctx.deploy, "inbox")
+    if os.path.isdir(local_dir):
+        for name in sorted(os.listdir(local_dir)):
+            if TASK_RE.match(name) and name not in tasks:
+                try:
+                    with open(os.path.join(local_dir, name), "r", encoding="utf-8", errors="replace") as f:
+                        tasks[name] = (f.read(), True)
+                except (IOError, OSError):
+                    tasks[name] = ("", True)
+    replied, queued = set(), set()
+    # replies already on the report branch (local first, then the remote copy)
+    g("fetch", "--no-tags", ctx.remote, "+refs/heads/%s:refs/remotes/%s/%s" % (SYNC_BRANCH, ctx.remote, SYNC_BRANCH),
+      timeout=120)
+    for r in ("refs/heads/" + SYNC_BRANCH, "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH)):
+        rc, out, _ = g("ls-tree", "-r", "--name-only", r, "--", REPORT_ROOT + "/inbox/", cwd=ctx.repo)
+        for path in out.splitlines() if rc == 0 else []:
+            m = REPLY_RE.match(path.rsplit("/", 1)[-1])
+            if m:
+                replied.add(m.group(1))
+    qdir = os.path.join(ctx.outbox, "inbox")
+    if os.path.isdir(qdir):
+        for name in os.listdir(qdir):
+            m = REPLY_RE.match(name)
+            if m:
+                queued.add(m.group(1))
+    say("inbox of code branch %s%s%s" % (branch, " (HEAD is detached)" if detached else "",
+                                          "" if fetched else " - NOT fetched, the list may be old"))
+    pending = 0
+    for name in sorted(tasks):
+        num = TASK_RE.match(name).group(1)
+        text, local = tasks[name]
+        meta = parse_front_matter(text)
+        if num in replied:
+            if VERBOSE:
+                print("  DONE     %s" % name)
+            continue
+        flags = []
+        exp = parse_utc(meta.get("expires", ""))
+        if exp and exp < ctx.now:
+            flags.append("EXPIRED: do not run it, reply 'expired'")
+        if meta.get("needs_owner", "").lower() in ("yes", "true", "1"):
+            flags.append("NEEDS THE OWNER: interactive session only")
+        if not local:
+            flags.append("not in this checkout yet: run --pull")
+        if num in queued:
+            print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it)" % name)
+            continue
+        pending += 1
+        print("  PENDING  %s  priority=%s needs_owner=%s expires=%s%s" % (
+            name, meta.get("priority", "?"), meta.get("needs_owner", "?"), meta.get("expires", "?"),
+            ("  [" + "; ".join(flags) + "]") if flags else ""))
+    if not tasks:
+        print("  (no task files %s/NNN-*.md)" % inbox_dir)
+    print("PENDING: %d" % pending)
+    if pending:
+        say("reply to a task by writing live/state/outbox/inbox/NNN-<slug>-reply.md, then run the sync. "
+            "Protocol: deploy/inbox/README.md")
+    return EXIT_OK
+
+
+def mode_pull(args):
+    ctx = Ctx()
+    check_local_files_ignored(ctx)
+    g = ctx.git
+    branch, detached = ctx.code_branch()
+    fetched, ref = fetch_code_branch(ctx, branch)
+    if not fetched:
+        raise SyncError(EXIT_NETWORK, "could not fetch the code branch %s from '%s'. Nothing changed." % (branch, ctx.remote))
+    head = g.out("rev-parse", "HEAD")
+    behind = int(g.out("rev-list", "--count", "HEAD..%s" % ref) or 0)
+    ahead = int(g.out("rev-list", "--count", "%s..HEAD" % ref) or 0)
+    if behind == 0:
+        say("the code checkout is up to date with %s/%s (%s)%s" % (
+            ctx.remote, branch, head[:10], (", and has %d local commit(s) that are not on the remote" % ahead) if ahead else ""))
+        print("UPDATES_AVAILABLE: 0")
+        return EXIT_OK
+    say("%d new commit(s) available on %s/%s:" % (behind, ctx.remote, branch))
+    for line in g.out("log", "--format=%h %ad %s", "--date=short", "-n", "30", "HEAD..%s" % ref).splitlines():
+        print("  " + line)
+    base = g.out("merge-base", "HEAD", ref) or head
+    say("changed files:")
+    for line in g.out("diff", "--name-status", base, ref).splitlines()[:200]:
+        print("  " + line)
+    print("UPDATES_AVAILABLE: %d" % behind)
+    auto = ctx.server_env.get("AUTO_PULL", "").strip() == "1"
+    if not auto:
+        say("AUTO_PULL=1 is not set in deploy/server.env, so nothing was pulled. Review the list above, then either "
+            "run:  git merge --ff-only %s/%s   or set AUTO_PULL=1 in deploy/server.env (server-side decision)."
+            % (ctx.remote, branch))
+        return EXIT_OK
+    if detached:
+        raise SyncError(EXIT_PULL_REFUSED, "HEAD of the code checkout is detached (not on a branch): refusing to move "
+                                           "it. Check out the code branch first:  git checkout %s" % branch)
+    dirty = [l for l in g.out("status", "--porcelain", "--untracked-files=no").splitlines() if l.strip()]
+    if dirty:
+        print("\n".join("  " + l for l in dirty[:50]), file=sys.stderr)
+        raise SyncError(EXIT_PULL_REFUSED, "the code checkout has %d locally modified tracked file(s) (listed above): "
+                                           "refusing to pull. Report them to the cloud session, or restore them, "
+                                           "then run --pull again." % len(dirty))
+    if ahead:
+        raise SyncError(EXIT_PULL_REFUSED, "the code checkout has %d local commit(s) that are not on the remote: the "
+                                           "update is not a fast-forward. Nothing changed." % ahead)
+    rc, out, err = g("merge", "--ff-only", "-q", ref, cwd=ctx.repo)
+    if rc != 0:
+        raise SyncError(EXIT_PULL_REFUSED, "git merge --ff-only refused: %s" % redact_url(err.strip()[-400:]))
+    say("PULLED: %d commit(s); the code checkout is now at %s" % (behind, g.out("rev-parse", "--short=10", "HEAD")))
+    return EXIT_OK
+
+
+# ======================================================================================================
+#                                                MAIN
+# ======================================================================================================
+
+def build_parser():
+    doc = __doc__ or ""
+    head, _, rest = doc.partition("\n\n")
+    p = argparse.ArgumentParser(prog="sync_reports.py", description=head.strip(), epilog=rest,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--scan-only", metavar="PATH", help="scan one file or folder for secrets; push nothing "
+                                                           "(exit 0 clean, 3 secret found)")
+    mode.add_argument("--inbox", action="store_true", help="list task files deploy/inbox/NNN-*.md that have no reply yet")
+    mode.add_argument("--pull", action="store_true", help="fast-forward the code checkout if deploy/server.env has "
+                                                          "AUTO_PULL=1; otherwise only list what is new")
+    p.add_argument("--dry-run", action="store_true", help="collect and scan, show what would be pushed, change nothing in git")
+    p.add_argument("--no-push", action="store_true", help="commit to the local report branch but do not push")
+    p.add_argument("--verbose", "-v", action="store_true", help="more detail")
+    return p
+
+
+def safe_trace(exc):
+    """Where an unexpected error happened, WITHOUT the exception message (it could quote file content)."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    return "; ".join("%s:%d in %s" % (os.path.basename(f.filename), f.lineno, f.name) for f in frames[-6:])
+
+
+def main(argv=None):
+    global VERBOSE
+    for stream in (sys.stdout, sys.stderr):             # a strange file name must not crash a print under LANG=C
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
+    args = build_parser().parse_args(argv)
+    VERBOSE = bool(args.verbose)
+    if (args.scan_only or args.inbox or args.pull) and (args.dry_run or args.no_push):
+        print(PREFIX + "ERROR: --dry-run and --no-push only apply to the default (sync) mode", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        if args.scan_only is not None:
+            return mode_scan_only(args)
+        if args.inbox:
+            return mode_inbox(args)
+        if args.pull:
+            return mode_pull(args)
+        return mode_sync(args)
+    except SyncError as e:
+        print(PREFIX + "ERROR: " + e.message, file=sys.stderr)
+        return e.code
+    except KeyboardInterrupt:
+        print(PREFIX + "interrupted", file=sys.stderr)
+        return 130
+    except Exception as e:      # never print the message of an unknown error: it may quote scanned content
+        print(PREFIX + "INTERNAL ERROR %s at %s. Nothing was pushed by this step. Report this line to the cloud "
+              "session." % (e.__class__.__name__, safe_trace(e)), file=sys.stderr)
+        return EXIT_INTERNAL
+
+
+# The 2048 words of the BIP39 English list (sha256 of the one-word-per-line file:
+# 2f5eed53a4727b4bf8880d8f3f199efc90e58503646d9ff8eff3a2ed3b24dbda), in order: the checksum test needs the order.
+BIP39_WORDS = """
+abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid
+acoustic acquire across act action actor actress actual adapt add addict address adjust admit adult advance advice
+aerobic affair afford afraid again age agent agree ahead aim air airport aisle alarm album alcohol alert alien all
+alley allow almost alone alpha already also alter always amateur amazing among amount amused analyst anchor ancient
+anger angle angry animal ankle announce annual another answer antenna antique anxiety any apart apology appear apple
+approve april arch arctic area arena argue arm armed armor army around arrange arrest arrive arrow art artefact
+artist artwork ask aspect assault asset assist assume asthma athlete atom attack attend attitude attract auction
+audit august aunt author auto autumn average avocado avoid awake aware away awesome awful awkward axis baby bachelor
+bacon badge bag balance balcony ball bamboo banana banner bar barely bargain barrel base basic basket battle beach
+bean beauty because become beef before begin behave behind believe below belt bench benefit best betray better
+between beyond bicycle bid bike bind biology bird birth bitter black blade blame blanket blast bleak bless blind
+blood blossom blouse blue blur blush board boat body boil bomb bone bonus book boost border boring borrow boss
+bottom bounce box boy bracket brain brand brass brave bread breeze brick bridge brief bright bring brisk broccoli
+broken bronze broom brother brown brush bubble buddy budget buffalo build bulb bulk bullet bundle bunker burden
+burger burst bus business busy butter buyer buzz cabbage cabin cable cactus cage cake call calm camera camp can
+canal cancel candy cannon canoe canvas canyon capable capital captain car carbon card cargo carpet carry cart case
+cash casino castle casual cat catalog catch category cattle caught cause caution cave ceiling celery cement census
+century cereal certain chair chalk champion change chaos chapter charge chase chat cheap check cheese chef cherry
+chest chicken chief child chimney choice choose chronic chuckle chunk churn cigar cinnamon circle citizen city civil
+claim clap clarify claw clay clean clerk clever click client cliff climb clinic clip clock clog close cloth cloud
+clown club clump cluster clutch coach coast coconut code coffee coil coin collect color column combine come comfort
+comic common company concert conduct confirm congress connect consider control convince cook cool copper copy coral
+core corn correct cost cotton couch country couple course cousin cover coyote crack cradle craft cram crane crash
+crater crawl crazy cream credit creek crew cricket crime crisp critic crop cross crouch crowd crucial cruel cruise
+crumble crunch crush cry crystal cube culture cup cupboard curious current curtain curve cushion custom cute cycle
+dad damage damp dance danger daring dash daughter dawn day deal debate debris decade december decide decline
+decorate decrease deer defense define defy degree delay deliver demand demise denial dentist deny depart depend
+deposit depth deputy derive describe desert design desk despair destroy detail detect develop device devote diagram
+dial diamond diary dice diesel diet differ digital dignity dilemma dinner dinosaur direct dirt disagree discover
+disease dish dismiss disorder display distance divert divide divorce dizzy doctor document dog doll dolphin domain
+donate donkey donor door dose double dove draft dragon drama drastic draw dream dress drift drill drink drip drive
+drop drum dry duck dumb dune during dust dutch duty dwarf dynamic eager eagle early earn earth easily east easy echo
+ecology economy edge edit educate effort egg eight either elbow elder electric elegant element elephant elevator
+elite else embark embody embrace emerge emotion employ empower empty enable enact end endless endorse enemy energy
+enforce engage engine enhance enjoy enlist enough enrich enroll ensure enter entire entry envelope episode equal
+equip era erase erode erosion error erupt escape essay essence estate eternal ethics evidence evil evoke evolve
+exact example excess exchange excite exclude excuse execute exercise exhaust exhibit exile exist exit exotic expand
+expect expire explain expose express extend extra eye eyebrow fabric face faculty fade faint faith fall false fame
+family famous fan fancy fantasy farm fashion fat fatal father fatigue fault favorite feature february federal fee
+feed feel female fence festival fetch fever few fiber fiction field figure file film filter final find fine finger
+finish fire firm first fiscal fish fit fitness fix flag flame flash flat flavor flee flight flip float flock floor
+flower fluid flush fly foam focus fog foil fold follow food foot force forest forget fork fortune forum forward
+fossil foster found fox fragile frame frequent fresh friend fringe frog front frost frown frozen fruit fuel fun
+funny furnace fury future gadget gain galaxy gallery game gap garage garbage garden garlic garment gas gasp gate
+gather gauge gaze general genius genre gentle genuine gesture ghost giant gift giggle ginger giraffe girl give glad
+glance glare glass glide glimpse globe gloom glory glove glow glue goat goddess gold good goose gorilla gospel
+gossip govern gown grab grace grain grant grape grass gravity great green grid grief grit grocery group grow grunt
+guard guess guide guilt guitar gun gym habit hair half hammer hamster hand happy harbor hard harsh harvest hat have
+hawk hazard head health heart heavy hedgehog height hello helmet help hen hero hidden high hill hint hip hire
+history hobby hockey hold hole holiday hollow home honey hood hope horn horror horse hospital host hotel hour hover
+hub huge human humble humor hundred hungry hunt hurdle hurry hurt husband hybrid ice icon idea identify idle ignore
+ill illegal illness image imitate immense immune impact impose improve impulse inch include income increase index
+indicate indoor industry infant inflict inform inhale inherit initial inject injury inmate inner innocent input
+inquiry insane insect inside inspire install intact interest into invest invite involve iron island isolate issue
+item ivory jacket jaguar jar jazz jealous jeans jelly jewel job join joke journey joy judge juice jump jungle junior
+junk just kangaroo keen keep ketchup key kick kid kidney kind kingdom kiss kit kitchen kite kitten kiwi knee knife
+knock know lab label labor ladder lady lake lamp language laptop large later latin laugh laundry lava law lawn
+lawsuit layer lazy leader leaf learn leave lecture left leg legal legend leisure lemon lend length lens leopard
+lesson letter level liar liberty library license life lift light like limb limit link lion liquid list little live
+lizard load loan lobster local lock logic lonely long loop lottery loud lounge love loyal lucky luggage lumber lunar
+lunch luxury lyrics machine mad magic magnet maid mail main major make mammal man manage mandate mango mansion
+manual maple marble march margin marine market marriage mask mass master match material math matrix matter maximum
+maze meadow mean measure meat mechanic medal media melody melt member memory mention menu mercy merge merit merry
+mesh message metal method middle midnight milk million mimic mind minimum minor minute miracle mirror misery miss
+mistake mix mixed mixture mobile model modify mom moment monitor monkey monster month moon moral more morning
+mosquito mother motion motor mountain mouse move movie much muffin mule multiply muscle museum mushroom music must
+mutual myself mystery myth naive name napkin narrow nasty nation nature near neck need negative neglect neither
+nephew nerve nest net network neutral never news next nice night noble noise nominee noodle normal north nose
+notable note nothing notice novel now nuclear number nurse nut oak obey object oblige obscure observe obtain obvious
+occur ocean october odor off offer office often oil okay old olive olympic omit once one onion online only open
+opera opinion oppose option orange orbit orchard order ordinary organ orient original orphan ostrich other outdoor
+outer output outside oval oven over own owner oxygen oyster ozone pact paddle page pair palace palm panda panel
+panic panther paper parade parent park parrot party pass patch path patient patrol pattern pause pave payment peace
+peanut pear peasant pelican pen penalty pencil people pepper perfect permit person pet phone photo phrase physical
+piano picnic picture piece pig pigeon pill pilot pink pioneer pipe pistol pitch pizza place planet plastic plate
+play please pledge pluck plug plunge poem poet point polar pole police pond pony pool popular portion position
+possible post potato pottery poverty powder power practice praise predict prefer prepare present pretty prevent
+price pride primary print priority prison private prize problem process produce profit program project promote proof
+property prosper protect proud provide public pudding pull pulp pulse pumpkin punch pupil puppy purchase purity
+purpose purse push put puzzle pyramid quality quantum quarter question quick quit quiz quote rabbit raccoon race
+rack radar radio rail rain raise rally ramp ranch random range rapid rare rate rather raven raw razor ready real
+reason rebel rebuild recall receive recipe record recycle reduce reflect reform refuse region regret regular reject
+relax release relief rely remain remember remind remove render renew rent reopen repair repeat replace report
+require rescue resemble resist resource response result retire retreat return reunion reveal review reward rhythm
+rib ribbon rice rich ride ridge rifle right rigid ring riot ripple risk ritual rival river road roast robot robust
+rocket romance roof rookie room rose rotate rough round route royal rubber rude rug rule run runway rural sad saddle
+sadness safe sail salad salmon salon salt salute same sample sand satisfy satoshi sauce sausage save say scale scan
+scare scatter scene scheme school science scissors scorpion scout scrap screen script scrub sea search season seat
+second secret section security seed seek segment select sell seminar senior sense sentence series service session
+settle setup seven shadow shaft shallow share shed shell sheriff shield shift shine ship shiver shock shoe shoot
+shop short shoulder shove shrimp shrug shuffle shy sibling sick side siege sight sign silent silk silly silver
+similar simple since sing siren sister situate six size skate sketch ski skill skin skirt skull slab slam sleep
+slender slice slide slight slim slogan slot slow slush small smart smile smoke smooth snack snake snap sniff snow
+soap soccer social sock soda soft solar soldier solid solution solve someone song soon sorry sort soul sound soup
+source south space spare spatial spawn speak special speed spell spend sphere spice spider spike spin spirit split
+spoil sponsor spoon sport spot spray spread spring spy square squeeze squirrel stable stadium staff stage stairs
+stamp stand start state stay steak steel stem step stereo stick still sting stock stomach stone stool story stove
+strategy street strike strong struggle student stuff stumble style subject submit subway success such sudden suffer
+sugar suggest suit summer sun sunny sunset super supply supreme sure surface surge surprise surround survey suspect
+sustain swallow swamp swap swarm swear sweet swift swim swing switch sword symbol symptom syrup system table tackle
+tag tail talent talk tank tape target task taste tattoo taxi teach team tell ten tenant tennis tent term test text
+thank that theme then theory there they thing this thought three thrive throw thumb thunder ticket tide tiger tilt
+timber time tiny tip tired tissue title toast tobacco today toddler toe together toilet token tomato tomorrow tone
+tongue tonight tool tooth top topic topple torch tornado tortoise toss total tourist toward tower town toy track
+trade traffic tragic train transfer trap trash travel tray treat tree trend trial tribe trick trigger trim trip
+trophy trouble truck true truly trumpet trust truth try tube tuition tumble tuna tunnel turkey turn turtle twelve
+twenty twice twin twist two type typical ugly umbrella unable unaware uncle uncover under undo unfair unfold unhappy
+uniform unique unit universe unknown unlock until unusual unveil update upgrade uphold upon upper upset urban urge
+usage use used useful useless usual utility vacant vacuum vague valid valley valve van vanish vapor various vast
+vault vehicle velvet vendor venture venue verb verify version very vessel veteran viable vibrant vicious victory
+video view village vintage violin virtual virus visa visit visual vital vivid vocal voice void volcano volume vote
+voyage wage wagon wait walk wall walnut want warfare warm warrior wash wasp waste water wave way wealth weapon wear
+weasel weather web wedding weekend weird welcome west wet whale what wheat wheel when where whip whisper wide width
+wife wild will win window wine wing wink winner winter wire wisdom wise wish witness wolf woman wonder wood wool
+word work world worry worth wrap wreck wrestle wrist write wrong yard year yellow you young youth zebra zero zone
+zoo
+"""
+
+if __name__ == "__main__":
+    sys.exit(main())

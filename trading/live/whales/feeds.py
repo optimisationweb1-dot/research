@@ -37,17 +37,17 @@ BINGX_REST = "https://open-api.bingx.com"
 
 def parse_hl(msg):
     """Hyperliquid WS message -> list of trades."""
-    if not isinstance(msg, dict) or msg.get("channel") != "trades":
+    if not isinstance(msg, dict) or msg.get("channel") != "trades" or not isinstance(msg.get("data"), list):
         return []
     out = []
-    for t in msg.get("data") or []:
+    for t in msg["data"]:
         try:
             users = t.get("users") or [None, None]
             buy = t["side"] == "B"
             taker, maker = (users[0], users[1]) if buy else (users[1], users[0])
             out.append(("hl", t["coin"], "buy" if buy else "sell", float(t["px"]), float(t["sz"]), int(t["time"]),
                         taker, maker, t.get("tid")))
-        except (KeyError, TypeError, ValueError, IndexError):
+        except Exception:
             continue
     return out
 
@@ -59,9 +59,9 @@ def okx_coin(inst_id):
 def parse_okx(msg, ctvals):
     """OKX WS message -> (trades, liqs). ctvals: {instId: (ctVal, ctType)}; unknown instruments are skipped."""
     trades, liqs = [], []
-    if not isinstance(msg, dict) or "data" not in msg:
+    if not isinstance(msg, dict) or not isinstance(msg.get("data"), list) or not isinstance(msg.get("arg"), dict):
         return trades, liqs
-    ch = (msg.get("arg") or {}).get("channel")
+    ch = msg["arg"].get("channel")
     if ch == "trades":
         for t in msg.get("data") or []:
             try:
@@ -73,10 +73,12 @@ def parse_okx(msg, ctvals):
                 coins = sz * cv[0] if cv[1] != "inverse" else sz * cv[0] / px
                 trades.append(("okx", okx_coin(inst), t["side"], px, coins, int(t["ts"]), None, None,
                                t.get("tradeId")))
-            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            except Exception:
                 continue
     elif ch == "liquidation-orders":
         for item in msg.get("data") or []:
+            if not isinstance(item, dict):
+                continue
             inst = item.get("instId", "")
             cv = ctvals.get(inst)
             if cv is None:
@@ -89,7 +91,7 @@ def parse_okx(msg, ctvals):
                     if side not in ("long", "short"):      # net mode: order side sell -> a long was closed
                         side = "long" if x.get("side") == "sell" else "short"
                     liqs.append(("okx", okx_coin(inst), side, px, usd, int(x["ts"])))
-                except (KeyError, TypeError, ValueError):
+                except Exception:
                     continue
     return trades, liqs
 
@@ -115,10 +117,18 @@ def parse_binance(msg):
         elif d.get("e") == "forceOrder":
             o = d["o"]
             px, qty = float(o.get("ap") or o["p"]), float(o.get("z") or o["q"])
+            sym = o["s"]
+            if o.get("st") == 2 or "USD_" in sym:
+                # COIN-M contract on the all-market stream (st: 1 = USD-M, 2 = COIN-M): qty is in contracts of
+                # 100 USD (BTC) or 10 USD (others). Not seen in the recorded sample; handled per the docs.
+                coin = sym.split("USD", 1)[0]
+                usd = qty * (100.0 if coin == "BTC" else 10.0)
+            else:
+                coin, usd = _strip_quote(sym), px * qty
             # liquidation ORDER side SELL -> a long position was liquidated
-            liqs.append(("binance", _strip_quote(o["s"]), "long" if o["S"] == "SELL" else "short", px, px * qty,
+            liqs.append(("binance", coin, "long" if o["S"] == "SELL" else "short", px, usd,
                          int(o.get("T") or d.get("E"))))
-    except (KeyError, TypeError, ValueError):
+    except Exception:
         pass
     return trades, liqs
 
@@ -139,7 +149,7 @@ def parse_bybit(msg):
                     continue          # block trades are negotiated off-book, not aggressive prints
                 trades.append(("bybit", _strip_quote(t["s"]), "buy" if t["S"] == "Buy" else "sell", float(t["p"]),
                                float(t["v"]), int(t["T"]), None, None, t.get("i")))
-            except (KeyError, TypeError, ValueError):
+            except Exception:
                 continue
     elif topic.startswith("allLiquidation."):
         for x in data:
@@ -148,7 +158,7 @@ def parse_bybit(msg):
                 # S = side of the liquidated POSITION per Bybit docs ("Buy: a long position has been liquidated")
                 liqs.append(("bybit", _strip_quote(x["s"]), "long" if x["S"] == "Buy" else "short", px, px * qty,
                              int(x["T"])))
-            except (KeyError, TypeError, ValueError):
+            except Exception:
                 continue
     return trades, liqs
 
@@ -161,7 +171,7 @@ def okx_ctvals():
     for i in d.get("data") or []:
         try:
             out[i["instId"]] = (float(i["ctVal"]) * float(i.get("ctMult") or 1), i.get("ctType") or "linear")
-        except (KeyError, TypeError, ValueError):
+        except Exception:
             continue
     return out
 
@@ -177,7 +187,7 @@ def okx_market(coins):
             try:
                 out[c]["oi_coins"] = float(x["oiCcy"])
                 out[c]["px"] = float(x["oiUsd"]) / float(x["oiCcy"]) if float(x["oiCcy"]) else None
-            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            except Exception:
                 pass
     fr = hlrest.http_json(f"{OKX_REST}/api/v5/public/funding-rate?instId=ANY")
     for x in fr.get("data") or []:
@@ -186,7 +196,7 @@ def okx_market(coins):
             try:
                 out[c]["rate"] = float(x["fundingRate"])
                 out[c]["interval_h"] = (int(x["nextFundingTime"]) - int(x["fundingTime"])) / 3.6e6
-            except (KeyError, TypeError, ValueError):
+            except Exception:
                 pass
     return out
 
@@ -203,7 +213,7 @@ def bingx_market(coins):
                 out[c]["px"] = float(x["markPrice"])
                 out[c]["rate"] = float(x["lastFundingRate"])
                 out[c]["interval_h"] = float(x.get("fundingIntervalHours") or 8)
-            except (KeyError, TypeError, ValueError):
+            except Exception:
                 pass
     for c in coins:
         try:

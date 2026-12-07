@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import time
 import urllib.request
 import zipfile
 from datetime import datetime, timedelta, timezone
@@ -109,6 +110,17 @@ def fnum(x, default=np.nan):
         return default
 
 
+def ns(x):
+    """Epoch nanoseconds (int64 array) of anything datetime-like; pandas 2 and 3 store different units."""
+    if isinstance(x, pd.Series):
+        x = pd.DatetimeIndex(x)
+    return pd.DatetimeIndex(x).as_unit("ns").asi8
+
+
+def td_ns(x):
+    return int(round(pd.Timedelta(x).total_seconds() * 1e9))
+
+
 # ------------------------------------------------------------------ coverage
 
 def coverage(ts, expected_step, t0=None, t1=None):
@@ -118,10 +130,10 @@ def coverage(ts, expected_step, t0=None, t1=None):
     ts = pd.DatetimeIndex(ts).sort_values()
     t0, t1 = t0 or ts[0], t1 or ts[-1]
     span = max((t1 - t0) / pd.Timedelta(days=1), 0.0)
-    gaps = np.diff(ts.asi8) / 1e9 if len(ts) > 1 else np.array([])
+    gaps = np.diff(ns(ts)) / 1e9 if len(ts) > 1 else np.array([])
     step = pd.Timedelta(expected_step).total_seconds()
     exp_n = span * 86400 / step + 1
-    slots = len(np.unique(ts.asi8 // int(step * 1e9)))
+    slots = len(np.unique(ns(ts) // int(step * 1e9)))
     by_day = pd.Series(1, index=ts).groupby(ts.floor("1D")).count()
     return {"n": int(len(ts)), "first": ts[0], "last": ts[-1], "days": round(span, 2),
             "coverage": round(min(1.0, slots / max(exp_n, 1)), 3),
@@ -179,7 +191,7 @@ def mean_stats(x, times):
     sd = float(x.std(ddof=1))
     out["sd"] = sd
     out["t"] = m / sd * math.sqrt(n) if sd > 0 else float("nan")
-    day = t.floor("1D").asi8
+    day = ns(t.floor("1D"))
     week = _week_id(t)
     se_d, gd = _cluster_se_mean(x, day)
     se_w, gw = _cluster_se_mean(x, week)
@@ -194,9 +206,9 @@ def _week_id(t):
     return (iso["year"].to_numpy().astype(np.int64) * 100 + iso["week"].to_numpy().astype(np.int64))
 
 
-def ols_cluster(X, y, times, col=0):
+def ols_cluster(X, y, times, col=0, est_only=False):
     """OLS with CR1 cluster-robust SE by UTC day and by ISO week. X: (n, k) WITHOUT constant (added here).
-    Returns stats for coefficient `col` of X."""
+    Returns stats for coefficient `col` of X. est_only=True skips every SE (placebo loops need the estimate only)."""
     X = np.asarray(X, float)
     y = np.asarray(y, float)
     if X.ndim == 1:
@@ -210,25 +222,27 @@ def ols_cluster(X, y, times, col=0):
     if n < X.shape[1] + 5:
         return out
     A = np.column_stack([X, np.ones(n)])
-    keep = [j for j in range(A.shape[1] - 1) if j == col or np.nanstd(A[:, j]) > 0] + [A.shape[1] - 1]
-    if col not in keep or np.nanstd(A[:, col]) == 0:
+    keep = [j for j in range(A.shape[1] - 1) if j == col or np.ptp(A[:, j]) > 0] + [A.shape[1] - 1]
+    if col not in keep or np.ptp(A[:, col]) == 0:
         return out
     A = A[:, keep]
     jc = keep.index(col)
     try:
-        beta, *_ = np.linalg.lstsq(A, y, rcond=None)
         bread = np.linalg.pinv(A.T @ A)
+        beta = bread @ (A.T @ y)
     except np.linalg.LinAlgError:
+        return out
+    out["est"] = float(beta[jc])
+    if est_only:
         return out
     res = y - A @ beta
     k = A.shape[1]
-    out["est"] = float(beta[jc])
     s2 = float(res @ res) / max(n - k, 1)
     se0 = math.sqrt(max(s2 * bread[jc, jc], 0.0))
     out["t"] = float(beta[jc] / se0) if se0 > 0 else float("nan")
     # sd of the "per-observation contribution" - used for MDE in units of the coefficient
     out["sd"] = se0 * math.sqrt(n)
-    for name, grp in (("day", t.floor("1D").asi8), ("week", _week_id(t))):
+    for name, grp in (("day", ns(t.floor("1D"))), ("week", _week_id(t))):
         ug, inv = np.unique(grp, return_inverse=True)
         g = len(ug)
         out[f"n_{name}s"] = int(g)
@@ -334,12 +348,12 @@ def us_market_open_delayed(ts):
 def asof_index(snap_ts, bar_ts, latency=LATENCY, max_age=MAX_AGE):
     """For each bar open time: index of the latest snapshot with ts + latency <= bar open and age <= max_age,
     else -1. Both inputs must be sorted DatetimeIndex."""
-    s = pd.DatetimeIndex(snap_ts).as_unit("ns").asi8 + pd.Timedelta(latency).value
-    b = pd.DatetimeIndex(bar_ts).as_unit("ns").asi8
+    s = ns(snap_ts) + td_ns(latency)
+    b = ns(bar_ts)
     idx = np.searchsorted(s, b, side="right") - 1
     ok = idx >= 0
     age = np.where(ok, b - s[np.clip(idx, 0, None)], np.iinfo(np.int64).max)
-    idx[~ok | (age > pd.Timedelta(max_age).value - pd.Timedelta(latency).value)] = -1
+    idx[~ok | (age > td_ns(max_age) - td_ns(latency))] = -1
     return idx
 
 
@@ -366,6 +380,7 @@ class Prices:
         self.source = source
         self.cache_dir = cache_dir or os.path.join(STATE, "analysis_cache")
         self.mem = {}
+        self.tried = {}
         self.used = {}
         self.notes = []
         self.log = log or (lambda *_a: None)
@@ -375,10 +390,17 @@ class Prices:
     def get(self, base, start, end):
         key = base
         start, end = pd.Timestamp(start).floor("5min"), pd.Timestamp(end).floor("5min")
+        if not (self.source.startswith("dir:") or self.source == "none"):
+            end = min(end, pd.Timestamp.now(tz="UTC").floor("5min") - BAR)      # never ask for bars that do not exist yet
         df = self.mem.get(key)
-        if df is None or len(df) == 0 or df.index[0] > start + BAR or df.index[-1] < end - 2 * BAR:
-            df = self._load(base, start, end)
+        tried = self.tried.get(key)
+        have = df is not None and len(df) and df.index[0] <= start + BAR and df.index[-1] >= end - 2 * BAR
+        if not have and not (tried and tried[0] <= start and tried[1] >= end):
+            lo = min(start, tried[0]) if tried else start
+            hi = max(end, tried[1]) if tried else end
+            df = self._load(base, lo, hi)
             self.mem[key] = df
+            self.tried[key] = (lo, hi)
         if df is None or len(df) == 0:
             return pd.DataFrame(columns=["open", "high", "low", "close", "volume"],
                                 index=pd.DatetimeIndex([], tz="UTC"))
@@ -393,7 +415,7 @@ class Prices:
             return None
         if src.startswith("dir:"):
             df = self._from_dir(src[4:], base)
-            self.used[base] = "dir"
+            self._mark(base, "dir")
             return df
         df = self._cache_read(base)
         # BingX serves only ~45-60 days of 5m history (measured 2026-12-07), so in auto mode the history comes
@@ -410,8 +432,7 @@ class Prices:
                 if new is not None and len(new):
                     new = new[(new.index >= lo) & (new.index <= hi)]
                 if new is not None and len(new):
-                    if name not in self.used.get(base, ""):
-                        self.used[base] = (self.used.get(base, "") + "+" + name).strip("+")
+                    self._mark(base, name)
                     df = new if df is None or not len(df) else \
                         pd.concat([df[~df.index.isin(new.index)], new]).sort_index()
         if df is not None and len(df):
@@ -423,6 +444,11 @@ class Prices:
         else:
             self.notes.append(f"prices {base}: no source returned data")
         return df
+
+    def _mark(self, base, name):
+        have = self.used.get(base, "").split("+") if self.used.get(base) else []
+        if name not in have:
+            self.used[base] = "+".join(have + [name])
 
     @staticmethod
     def _missing(df, start, end):
@@ -445,7 +471,7 @@ class Prices:
         try:
             df = pd.read_csv(p, index_col=0)
             df.index = pd.to_datetime(df.index, utc=True)
-            self.used[base] = "cache"
+            self._mark(base, "cache")
             return df[~df.index.duplicated(keep="last")].sort_index()
         except Exception:  # noqa: BLE001 - corrupt cache: rebuild
             return None
@@ -484,7 +510,14 @@ class Prices:
             if hi <= lo_ms:
                 break
             lo = max(lo_ms, hi - 1000 * step)
-            part = self._ex.fetch_ohlcv(sym, "5m", since=lo, limit=1000, params={"until": hi - 1})
+            for attempt in (1, 2, 3):                # BingX answers "try again later" under bursts
+                try:
+                    part = self._ex.fetch_ohlcv(sym, "5m", since=lo, limit=1000, params={"until": hi - 1})
+                    break
+                except Exception:  # noqa: BLE001
+                    if attempt == 3:
+                        raise
+                    time.sleep(2.0 * attempt)
             part = [r for r in part if lo <= r[0] < hi]
             if not part:
                 break                                # older than the exchange keeps
@@ -519,7 +552,7 @@ class Prices:
 
     def _from_vision(self, base, start, end):
         sym = f"{base}USDT"
-        root = f"https://data.binance.vision/data/futures/um"
+        root = "https://data.binance.vision/data/futures/um"
         parts = []
         now_m = pd.Timestamp.now(tz="UTC").strftime("%Y-%m")
         for m in pd.period_range(start.tz_localize(None), end.tz_localize(None), freq="M"):

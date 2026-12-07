@@ -61,6 +61,8 @@ HB_HEADER = ["ts", "exchange", "connected", "url", "msgs_total", "rows_total", "
 HEARTBEAT_MIN = float(os.environ.get("LIQ_HEARTBEAT_MIN", "5"))
 STALE_S = float(os.environ.get("LIQ_STALE_S", "90"))
 SILENCE_ROTATE_MIN = float(os.environ.get("LIQ_SILENCE_ROTATE_MIN", "30"))
+BINANCE_POLL_S = 60.0
+RECONNECT_MIN_S = 2.0
 URLS = {
     "okx": [os.environ.get("LIQ_OKX_URL", "wss://ws.okx.com/ws/v5/public")],
     "bybit": [os.environ.get("LIQ_BYBIT_URL", "wss://stream.bybit.com/v5/public/linear")],
@@ -290,7 +292,7 @@ async def binance(url):
         t_conn = time.time()
         while True:
             try:
-                msg = await asyncio.wait_for(ws.recv(), 60)
+                msg = await asyncio.wait_for(ws.recv(), BINANCE_POLL_S)
             except asyncio.TimeoutError:
                 last = stat("binance")["last_data"] or 0
                 if time.time() - max(last, t_conn) > SILENCE_ROTATE_MIN * 60:
@@ -303,7 +305,7 @@ async def binance(url):
 
 
 async def forever(name, fn):
-    delay, k = 2, 0
+    delay, k = RECONNECT_MIN_S, 0
     urls = URLS[name]
     while True:
         t0 = time.time()
@@ -316,7 +318,7 @@ async def forever(name, fn):
         s["connected"] = 0
         s["reconnects"] += 1
         k += 1                                     # next URL (only Binance has more than one)
-        delay = 2 if time.time() - t0 > 300 else min(delay * 2, 300)
+        delay = RECONNECT_MIN_S if time.time() - t0 > 300 else min(delay * 2, 300)
         await asyncio.sleep(delay)
 
 

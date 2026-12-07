@@ -1,0 +1,7451 @@
+{
+ "created": "2026-12-07",
+ "note": "Prior (Sep 2026) numbers only. Built before any forward result was computed.",
+ "research_data_end": "2026-08-31",
+ "forward_start": "2026-09-01",
+ "n_configs": 127,
+ "dropped_duplicates": [
+  {
+   "file": "verify_funding_positioning_runner_C_level_4h",
+   "duplicate_of": "funding_positioning_C_level_4h"
+  },
+  {
+   "file": "verify_oi_flow_runner_1h",
+   "duplicate_of": "oi_flow_squeezefollow_1h"
+  }
+ ],
+ "formal_class_counts": {
+  "NO_EDGE": 99,
+  "WEAK": 21,
+  "PROMISING": 7
+ },
+ "primary": {
+  "P1": {
+   "name": "TSMOM 1d",
+   "module": "strategies.trend_momentum",
+   "fn": "tsmom",
+   "tf": "1d",
+   "params": {
+    "K": 72,
+    "z0": 0.5
+   },
+   "load": {},
+   "verdict_universe": "all20",
+   "registry_id": "trend_momentum_c_tsmom_1d"
+  },
+  "P2": {
+   "name": "crowd positioning 4h",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "level",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "verdict_universe": "main",
+   "registry_id": "funding_positioning_C_level_4h"
+  },
+  "P3": {
+   "name": "OI squeeze-follow 1h",
+   "module": "strategies.oi_flow",
+   "fn": "squeeze",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "verdict_universe": "main",
+   "registry_id": "oi_flow_squeezefollow_1h"
+  }
+ },
+ "secondary_ids": {
+  "S_b_emapb_4h": "trend_momentum_b_emapb_4h",
+  "S_e_donch_1h_dvol_lo": "trend_momentum_e_regime_1h",
+  "S_capit_follow_1h": "oi_flow_capitfollow_1h",
+  "CTL_impulse_1h": "oi_flow_impulsectl_1h",
+  "CTL_price_twin_4h": "funding_positioning_R2ctlPrice_4h"
+ },
+ "family_verdicts": {
+  "volume_absorption": [
+   "NO_EDGE",
+   "REPORT.md: gross ~0, context filters do not help"
+  ],
+  "smc_priceaction": [
+   "NO_EDGE",
+   "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed"
+  ],
+  "mean_reversion": [
+   "NO_EDGE",
+   "REPORT.md: 38/38 configs negative"
+  ],
+  "session_time": [
+   "NO_EDGE",
+   "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)"
+  ],
+  "trend_momentum": [
+   "WEAK",
+   "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)"
+  ],
+  "oi_flow": [
+   "WEAK",
+   "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification"
+  ],
+  "funding_positioning": [
+   "WEAK",
+   "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust"
+  ]
+ },
+ "extra_configs": [
+  {
+   "id": "X_donch_1h_dvol_hi",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1h",
+   "load": {
+    "dvol": true
+   },
+   "params": {
+    "n": 120,
+    "k": 3.0,
+    "regime": "dvol_hi"
+   },
+   "universes": [
+    "main",
+    "holdout"
+   ],
+   "prior_OOS": {
+    "n": 440,
+    "avg_R": -0.204,
+    "t_stat": -2.24
+   },
+   "source": "trend_momentum_e_regime_1h.json grid"
+  },
+  {
+   "id": "X_donch_1h_rv_lo",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1h",
+   "load": {
+    "dvol": true
+   },
+   "params": {
+    "n": 120,
+    "k": 3.0,
+    "regime": "rv_lo"
+   },
+   "universes": [
+    "main",
+    "holdout"
+   ],
+   "prior_OOS": {
+    "n": 706,
+    "avg_R": 0.327,
+    "t_stat": 2.61
+   },
+   "source": "trend_momentum_e_regime_1h.json grid"
+  },
+  {
+   "id": "X_donch_1h_rv_hi",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1h",
+   "load": {
+    "dvol": true
+   },
+   "params": {
+    "n": 120,
+    "k": 3.0,
+    "regime": "rv_hi"
+   },
+   "universes": [
+    "main",
+    "holdout"
+   ],
+   "prior_OOS": {
+    "n": 484,
+    "avg_R": -0.275,
+    "t_stat": -3.86
+   },
+   "source": "trend_momentum_e_regime_1h.json grid"
+  }
+ ],
+ "holdout_runs": [
+  "trend_momentum_c_tsmom_1d",
+  "funding_positioning_C_level_4h",
+  "oi_flow_squeezefollow_1h",
+  "trend_momentum_b_emapb_4h",
+  "trend_momentum_e_regime_1h",
+  "trend_momentum_a_donchian_1h",
+  "oi_flow_capitfollow_1h",
+  "oi_flow_impulsectl_1h",
+  "funding_positioning_R2ctlPrice_4h"
+ ],
+ "forward_window": {
+  "entries_from": "2026-09-01",
+  "entries_to": "last bar in cache (2026-12-05)",
+  "funding_signal_configs_entries_to": "2026-11-30",
+  "open_at_end": "marked 'end' at the last close; reported with and without"
+ },
+ "configs": [
+  {
+   "id": "funding_positioning_Aabs_break_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "abs",
+    "trend": "break",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 331,
+    "trades_per_month": 13.9,
+    "win_pct": 35.0,
+    "avg_R": -0.047,
+    "t_stat": -0.62,
+    "sum_R": -15.6,
+    "median_stop_pct": 2.21
+   },
+   "prior_OOS": {
+    "n": 255,
+    "trades_per_month": 13.7,
+    "win_pct": 34.1,
+    "avg_R": -0.055,
+    "t_stat": -0.63,
+    "sum_R": -13.9,
+    "median_stop_pct": 2.328
+   },
+   "prior_OOS_harsh_avg_R": -0.089,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Aabs_break_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "abs",
+    "trend": "break",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 197,
+    "trades_per_month": 8.2,
+    "win_pct": 47.7,
+    "avg_R": 0.193,
+    "t_stat": 2.2,
+    "sum_R": 38.0,
+    "median_stop_pct": 4.525
+   },
+   "prior_OOS": {
+    "n": 147,
+    "trades_per_month": 7.9,
+    "win_pct": 38.8,
+    "avg_R": -0.043,
+    "t_stat": -0.47,
+    "sum_R": -6.4,
+    "median_stop_pct": 4.606
+   },
+   "prior_OOS_harsh_avg_R": -0.06,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Aabs_ema_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "abs",
+    "trend": "ema",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 107,
+    "trades_per_month": 4.5,
+    "win_pct": 37.4,
+    "avg_R": -0.001,
+    "t_stat": -0.01,
+    "sum_R": -0.1,
+    "median_stop_pct": 2.013
+   },
+   "prior_OOS": {
+    "n": 49,
+    "trades_per_month": 2.8,
+    "win_pct": 26.5,
+    "avg_R": -0.404,
+    "t_stat": -2.39,
+    "sum_R": -19.8,
+    "median_stop_pct": 2.169
+   },
+   "prior_OOS_harsh_avg_R": -0.441,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Aabs_ema_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "abs",
+    "trend": "ema",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 77,
+    "trades_per_month": 3.2,
+    "win_pct": 48.1,
+    "avg_R": 0.147,
+    "t_stat": 1.11,
+    "sum_R": 11.3,
+    "median_stop_pct": 4.02
+   },
+   "prior_OOS": {
+    "n": 34,
+    "trades_per_month": 1.9,
+    "win_pct": 32.4,
+    "avg_R": -0.294,
+    "t_stat": -1.88,
+    "sum_R": -10.0,
+    "median_stop_pct": 4.414
+   },
+   "prior_OOS_harsh_avg_R": -0.313,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Aabs_none_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "abs",
+    "trend": "none",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 224,
+    "trades_per_month": 9.4,
+    "win_pct": 46.0,
+    "avg_R": 0.218,
+    "t_stat": 2.29,
+    "sum_R": 48.9,
+    "median_stop_pct": 2.29
+   },
+   "prior_OOS": {
+    "n": 224,
+    "trades_per_month": 11.7,
+    "win_pct": 33.0,
+    "avg_R": -0.173,
+    "t_stat": -1.99,
+    "sum_R": -38.8,
+    "median_stop_pct": 2.302
+   },
+   "prior_OOS_harsh_avg_R": -0.205,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Aabs_none_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "abs",
+    "trend": "none",
+    "lvl": 2
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 208,
+    "trades_per_month": 8.7,
+    "win_pct": 49.5,
+    "avg_R": 0.115,
+    "t_stat": 1.45,
+    "sum_R": 23.9,
+    "median_stop_pct": 4.412
+   },
+   "prior_OOS": {
+    "n": 205,
+    "trades_per_month": 10.7,
+    "win_pct": 44.9,
+    "avg_R": -0.053,
+    "t_stat": -0.71,
+    "sum_R": -10.8,
+    "median_stop_pct": 4.922
+   },
+   "prior_OOS_harsh_avg_R": -0.069,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_break_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "z",
+    "trend": "break",
+    "z": 2.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 324,
+    "trades_per_month": 14.7,
+    "win_pct": 31.2,
+    "avg_R": -0.159,
+    "t_stat": -2.15,
+    "sum_R": -51.6,
+    "median_stop_pct": 2.566
+   },
+   "prior_OOS": {
+    "n": 202,
+    "trades_per_month": 10.4,
+    "win_pct": 32.2,
+    "avg_R": -0.138,
+    "t_stat": -1.47,
+    "sum_R": -28.0,
+    "median_stop_pct": 2.275
+   },
+   "prior_OOS_harsh_avg_R": -0.172,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_break_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "z",
+    "trend": "break",
+    "z": 2.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 198,
+    "trades_per_month": 9.2,
+    "win_pct": 40.4,
+    "avg_R": -0.018,
+    "t_stat": -0.22,
+    "sum_R": -3.6,
+    "median_stop_pct": 5.233
+   },
+   "prior_OOS": {
+    "n": 103,
+    "trades_per_month": 5.5,
+    "win_pct": 36.9,
+    "avg_R": -0.124,
+    "t_stat": -1.27,
+    "sum_R": -12.7,
+    "median_stop_pct": 4.525
+   },
+   "prior_OOS_harsh_avg_R": -0.14,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_ema_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "z",
+    "trend": "ema",
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 238,
+    "trades_per_month": 10.8,
+    "win_pct": 34.0,
+    "avg_R": -0.113,
+    "t_stat": -1.31,
+    "sum_R": -26.8,
+    "median_stop_pct": 1.831
+   },
+   "prior_OOS": {
+    "n": 246,
+    "trades_per_month": 12.4,
+    "win_pct": 33.3,
+    "avg_R": -0.113,
+    "t_stat": -1.3,
+    "sum_R": -27.7,
+    "median_stop_pct": 1.733
+   },
+   "prior_OOS_harsh_avg_R": -0.157,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_ema_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "z",
+    "trend": "ema",
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 185,
+    "trades_per_month": 8.4,
+    "win_pct": 43.8,
+    "avg_R": -0.057,
+    "t_stat": -0.72,
+    "sum_R": -10.6,
+    "median_stop_pct": 3.709
+   },
+   "prior_OOS": {
+    "n": 187,
+    "trades_per_month": 9.4,
+    "win_pct": 39.6,
+    "avg_R": -0.095,
+    "t_stat": -1.23,
+    "sum_R": -17.8,
+    "median_stop_pct": 3.574
+   },
+   "prior_OOS_harsh_avg_R": -0.118,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_none_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "z",
+    "trend": "none",
+    "z": 2.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 303,
+    "trades_per_month": 13.9,
+    "win_pct": 38.6,
+    "avg_R": 0.013,
+    "t_stat": 0.17,
+    "sum_R": 4.0,
+    "median_stop_pct": 2.484
+   },
+   "prior_OOS": {
+    "n": 189,
+    "trades_per_month": 9.8,
+    "win_pct": 29.6,
+    "avg_R": -0.21,
+    "t_stat": -2.23,
+    "sum_R": -39.6,
+    "median_stop_pct": 2.172
+   },
+   "prior_OOS_harsh_avg_R": -0.241,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_Az_none_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "z",
+    "trend": "none",
+    "z": 2.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 281,
+    "trades_per_month": 12.8,
+    "win_pct": 41.6,
+    "avg_R": -0.03,
+    "t_stat": -0.44,
+    "sum_R": -8.4,
+    "median_stop_pct": 4.949
+   },
+   "prior_OOS": {
+    "n": 166,
+    "trades_per_month": 8.5,
+    "win_pct": 48.8,
+    "avg_R": -0.005,
+    "t_stat": -0.07,
+    "sum_R": -0.9,
+    "median_stop_pct": 4.781
+   },
+   "prior_OOS_harsh_avg_R": -0.022,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_B_tdiv_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "tdiv_1h",
+   "tf": "1h",
+   "params": {
+    "mode": "follow_top",
+    "z": 1.0
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 574,
+    "trades_per_month": 50.1,
+    "win_pct": 39.4,
+    "avg_R": 0.065,
+    "t_stat": 1.12,
+    "sum_R": 37.4,
+    "median_stop_pct": 2.479
+   },
+   "prior_OOS": {
+    "n": 1005,
+    "trades_per_month": 50.5,
+    "win_pct": 34.1,
+    "avg_R": -0.084,
+    "t_stat": -1.98,
+    "sum_R": -84.9,
+    "median_stop_pct": 2.256
+   },
+   "prior_OOS_harsh_avg_R": -0.118,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_B_tdiv_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "tdiv_4h",
+   "tf": "4h",
+   "params": {
+    "mode": "follow_top",
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 124,
+    "trades_per_month": 11.2,
+    "win_pct": 43.5,
+    "avg_R": 0.085,
+    "t_stat": 0.79,
+    "sum_R": 10.6,
+    "median_stop_pct": 4.658
+   },
+   "prior_OOS": {
+    "n": 193,
+    "trades_per_month": 9.8,
+    "win_pct": 35.8,
+    "avg_R": -0.141,
+    "t_stat": -1.71,
+    "sum_R": -27.2,
+    "median_stop_pct": 4.49
+   },
+   "prior_OOS_harsh_avg_R": -0.158,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_B_topdiv_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "topdiv_1h",
+   "tf": "1h",
+   "params": {
+    "mode": "follow_top",
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1096,
+    "trades_per_month": 95.0,
+    "win_pct": 39.2,
+    "avg_R": 0.077,
+    "t_stat": 1.81,
+    "sum_R": 84.8,
+    "median_stop_pct": 2.353
+   },
+   "prior_OOS": {
+    "n": 2108,
+    "trades_per_month": 105.7,
+    "win_pct": 34.2,
+    "avg_R": -0.07,
+    "t_stat": -2.36,
+    "sum_R": -147.6,
+    "median_stop_pct": 2.196
+   },
+   "prior_OOS_harsh_avg_R": -0.105,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_B_topdiv_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "topdiv_4h",
+   "tf": "4h",
+   "params": {
+    "mode": "follow_top",
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 646,
+    "trades_per_month": 55.7,
+    "win_pct": 45.0,
+    "avg_R": 0.09,
+    "t_stat": 1.95,
+    "sum_R": 58.1,
+    "median_stop_pct": 4.504
+   },
+   "prior_OOS": {
+    "n": 1221,
+    "trades_per_month": 61.2,
+    "win_pct": 43.0,
+    "avg_R": 0.022,
+    "t_stat": 0.68,
+    "sum_R": 27.0,
+    "median_stop_pct": 4.29
+   },
+   "prior_OOS_harsh_avg_R": 0.003,
+   "prior_OOS_symbols_positive": 6,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_dcrowd_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "dcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "z": 1.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 1188,
+    "trades_per_month": 102.7,
+    "win_pct": 40.1,
+    "avg_R": 0.085,
+    "t_stat": 2.09,
+    "sum_R": 100.5,
+    "median_stop_pct": 2.428
+   },
+   "prior_OOS": {
+    "n": 2061,
+    "trades_per_month": 103.4,
+    "win_pct": 35.6,
+    "avg_R": -0.039,
+    "t_stat": -1.3,
+    "sum_R": -80.8,
+    "median_stop_pct": 2.233
+   },
+   "prior_OOS_harsh_avg_R": -0.074,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_dcrowd_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "dcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "z": 2.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 198,
+    "trades_per_month": 17.3,
+    "win_pct": 52.0,
+    "avg_R": 0.247,
+    "t_stat": 2.97,
+    "sum_R": 48.9,
+    "median_stop_pct": 4.985
+   },
+   "prior_OOS": {
+    "n": 370,
+    "trades_per_month": 18.7,
+    "win_pct": 43.8,
+    "avg_R": -0.019,
+    "t_stat": -0.34,
+    "sum_R": -7.0,
+    "median_stop_pct": 4.541
+   },
+   "prior_OOS_harsh_avg_R": -0.037,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_level_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "src": "level",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1198,
+    "trades_per_month": 103.3,
+    "win_pct": 39.8,
+    "avg_R": 0.097,
+    "t_stat": 2.37,
+    "sum_R": 115.9,
+    "median_stop_pct": 2.407
+   },
+   "prior_OOS": {
+    "n": 2157,
+    "trades_per_month": 108.2,
+    "win_pct": 38.0,
+    "avg_R": 0.037,
+    "t_stat": 1.24,
+    "sum_R": 80.9,
+    "median_stop_pct": 2.206
+   },
+   "prior_OOS_harsh_avg_R": 0.0,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_level_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "level",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 714,
+    "trades_per_month": 61.6,
+    "win_pct": 45.7,
+    "avg_R": 0.122,
+    "t_stat": 2.76,
+    "sum_R": 86.9,
+    "median_stop_pct": 4.573
+   },
+   "prior_OOS": {
+    "n": 1272,
+    "trades_per_month": 63.8,
+    "win_pct": 46.2,
+    "avg_R": 0.083,
+    "t_stat": 2.58,
+    "sum_R": 105.2,
+    "median_stop_pct": 4.32
+   },
+   "prior_OOS_harsh_avg_R": 0.063,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [
+    "P2"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_resid_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "src": "resid",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1387,
+    "trades_per_month": 124.9,
+    "win_pct": 38.1,
+    "avg_R": 0.022,
+    "t_stat": 0.6,
+    "sum_R": 30.9,
+    "median_stop_pct": 2.385
+   },
+   "prior_OOS": {
+    "n": 2578,
+    "trades_per_month": 129.3,
+    "win_pct": 36.5,
+    "avg_R": -0.013,
+    "t_stat": -0.49,
+    "sum_R": -34.2,
+    "median_stop_pct": 2.207
+   },
+   "prior_OOS_harsh_avg_R": -0.05,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_C_resid_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "resid",
+    "pct": 0.95
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 647,
+    "trades_per_month": 58.3,
+    "win_pct": 47.4,
+    "avg_R": 0.077,
+    "t_stat": 1.72,
+    "sum_R": 49.8,
+    "median_stop_pct": 4.751
+   },
+   "prior_OOS": {
+    "n": 1111,
+    "trades_per_month": 55.7,
+    "win_pct": 43.5,
+    "avg_R": -0.011,
+    "t_stat": -0.33,
+    "sum_R": -12.4,
+    "median_stop_pct": 4.287
+   },
+   "prior_OOS_harsh_avg_R": -0.03,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_D_oicrowd_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "oicrowd_1h",
+   "tf": "1h",
+   "params": {
+    "trend": "break",
+    "z": 1.0,
+    "zoi": 1.0
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 236,
+    "trades_per_month": 22.7,
+    "win_pct": 29.2,
+    "avg_R": -0.212,
+    "t_stat": -2.47,
+    "sum_R": -49.9,
+    "median_stop_pct": 2.385
+   },
+   "prior_OOS": {
+    "n": 545,
+    "trades_per_month": 28.0,
+    "win_pct": 34.1,
+    "avg_R": -0.09,
+    "t_stat": -1.57,
+    "sum_R": -49.2,
+    "median_stop_pct": 2.178
+   },
+   "prior_OOS_harsh_avg_R": -0.127,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_D_oicrowd_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "oicrowd_4h",
+   "tf": "4h",
+   "params": {
+    "trend": "break",
+    "z": 1.0,
+    "zoi": 0.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 212,
+    "trades_per_month": 19.6,
+    "win_pct": 45.8,
+    "avg_R": 0.07,
+    "t_stat": 0.87,
+    "sum_R": 14.9,
+    "median_stop_pct": 4.679
+   },
+   "prior_OOS": {
+    "n": 474,
+    "trades_per_month": 23.8,
+    "win_pct": 42.0,
+    "avg_R": -0.004,
+    "t_stat": -0.08,
+    "sum_R": -1.9,
+    "median_stop_pct": 4.31
+   },
+   "prior_OOS_harsh_avg_R": -0.024,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.25,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2Ffollow_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "norm": "z",
+    "trend": "ema",
+    "mode": "follow",
+    "z": 2.0
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 133,
+    "trades_per_month": 6.2,
+    "win_pct": 40.6,
+    "avg_R": 0.114,
+    "t_stat": 0.94,
+    "sum_R": 15.2,
+    "median_stop_pct": 1.868
+   },
+   "prior_OOS": {
+    "n": 93,
+    "trades_per_month": 4.8,
+    "win_pct": 46.2,
+    "avg_R": 0.233,
+    "t_stat": 1.57,
+    "sum_R": 21.7,
+    "median_stop_pct": 1.883
+   },
+   "prior_OOS_harsh_avg_R": 0.186,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 0.6666666666666666,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2Ffollow_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "fcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "norm": "z",
+    "trend": "ema",
+    "mode": "follow",
+    "z": 2.0
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 95,
+    "trades_per_month": 4.4,
+    "win_pct": 50.5,
+    "avg_R": 0.149,
+    "t_stat": 1.29,
+    "sum_R": 14.2,
+    "median_stop_pct": 3.687
+   },
+   "prior_OOS": {
+    "n": 72,
+    "trades_per_month": 3.7,
+    "win_pct": 48.6,
+    "avg_R": 0.035,
+    "t_stat": 0.29,
+    "sum_R": 2.6,
+    "median_stop_pct": 3.701
+   },
+   "prior_OOS_harsh_avg_R": 0.013,
+   "prior_OOS_symbols_positive": 6,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2ctlPrice_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "src": "price",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1716,
+    "trades_per_month": 74.4,
+    "win_pct": 35.0,
+    "avg_R": -0.058,
+    "t_stat": -1.76,
+    "sum_R": -100.0,
+    "median_stop_pct": 1.989
+   },
+   "prior_OOS": {
+    "n": 1478,
+    "trades_per_month": 74.1,
+    "win_pct": 33.4,
+    "avg_R": -0.09,
+    "t_stat": -2.54,
+    "sum_R": -133.7,
+    "median_stop_pct": 2.052
+   },
+   "prior_OOS_harsh_avg_R": -0.129,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2ctlPrice_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "price",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 974,
+    "trades_per_month": 42.2,
+    "win_pct": 42.4,
+    "avg_R": 0.05,
+    "t_stat": 1.33,
+    "sum_R": 48.4,
+    "median_stop_pct": 4.067
+   },
+   "prior_OOS": {
+    "n": 893,
+    "trades_per_month": 44.9,
+    "win_pct": 36.7,
+    "avg_R": -0.058,
+    "t_stat": -1.5,
+    "sum_R": -51.6,
+    "median_stop_pct": 4.096
+   },
+   "prior_OOS_harsh_avg_R": -0.078,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [
+    "CTL_price_twin_4h"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2sensExits_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "level",
+    "pct": 0.9,
+    "stop_atr": 1.5,
+    "rr": 3.0
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 761,
+    "trades_per_month": 65.6,
+    "win_pct": 40.7,
+    "avg_R": 0.155,
+    "t_stat": 2.83,
+    "sum_R": 117.6,
+    "median_stop_pct": 3.518
+   },
+   "prior_OOS": {
+    "n": 1364,
+    "trades_per_month": 68.4,
+    "win_pct": 40.1,
+    "avg_R": 0.076,
+    "t_stat": 1.96,
+    "sum_R": 104.0,
+    "median_stop_pct": 3.248
+   },
+   "prior_OOS_harsh_avg_R": 0.05,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2smartcrowd_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "smartcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "pct": 0.9,
+    "top_max": 0.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 640,
+    "trades_per_month": 55.7,
+    "win_pct": 40.6,
+    "avg_R": 0.117,
+    "t_stat": 2.08,
+    "sum_R": 75.0,
+    "median_stop_pct": 2.219
+   },
+   "prior_OOS": {
+    "n": 1319,
+    "trades_per_month": 66.3,
+    "win_pct": 37.5,
+    "avg_R": 0.023,
+    "t_stat": 0.59,
+    "sum_R": 29.9,
+    "median_stop_pct": 2.204
+   },
+   "prior_OOS_harsh_avg_R": -0.014,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R2smartcrowd_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "smartcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "pct": 0.9,
+    "top_max": 0.5
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 383,
+    "trades_per_month": 33.0,
+    "win_pct": 43.1,
+    "avg_R": 0.06,
+    "t_stat": 0.99,
+    "sum_R": 23.1,
+    "median_stop_pct": 4.281
+   },
+   "prior_OOS": {
+    "n": 754,
+    "trades_per_month": 37.9,
+    "win_pct": 45.6,
+    "avg_R": 0.108,
+    "t_stat": 2.52,
+    "sum_R": 81.7,
+    "median_stop_pct": 4.4
+   },
+   "prior_OOS_harsh_avg_R": 0.089,
+   "prior_OOS_symbols_positive": 8,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R3short_1h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_1h",
+   "tf": "1h",
+   "params": {
+    "src": "level",
+    "pct": 0.9,
+    "side": "short"
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 680,
+    "trades_per_month": 58.8,
+    "win_pct": 41.0,
+    "avg_R": 0.122,
+    "t_stat": 2.25,
+    "sum_R": 82.9,
+    "median_stop_pct": 2.395
+   },
+   "prior_OOS": {
+    "n": 1096,
+    "trades_per_month": 55.6,
+    "win_pct": 40.3,
+    "avg_R": 0.109,
+    "t_stat": 2.54,
+    "sum_R": 119.3,
+    "median_stop_pct": 2.19
+   },
+   "prior_OOS_harsh_avg_R": 0.071,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "funding_positioning_R3short_4h",
+   "family": "funding_positioning",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "level",
+    "pct": 0.9,
+    "side": "short"
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 400,
+    "trades_per_month": 34.7,
+    "win_pct": 44.8,
+    "avg_R": 0.094,
+    "t_stat": 1.57,
+    "sum_R": 37.7,
+    "median_stop_pct": 4.695
+   },
+   "prior_OOS": {
+    "n": 670,
+    "trades_per_month": 33.6,
+    "win_pct": 47.6,
+    "avg_R": 0.121,
+    "t_stat": 2.75,
+    "sum_R": 81.2,
+    "median_stop_pct": 4.328
+   },
+   "prior_OOS_harsh_avg_R": 0.102,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_funding_positioning.md: C_level 4h WEAK, most robust",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "mean_reversion_a_vwap_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "vwap_fade",
+   "tf": "15m",
+   "params": {
+    "k": 3.5,
+    "tgt_frac": 0.5
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 4349,
+    "trades_per_month": 181.3,
+    "win_pct": 47.0,
+    "avg_R": -0.104,
+    "t_stat": -6.36,
+    "sum_R": -451.8,
+    "median_stop_pct": 0.866
+   },
+   "prior_OOS": {
+    "n": 4068,
+    "trades_per_month": 204.0,
+    "win_pct": 45.3,
+    "avg_R": -0.117,
+    "t_stat": -6.72,
+    "sum_R": -477.8,
+    "median_stop_pct": 0.807
+   },
+   "prior_OOS_harsh_avg_R": -0.191,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_a_vwap_1h",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "vwap_fade",
+   "tf": "1h",
+   "params": {
+    "k": 3.5,
+    "tgt_frac": 1.0
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 113,
+    "trades_per_month": 4.8,
+    "win_pct": 31.0,
+    "avg_R": -0.254,
+    "t_stat": -2.13,
+    "sum_R": -28.7,
+    "median_stop_pct": 1.658
+   },
+   "prior_OOS": {
+    "n": 223,
+    "trades_per_month": 11.4,
+    "win_pct": 34.1,
+    "avg_R": -0.118,
+    "t_stat": -1.29,
+    "sum_R": -26.4,
+    "median_stop_pct": 1.797
+   },
+   "prior_OOS_harsh_avg_R": -0.153,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_b0_bbctl_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "bb_revert",
+   "tf": "15m",
+   "params": {
+    "regime": "none",
+    "z": 2.0
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 26826,
+    "trades_per_month": 1118.6,
+    "win_pct": 46.9,
+    "avg_R": -0.119,
+    "t_stat": -17.97,
+    "sum_R": -3199.4,
+    "median_stop_pct": 0.869
+   },
+   "prior_OOS": {
+    "n": 22819,
+    "trades_per_month": 1144.3,
+    "win_pct": 43.7,
+    "avg_R": -0.152,
+    "t_stat": -19.96,
+    "sum_R": -3457.4,
+    "median_stop_pct": 0.795
+   },
+   "prior_OOS_harsh_avg_R": -0.227,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_b0_bbctl_1h",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "bb_revert",
+   "tf": "1h",
+   "params": {
+    "regime": "none",
+    "z": 2.0
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 8463,
+    "trades_per_month": 352.9,
+    "win_pct": 47.3,
+    "avg_R": -0.123,
+    "t_stat": -10.86,
+    "sum_R": -1038.6,
+    "median_stop_pct": 1.596
+   },
+   "prior_OOS": {
+    "n": 6888,
+    "trades_per_month": 345.4,
+    "win_pct": 45.9,
+    "avg_R": -0.085,
+    "t_stat": -6.27,
+    "sum_R": -588.1,
+    "median_stop_pct": 1.485
+   },
+   "prior_OOS_harsh_avg_R": -0.126,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_b_bb_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "bb_revert",
+   "tf": "15m",
+   "params": {
+    "regime": "adx20",
+    "z": 2.5
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 3084,
+    "trades_per_month": 128.8,
+    "win_pct": 42.6,
+    "avg_R": -0.192,
+    "t_stat": -9.24,
+    "sum_R": -592.8,
+    "median_stop_pct": 0.703
+   },
+   "prior_OOS": {
+    "n": 2663,
+    "trades_per_month": 133.5,
+    "win_pct": 41.6,
+    "avg_R": -0.201,
+    "t_stat": -8.75,
+    "sum_R": -534.6,
+    "median_stop_pct": 0.639
+   },
+   "prior_OOS_harsh_avg_R": -0.294,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_b_bb_1h",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "bb_revert",
+   "tf": "1h",
+   "params": {
+    "regime": "dvol50",
+    "z": 2.5
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 2070,
+    "trades_per_month": 96.1,
+    "win_pct": 43.4,
+    "avg_R": -0.135,
+    "t_stat": -5.44,
+    "sum_R": -279.7,
+    "median_stop_pct": 1.39
+   },
+   "prior_OOS": {
+    "n": 2286,
+    "trades_per_month": 114.8,
+    "win_pct": 42.9,
+    "avg_R": -0.082,
+    "t_stat": -3.19,
+    "sum_R": -187.8,
+    "median_stop_pct": 1.32
+   },
+   "prior_OOS_harsh_avg_R": -0.129,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_c_rsi_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "rsi_pullback",
+   "tf": "15m",
+   "params": {
+    "th": 5,
+    "tgt_atr": 1.0,
+    "stop_atr": 2.0
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 7420,
+    "trades_per_month": 309.4,
+    "win_pct": 65.0,
+    "avg_R": -0.055,
+    "t_stat": -6.63,
+    "sum_R": -410.4,
+    "median_stop_pct": 1.229
+   },
+   "prior_OOS": {
+    "n": 6730,
+    "trades_per_month": 337.5,
+    "win_pct": 62.6,
+    "avg_R": -0.086,
+    "t_stat": -9.72,
+    "sum_R": -576.5,
+    "median_stop_pct": 1.197
+   },
+   "prior_OOS_harsh_avg_R": -0.125,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_c_rsi_1h",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "rsi_pullback",
+   "tf": "1h",
+   "params": {
+    "th": 5,
+    "tgt_atr": 2.0,
+    "stop_atr": 2.0
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 2264,
+    "trades_per_month": 94.3,
+    "win_pct": 50.5,
+    "avg_R": -0.03,
+    "t_stat": -1.5,
+    "sum_R": -68.7,
+    "median_stop_pct": 1.976
+   },
+   "prior_OOS": {
+    "n": 2059,
+    "trades_per_month": 103.4,
+    "win_pct": 47.3,
+    "avg_R": -0.082,
+    "t_stat": -3.94,
+    "sum_R": -169.7,
+    "median_stop_pct": 2.023
+   },
+   "prior_OOS_harsh_avg_R": -0.112,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_d_wick_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "wick_reject",
+   "tf": "15m",
+   "params": {
+    "n": 96,
+    "w": 0.65
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 2450,
+    "trades_per_month": 102.3,
+    "win_pct": 42.6,
+    "avg_R": -0.125,
+    "t_stat": -5.63,
+    "sum_R": -306.0,
+    "median_stop_pct": 0.963
+   },
+   "prior_OOS": {
+    "n": 1655,
+    "trades_per_month": 83.1,
+    "win_pct": 40.5,
+    "avg_R": -0.139,
+    "t_stat": -5.06,
+    "sum_R": -229.6,
+    "median_stop_pct": 0.944
+   },
+   "prior_OOS_harsh_avg_R": -0.203,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_d_wick_1h",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "wick_reject",
+   "tf": "1h",
+   "params": {
+    "n": 96,
+    "w": 0.65
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 693,
+    "trades_per_month": 29.5,
+    "win_pct": 43.3,
+    "avg_R": -0.056,
+    "t_stat": -1.36,
+    "sum_R": -39.1,
+    "median_stop_pct": 2.042
+   },
+   "prior_OOS": {
+    "n": 432,
+    "trades_per_month": 21.8,
+    "win_pct": 42.4,
+    "avg_R": -0.034,
+    "t_stat": -0.62,
+    "sum_R": -14.8,
+    "median_stop_pct": 2.054
+   },
+   "prior_OOS_harsh_avg_R": -0.064,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_q_bbquiet_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "bb_revert",
+   "tf": "15m",
+   "params": {
+    "regime": "none",
+    "session": "quiet",
+    "z": 2.5
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 7053,
+    "trades_per_month": 294.5,
+    "win_pct": 43.6,
+    "avg_R": -0.131,
+    "t_stat": -9.34,
+    "sum_R": -921.3,
+    "median_stop_pct": 0.789
+   },
+   "prior_OOS": {
+    "n": 5784,
+    "trades_per_month": 290.1,
+    "win_pct": 40.0,
+    "avg_R": -0.186,
+    "t_stat": -11.59,
+    "sum_R": -1074.7,
+    "median_stop_pct": 0.706
+   },
+   "prior_OOS_harsh_avg_R": -0.274,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "mean_reversion_q_vwapquiet_15m",
+   "family": "mean_reversion",
+   "module": "strategies.mean_reversion",
+   "fn": "vwap_fade",
+   "tf": "15m",
+   "params": {
+    "k": 3.5,
+    "session": "quiet"
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 2049,
+    "trades_per_month": 85.7,
+    "win_pct": 34.0,
+    "avg_R": -0.232,
+    "t_stat": -7.94,
+    "sum_R": -476.3,
+    "median_stop_pct": 0.706
+   },
+   "prior_OOS": {
+    "n": 2223,
+    "trades_per_month": 111.7,
+    "win_pct": 36.8,
+    "avg_R": -0.109,
+    "t_stat": -3.57,
+    "sum_R": -242.3,
+    "median_stop_pct": 0.686
+   },
+   "prior_OOS_harsh_avg_R": -0.207,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: 38/38 configs negative",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "oi_flow_build_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "build",
+   "tf": "15m",
+   "params": {
+    "n_hours": 24,
+    "sq": 0.8
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 149,
+    "trades_per_month": 13.1,
+    "win_pct": 53.0,
+    "avg_R": 0.092,
+    "t_stat": 1.63,
+    "sum_R": 13.7,
+    "median_stop_pct": 3.762
+   },
+   "prior_OOS": {
+    "n": 241,
+    "trades_per_month": 12.1,
+    "win_pct": 42.7,
+    "avg_R": -0.078,
+    "t_stat": -1.76,
+    "sum_R": -18.9,
+    "median_stop_pct": 3.509
+   },
+   "prior_OOS_harsh_avg_R": -0.103,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_build_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "build",
+   "tf": "1h",
+   "params": {
+    "n_hours": 24,
+    "sq": 0.8
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 102,
+    "trades_per_month": 8.9,
+    "win_pct": 48.0,
+    "avg_R": 0.208,
+    "t_stat": 1.79,
+    "sum_R": 21.2,
+    "median_stop_pct": 3.98
+   },
+   "prior_OOS": {
+    "n": 170,
+    "trades_per_month": 8.7,
+    "win_pct": 44.7,
+    "avg_R": 0.032,
+    "t_stat": 0.38,
+    "sum_R": 5.4,
+    "median_stop_pct": 3.791
+   },
+   "prior_OOS_harsh_avg_R": 0.009,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_buildctl_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "build",
+   "tf": "1h",
+   "params": {
+    "n_hours": 24,
+    "sq": 0.8,
+    "z": -99
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 827,
+    "trades_per_month": 71.7,
+    "win_pct": 46.1,
+    "avg_R": 0.067,
+    "t_stat": 1.76,
+    "sum_R": 55.8,
+    "median_stop_pct": 3.68
+   },
+   "prior_OOS": {
+    "n": 1721,
+    "trades_per_month": 86.3,
+    "win_pct": 44.5,
+    "avg_R": 0.024,
+    "t_stat": 0.93,
+    "sum_R": 42.2,
+    "median_stop_pct": 3.678
+   },
+   "prior_OOS_harsh_avg_R": -0.0,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_capit_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "capit",
+   "tf": "15m",
+   "params": {
+    "move_atr": 2.0,
+    "z": -3.0
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 238,
+    "trades_per_month": 21.4,
+    "win_pct": 44.1,
+    "avg_R": -0.088,
+    "t_stat": -1.36,
+    "sum_R": -21.0,
+    "median_stop_pct": 1.928
+   },
+   "prior_OOS": {
+    "n": 476,
+    "trades_per_month": 24.1,
+    "win_pct": 39.1,
+    "avg_R": -0.218,
+    "t_stat": -4.87,
+    "sum_R": -103.5,
+    "median_stop_pct": 1.333
+   },
+   "prior_OOS_harsh_avg_R": -0.274,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_capit_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "capit",
+   "tf": "1h",
+   "params": {
+    "move_atr": 3.0,
+    "z": -3.0
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 47,
+    "trades_per_month": 5.0,
+    "win_pct": 44.7,
+    "avg_R": -0.084,
+    "t_stat": -0.59,
+    "sum_R": -4.0,
+    "median_stop_pct": 4.041
+   },
+   "prior_OOS": {
+    "n": 105,
+    "trades_per_month": 5.3,
+    "win_pct": 37.1,
+    "avg_R": -0.206,
+    "t_stat": -2.02,
+    "sum_R": -21.7,
+    "median_stop_pct": 1.754
+   },
+   "prior_OOS_harsh_avg_R": -0.247,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_capitfollow_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "capit",
+   "tf": "1h",
+   "params": {
+    "move_atr": 2.0,
+    "z": -2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 223,
+    "trades_per_month": 19.6,
+    "win_pct": 50.2,
+    "avg_R": 0.119,
+    "t_stat": 1.61,
+    "sum_R": 26.4,
+    "median_stop_pct": 2.587
+   },
+   "prior_OOS": {
+    "n": 428,
+    "trades_per_month": 21.6,
+    "win_pct": 48.6,
+    "avg_R": 0.101,
+    "t_stat": 1.89,
+    "sum_R": 43.0,
+    "median_stop_pct": 2.158
+   },
+   "prior_OOS_harsh_avg_R": 0.063,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [
+    "S_capit_follow_1h"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_cont_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "cont",
+   "tf": "15m",
+   "params": {
+    "n_hours": 48,
+    "z": 2.0
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 353,
+    "trades_per_month": 31.1,
+    "win_pct": 38.2,
+    "avg_R": -0.006,
+    "t_stat": -0.08,
+    "sum_R": -2.0,
+    "median_stop_pct": 1.406
+   },
+   "prior_OOS": {
+    "n": 638,
+    "trades_per_month": 32.3,
+    "win_pct": 36.5,
+    "avg_R": -0.091,
+    "t_stat": -1.72,
+    "sum_R": -57.9,
+    "median_stop_pct": 1.267
+   },
+   "prior_OOS_harsh_avg_R": -0.154,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_cont_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "cont",
+   "tf": "1h",
+   "params": {
+    "n_hours": 12,
+    "z": 1.0
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 701,
+    "trades_per_month": 61.0,
+    "win_pct": 36.4,
+    "avg_R": -0.001,
+    "t_stat": -0.01,
+    "sum_R": -0.5,
+    "median_stop_pct": 2.155
+   },
+   "prior_OOS": {
+    "n": 1303,
+    "trades_per_month": 65.3,
+    "win_pct": 36.3,
+    "avg_R": -0.029,
+    "t_stat": -0.78,
+    "sum_R": -38.1,
+    "median_stop_pct": 2.053
+   },
+   "prior_OOS_harsh_avg_R": -0.068,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_impulsectl_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "impulse",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 1764,
+    "trades_per_month": 73.7,
+    "win_pct": 44.0,
+    "avg_R": -0.005,
+    "t_stat": -0.19,
+    "sum_R": -9.1,
+    "median_stop_pct": 2.111
+   },
+   "prior_OOS": {
+    "n": 1510,
+    "trades_per_month": 75.8,
+    "win_pct": 46.4,
+    "avg_R": 0.055,
+    "t_stat": 1.86,
+    "sum_R": 82.8,
+    "median_stop_pct": 2.096
+   },
+   "prior_OOS_harsh_avg_R": 0.016,
+   "prior_OOS_symbols_positive": 8,
+   "prior_grid_share_positive": 0.75,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [
+    "CTL_impulse_1h"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_newpos_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "newpos",
+   "tf": "15m",
+   "params": {
+    "k_hours": 4,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 52,
+    "trades_per_month": 4.7,
+    "win_pct": 48.1,
+    "avg_R": 0.061,
+    "t_stat": 0.36,
+    "sum_R": 3.2,
+    "median_stop_pct": 1.665
+   },
+   "prior_OOS": {
+    "n": 101,
+    "trades_per_month": 5.4,
+    "win_pct": 44.6,
+    "avg_R": -0.061,
+    "t_stat": -0.57,
+    "sum_R": -6.2,
+    "median_stop_pct": 1.473
+   },
+   "prior_OOS_harsh_avg_R": -0.118,
+   "prior_OOS_symbols_positive": 6,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_newpos_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "newpos",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 192,
+    "trades_per_month": 17.0,
+    "win_pct": 46.4,
+    "avg_R": 0.111,
+    "t_stat": 1.3,
+    "sum_R": 21.3,
+    "median_stop_pct": 2.56
+   },
+   "prior_OOS": {
+    "n": 402,
+    "trades_per_month": 20.3,
+    "win_pct": 46.3,
+    "avg_R": 0.072,
+    "t_stat": 1.27,
+    "sum_R": 29.0,
+    "median_stop_pct": 2.263
+   },
+   "prior_OOS_harsh_avg_R": 0.036,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_smart_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "smart",
+   "tf": "15m",
+   "params": {
+    "k_hours": 24,
+    "z": 2.5,
+    "mode": "follow_top"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 1447,
+    "trades_per_month": 126.2,
+    "win_pct": 37.9,
+    "avg_R": -0.068,
+    "t_stat": -1.96,
+    "sum_R": -98.0,
+    "median_stop_pct": 1.327
+   },
+   "prior_OOS": {
+    "n": 2386,
+    "trades_per_month": 119.7,
+    "win_pct": 38.0,
+    "avg_R": -0.059,
+    "t_stat": -2.2,
+    "sum_R": -142.0,
+    "median_stop_pct": 1.204
+   },
+   "prior_OOS_harsh_avg_R": -0.123,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_smart_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "smart",
+   "tf": "1h",
+   "params": {
+    "k_hours": 24,
+    "z": 1.5,
+    "mode": "follow_top"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 1892,
+    "trades_per_month": 164.1,
+    "win_pct": 39.7,
+    "avg_R": 0.033,
+    "t_stat": 1.08,
+    "sum_R": 62.7,
+    "median_stop_pct": 2.335
+   },
+   "prior_OOS": {
+    "n": 3367,
+    "trades_per_month": 168.8,
+    "win_pct": 37.8,
+    "avg_R": -0.02,
+    "t_stat": -0.89,
+    "sum_R": -68.6,
+    "median_stop_pct": 2.231
+   },
+   "prior_OOS_harsh_avg_R": -0.056,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_squeeze_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "squeeze",
+   "tf": "15m",
+   "params": {
+    "k_hours": 4,
+    "move_atr": 1.25,
+    "mode": "fade"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 337,
+    "trades_per_month": 30.0,
+    "win_pct": 46.3,
+    "avg_R": -0.08,
+    "t_stat": -1.49,
+    "sum_R": -27.0,
+    "median_stop_pct": 1.629
+   },
+   "prior_OOS": {
+    "n": 736,
+    "trades_per_month": 37.3,
+    "win_pct": 42.4,
+    "avg_R": -0.14,
+    "t_stat": -3.79,
+    "sum_R": -102.7,
+    "median_stop_pct": 1.269
+   },
+   "prior_OOS_harsh_avg_R": -0.2,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_squeeze_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "squeeze",
+   "tf": "1h",
+   "params": {
+    "k_hours": 4,
+    "move_atr": 2.0,
+    "mode": "fade"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 52,
+    "trades_per_month": 4.8,
+    "win_pct": 50.0,
+    "avg_R": 0.033,
+    "t_stat": 0.23,
+    "sum_R": 1.7,
+    "median_stop_pct": 3.819
+   },
+   "prior_OOS": {
+    "n": 96,
+    "trades_per_month": 4.9,
+    "win_pct": 43.8,
+    "avg_R": -0.105,
+    "t_stat": -0.96,
+    "sum_R": -10.1,
+    "median_stop_pct": 2.441
+   },
+   "prior_OOS_harsh_avg_R": -0.137,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_squeezefollow_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "squeeze",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 213,
+    "trades_per_month": 18.7,
+    "win_pct": 53.1,
+    "avg_R": 0.171,
+    "t_stat": 2.29,
+    "sum_R": 36.4,
+    "median_stop_pct": 2.487
+   },
+   "prior_OOS": {
+    "n": 407,
+    "trades_per_month": 20.5,
+    "win_pct": 47.4,
+    "avg_R": 0.089,
+    "t_stat": 1.6,
+    "sum_R": 36.1,
+    "median_stop_pct": 2.186
+   },
+   "prior_OOS_harsh_avg_R": 0.05,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [
+    "P3"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_taker_15m",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "taker",
+   "tf": "15m",
+   "params": {
+    "k_hours": 4,
+    "z": 3.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 1261,
+    "trades_per_month": 53.7,
+    "win_pct": 40.8,
+    "avg_R": -0.16,
+    "t_stat": -5.04,
+    "sum_R": -201.5,
+    "median_stop_pct": 0.764
+   },
+   "prior_OOS": {
+    "n": 1016,
+    "trades_per_month": 51.0,
+    "win_pct": 37.1,
+    "avg_R": -0.252,
+    "t_stat": -7.11,
+    "sum_R": -256.5,
+    "median_stop_pct": 0.759
+   },
+   "prior_OOS_harsh_avg_R": -0.348,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "oi_flow_taker_1h",
+   "family": "oi_flow",
+   "module": "strategies.oi_flow",
+   "fn": "taker",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "z": 3.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 896,
+    "trades_per_month": 38.3,
+    "win_pct": 44.2,
+    "avg_R": -0.038,
+    "t_stat": -1.05,
+    "sum_R": -34.2,
+    "median_stop_pct": 1.626
+   },
+   "prior_OOS": {
+    "n": 633,
+    "trades_per_month": 31.8,
+    "win_pct": 46.1,
+    "avg_R": -0.001,
+    "t_stat": -0.03,
+    "sum_R": -0.9,
+    "median_stop_pct": 1.686
+   },
+   "prior_OOS_harsh_avg_R": -0.05,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_oi_flow.md: squeeze-follow 1h WEAK, passed verification",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "session_time_a_break_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "asia_break",
+   "tf": "15m",
+   "params": {
+    "stop": "opp",
+    "narrow": 1,
+    "m": 0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 8,
+   "prior_IS": {
+    "n": 3167,
+    "trades_per_month": 133.9,
+    "win_pct": 41.3,
+    "avg_R": -0.041,
+    "t_stat": -1.34,
+    "sum_R": -131.0,
+    "median_stop_pct": 1.821
+   },
+   "prior_OOS": {
+    "n": 2979,
+    "trades_per_month": 149.4,
+    "win_pct": 41.0,
+    "avg_R": -0.058,
+    "t_stat": -2.73,
+    "sum_R": -173.8,
+    "median_stop_pct": 1.833
+   },
+   "prior_OOS_harsh_avg_R": -0.107,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_a_break_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "asia_break",
+   "tf": "1h",
+   "params": {
+    "stop": "opp",
+    "narrow": 1
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 2965,
+    "trades_per_month": 125.4,
+    "win_pct": 42.0,
+    "avg_R": -0.043,
+    "t_stat": -1.37,
+    "sum_R": -128.1,
+    "median_stop_pct": 1.965
+   },
+   "prior_OOS": {
+    "n": 2784,
+    "trades_per_month": 139.6,
+    "win_pct": 41.9,
+    "avg_R": -0.051,
+    "t_stat": -2.44,
+    "sum_R": -141.6,
+    "median_stop_pct": 1.986
+   },
+   "prior_OOS_harsh_avg_R": -0.097,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_a_sweep_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "asia_sweep",
+   "tf": "15m",
+   "params": {
+    "m": 0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 3,
+   "prior_IS": {
+    "n": 3506,
+    "trades_per_month": 146.4,
+    "win_pct": 17.9,
+    "avg_R": -0.404,
+    "t_stat": -9.77,
+    "sum_R": -1416.2,
+    "median_stop_pct": 0.434
+   },
+   "prior_OOS": {
+    "n": 2850,
+    "trades_per_month": 142.9,
+    "win_pct": 16.7,
+    "avg_R": -0.432,
+    "t_stat": -9.12,
+    "sum_R": -1230.9,
+    "median_stop_pct": 0.396
+   },
+   "prior_OOS_harsh_avg_R": -0.574,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_b_orb_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "us_orb",
+   "tf": "15m",
+   "params": {
+    "or_min": 30,
+    "stop": "opp"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 4451,
+    "trades_per_month": 186.1,
+    "win_pct": 39.5,
+    "avg_R": 0.0,
+    "t_stat": 0.01,
+    "sum_R": 1.1,
+    "median_stop_pct": 1.24
+   },
+   "prior_OOS": {
+    "n": 3670,
+    "trades_per_month": 184.3,
+    "win_pct": 42.2,
+    "avg_R": -0.059,
+    "t_stat": -3.09,
+    "sum_R": -217.4,
+    "median_stop_pct": 1.484
+   },
+   "prior_OOS_harsh_avg_R": -0.117,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_b_orb_5m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "us_orb",
+   "tf": "5m",
+   "params": {
+    "or_min": 30,
+    "stop": "opp"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 4648,
+    "trades_per_month": 194.3,
+    "win_pct": 38.3,
+    "avg_R": -0.005,
+    "t_stat": -0.19,
+    "sum_R": -22.0,
+    "median_stop_pct": 1.131
+   },
+   "prior_OOS": {
+    "n": 3828,
+    "trades_per_month": 192.3,
+    "win_pct": 41.6,
+    "avg_R": -0.045,
+    "t_stat": -2.21,
+    "sum_R": -171.5,
+    "median_stop_pct": 1.387
+   },
+   "prior_OOS_harsh_avg_R": -0.107,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_c_post_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "funding_drift",
+   "tf": "1h",
+   "params": {
+    "mode": "post",
+    "hold_h": 4
+   },
+   "load": {
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 4922,
+    "trades_per_month": 205.2,
+    "win_pct": 44.1,
+    "avg_R": -0.048,
+    "t_stat": -9.79,
+    "sum_R": -237.8,
+    "median_stop_pct": 4.314
+   },
+   "prior_OOS": {
+    "n": 5123,
+    "trades_per_month": 256.9,
+    "win_pct": 42.3,
+    "avg_R": -0.042,
+    "t_stat": -9.32,
+    "sum_R": -216.4,
+    "median_stop_pct": 4.205
+   },
+   "prior_OOS_harsh_avg_R": -0.063,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_c_pre_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "funding_drift",
+   "tf": "1h",
+   "params": {
+    "mode": "pre",
+    "hold_h": 2,
+    "thr_neg": -0.0001,
+    "thr_pos": 1.0
+   },
+   "load": {
+    "funding": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 965,
+    "trades_per_month": 40.5,
+    "win_pct": 43.9,
+    "avg_R": -0.029,
+    "t_stat": -2.41,
+    "sum_R": -28.4,
+    "median_stop_pct": 2.682
+   },
+   "prior_OOS": {
+    "n": 1098,
+    "trades_per_month": 55.2,
+    "win_pct": 43.2,
+    "avg_R": -0.054,
+    "t_stat": -5.05,
+    "sum_R": -59.2,
+    "median_stop_pct": 3.318
+   },
+   "prior_OOS_harsh_avg_R": -0.079,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": true,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_d_cmefill_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "cme_gap",
+   "tf": "1h",
+   "params": {
+    "min_gap": 0.01,
+    "k": 1.0,
+    "hold_h": 24,
+    "side": 1
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 689,
+    "trades_per_month": 29.1,
+    "win_pct": 41.1,
+    "avg_R": -0.184,
+    "t_stat": -5.46,
+    "sum_R": -127.1,
+    "median_stop_pct": 2.847
+   },
+   "prior_OOS": {
+    "n": 606,
+    "trades_per_month": 30.6,
+    "win_pct": 52.8,
+    "avg_R": -0.045,
+    "t_stat": -1.26,
+    "sum_R": -27.3,
+    "median_stop_pct": 2.685
+   },
+   "prior_OOS_harsh_avg_R": -0.074,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_d_cmego_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "cme_gap",
+   "tf": "1h",
+   "params": {
+    "min_gap": 0.01,
+    "hold_h": 8,
+    "side": -1,
+    "k": 1.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 689,
+    "trades_per_month": 29.1,
+    "win_pct": 51.5,
+    "avg_R": 0.111,
+    "t_stat": 3.08,
+    "sum_R": 76.3,
+    "median_stop_pct": 2.846
+   },
+   "prior_OOS": {
+    "n": 606,
+    "trades_per_month": 30.6,
+    "win_pct": 41.7,
+    "avg_R": -0.058,
+    "t_stat": -1.38,
+    "sum_R": -35.0,
+    "median_stop_pct": 2.692
+   },
+   "prior_OOS_harsh_avg_R": -0.091,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_d_wkbreak_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "weekend_break",
+   "tf": "1h",
+   "params": {
+    "stop": "mid",
+    "narrow": 0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 739,
+    "trades_per_month": 31.2,
+    "win_pct": 42.5,
+    "avg_R": 0.004,
+    "t_stat": 0.09,
+    "sum_R": 2.8,
+    "median_stop_pct": 3.103
+   },
+   "prior_OOS": {
+    "n": 624,
+    "trades_per_month": 31.9,
+    "win_pct": 37.0,
+    "avg_R": -0.127,
+    "t_stat": -3.4,
+    "sum_R": -79.0,
+    "median_stop_pct": 3.167
+   },
+   "prior_OOS_harsh_avg_R": -0.154,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_e_afade_5m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "sess_filter",
+   "tf": "5m",
+   "params": {
+    "base": "absorb",
+    "k": 3,
+    "d": 0.25,
+    "m": 3,
+    "r": 1.2,
+    "sess": "late"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 7,
+   "prior_IS": {
+    "n": 61,
+    "trades_per_month": 2.8,
+    "win_pct": 32.8,
+    "avg_R": -0.19,
+    "t_stat": -0.98,
+    "sum_R": -11.6,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 206,
+    "trades_per_month": 10.4,
+    "win_pct": 26.2,
+    "avg_R": -0.346,
+    "t_stat": -3.31,
+    "sum_R": -71.3,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.492,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_e_dcont_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "sess_filter",
+   "tf": "15m",
+   "params": {
+    "base": "climax_cont",
+    "k": 3,
+    "r": 1.5,
+    "d": 0.07,
+    "N": 48,
+    "m": 4,
+    "sess": "ny"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 7,
+   "prior_IS": {
+    "n": 1270,
+    "trades_per_month": 53.8,
+    "win_pct": 38.0,
+    "avg_R": 0.138,
+    "t_stat": 2.92,
+    "sum_R": 175.4,
+    "median_stop_pct": 1.369
+   },
+   "prior_OOS": {
+    "n": 1250,
+    "trades_per_month": 62.7,
+    "win_pct": 33.1,
+    "avg_R": -0.103,
+    "t_stat": -2.46,
+    "sum_R": -128.7,
+    "median_stop_pct": 1.416
+   },
+   "prior_OOS_harsh_avg_R": -0.161,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.2857142857142857,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_e_dcont_1h",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "sess_filter",
+   "tf": "1h",
+   "params": {
+    "base": "climax_cont",
+    "k": 3,
+    "r": 1.5,
+    "d": 0.07,
+    "N": 48,
+    "m": 4,
+    "sess": "ny"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 7,
+   "prior_IS": {
+    "n": 202,
+    "trades_per_month": 8.7,
+    "win_pct": 41.1,
+    "avg_R": 0.261,
+    "t_stat": 2.2,
+    "sum_R": 52.6,
+    "median_stop_pct": 2.523
+   },
+   "prior_OOS": {
+    "n": 208,
+    "trades_per_month": 10.6,
+    "win_pct": 36.5,
+    "avg_R": 0.067,
+    "t_stat": 0.59,
+    "sum_R": 13.9,
+    "median_stop_pct": 2.755
+   },
+   "prior_OOS_harsh_avg_R": 0.032,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.8571428571428571,
+   "formal_class": "WEAK",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_e_dcont_5m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "sess_filter",
+   "tf": "5m",
+   "params": {
+    "base": "climax_cont",
+    "k": 3,
+    "r": 1.5,
+    "d": 0.1,
+    "N": 48,
+    "m": 4,
+    "sess": "ny"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 7,
+   "prior_IS": {
+    "n": 3551,
+    "trades_per_month": 150.1,
+    "win_pct": 31.0,
+    "avg_R": -0.104,
+    "t_stat": -3.75,
+    "sum_R": -368.2,
+    "median_stop_pct": 0.805
+   },
+   "prior_OOS": {
+    "n": 3381,
+    "trades_per_month": 169.6,
+    "win_pct": 31.5,
+    "avg_R": -0.178,
+    "t_stat": -6.76,
+    "sum_R": -600.7,
+    "median_stop_pct": 0.802
+   },
+   "prior_OOS_harsh_avg_R": -0.27,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_f_close_long_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "us_clock_drift",
+   "tf": "15m",
+   "params": {
+    "mode": "close_long",
+    "hold_min": 240
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 5020,
+    "trades_per_month": 209.9,
+    "win_pct": 47.2,
+    "avg_R": -0.012,
+    "t_stat": -2.95,
+    "sum_R": -62.0,
+    "median_stop_pct": 4.501
+   },
+   "prior_OOS": {
+    "n": 4170,
+    "trades_per_month": 209.5,
+    "win_pct": 44.1,
+    "avg_R": -0.024,
+    "t_stat": -5.57,
+    "sum_R": -98.8,
+    "median_stop_pct": 4.625
+   },
+   "prior_OOS_harsh_avg_R": -0.043,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "session_time_f_open_short_15m",
+   "family": "session_time",
+   "module": "strategies.session_time",
+   "fn": "us_clock_drift",
+   "tf": "15m",
+   "params": {
+    "mode": "open_short",
+    "hold_min": 120
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 5020,
+    "trades_per_month": 209.9,
+    "win_pct": 51.0,
+    "avg_R": 0.012,
+    "t_stat": 1.76,
+    "sum_R": 61.3,
+    "median_stop_pct": 2.765
+   },
+   "prior_OOS": {
+    "n": 4170,
+    "trades_per_month": 209.5,
+    "win_pct": 47.0,
+    "avg_R": -0.035,
+    "t_stat": -3.86,
+    "sum_R": -144.3,
+    "median_stop_pct": 2.702
+   },
+   "prior_OOS_harsh_avg_R": -0.067,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_session_time.md: all profit is one day (2025-07-09)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_a_choch_15m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "15m",
+   "params": {
+    "setup": "choch",
+    "rr": 2,
+    "filt": "none",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 5190,
+    "trades_per_month": 215.8,
+    "win_pct": 36.9,
+    "avg_R": -0.046,
+    "t_stat": -2.5,
+    "sum_R": -240.8,
+    "median_stop_pct": 2.054
+   },
+   "prior_OOS": {
+    "n": 4323,
+    "trades_per_month": 216.8,
+    "win_pct": 36.3,
+    "avg_R": -0.052,
+    "t_stat": -2.58,
+    "sum_R": -226.8,
+    "median_stop_pct": 2.076
+   },
+   "prior_OOS_harsh_avg_R": -0.093,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_a_choch_5m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "5m",
+   "params": {
+    "setup": "choch",
+    "rr": 3,
+    "filt": "kz_htf",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 4964,
+    "trades_per_month": 207.6,
+    "win_pct": 28.5,
+    "avg_R": -0.139,
+    "t_stat": -5.93,
+    "sum_R": -689.3,
+    "median_stop_pct": 0.901
+   },
+   "prior_OOS": {
+    "n": 4196,
+    "trades_per_month": 210.4,
+    "win_pct": 28.2,
+    "avg_R": -0.158,
+    "t_stat": -6.3,
+    "sum_R": -661.9,
+    "median_stop_pct": 0.938
+   },
+   "prior_OOS_harsh_avg_R": -0.241,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_b_ob_15m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "15m",
+   "params": {
+    "setup": "ob",
+    "rr": 3,
+    "filt": "kz_htf",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 1130,
+    "trades_per_month": 47.4,
+    "win_pct": 25.3,
+    "avg_R": -0.175,
+    "t_stat": -3.29,
+    "sum_R": -198.1,
+    "median_stop_pct": 0.474
+   },
+   "prior_OOS": {
+    "n": 881,
+    "trades_per_month": 44.2,
+    "win_pct": 24.9,
+    "avg_R": -0.186,
+    "t_stat": -3.09,
+    "sum_R": -163.7,
+    "median_stop_pct": 0.482
+   },
+   "prior_OOS_harsh_avg_R": -0.314,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_b_ob_5m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "5m",
+   "params": {
+    "setup": "ob",
+    "rr": 3,
+    "filt": "kz_htf",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 3576,
+    "trades_per_month": 149.7,
+    "win_pct": 25.0,
+    "avg_R": -0.309,
+    "t_stat": -10.03,
+    "sum_R": -1104.7,
+    "median_stop_pct": 0.3
+   },
+   "prior_OOS": {
+    "n": 3021,
+    "trades_per_month": 151.5,
+    "win_pct": 24.0,
+    "avg_R": -0.348,
+    "t_stat": -10.54,
+    "sum_R": -1052.0,
+    "median_stop_pct": 0.3
+   },
+   "prior_OOS_harsh_avg_R": -0.565,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_c_fvg_15m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "15m",
+   "params": {
+    "setup": "fvg",
+    "rr": 3,
+    "filt": "kz_htf",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 606,
+    "trades_per_month": 25.5,
+    "win_pct": 25.4,
+    "avg_R": -0.248,
+    "t_stat": -3.54,
+    "sum_R": -150.0,
+    "median_stop_pct": 0.524
+   },
+   "prior_OOS": {
+    "n": 464,
+    "trades_per_month": 23.3,
+    "win_pct": 22.0,
+    "avg_R": -0.377,
+    "t_stat": -4.96,
+    "sum_R": -174.8,
+    "median_stop_pct": 0.565
+   },
+   "prior_OOS_harsh_avg_R": -0.493,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_c_fvg_5m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc_priceaction",
+   "fn": "strategy",
+   "tf": "5m",
+   "params": {
+    "setup": "fvg",
+    "rr": 3,
+    "filt": "kz_htf",
+    "stop": "struct"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 12,
+   "prior_IS": {
+    "n": 2016,
+    "trades_per_month": 84.4,
+    "win_pct": 27.4,
+    "avg_R": -0.334,
+    "t_stat": -8.57,
+    "sum_R": -672.3,
+    "median_stop_pct": 0.32
+   },
+   "prior_OOS": {
+    "n": 1752,
+    "trades_per_month": 87.9,
+    "win_pct": 25.7,
+    "avg_R": -0.381,
+    "t_stat": -9.24,
+    "sum_R": -667.1,
+    "median_stop_pct": 0.325
+   },
+   "prior_OOS_harsh_avg_R": -0.551,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_ref_15m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc",
+   "fn": "strategy",
+   "tf": "15m",
+   "params": {},
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 577,
+    "trades_per_month": 24.1,
+    "win_pct": 27.6,
+    "avg_R": -0.067,
+    "t_stat": -0.96,
+    "sum_R": -38.8,
+    "median_stop_pct": 1.294
+   },
+   "prior_OOS": {
+    "n": 394,
+    "trades_per_month": 19.8,
+    "win_pct": 30.5,
+    "avg_R": 0.029,
+    "t_stat": 0.33,
+    "sum_R": 11.5,
+    "median_stop_pct": 1.156
+   },
+   "prior_OOS_harsh_avg_R": -0.026,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "smc_priceaction_ref_5m",
+   "family": "smc_priceaction",
+   "module": "strategies.smc",
+   "fn": "strategy",
+   "tf": "5m",
+   "params": {},
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 1371,
+    "trades_per_month": 57.4,
+    "win_pct": 24.6,
+    "avg_R": -0.223,
+    "t_stat": -5.07,
+    "sum_R": -306.4,
+    "median_stop_pct": 0.752
+   },
+   "prior_OOS": {
+    "n": 920,
+    "trades_per_month": 46.1,
+    "win_pct": 27.6,
+    "avg_R": -0.105,
+    "t_stat": -1.83,
+    "sum_R": -96.8,
+    "median_stop_pct": 0.705
+   },
+   "prior_OOS_harsh_avg_R": -0.195,
+   "prior_OOS_symbols_positive": 3,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md / verify_smc_priceaction.md: formal WEAK label removed",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_a_donchian_1d",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1d",
+   "params": {
+    "n": 120,
+    "k": 3.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 52,
+    "trades_per_month": 2.7,
+    "win_pct": 53.8,
+    "avg_R": 1.367,
+    "t_stat": 2.51,
+    "sum_R": 71.1,
+    "median_stop_pct": 15.134
+   },
+   "prior_OOS": {
+    "n": 42,
+    "trades_per_month": 2.2,
+    "win_pct": 28.6,
+    "avg_R": -0.079,
+    "t_stat": -0.42,
+    "sum_R": -3.3,
+    "median_stop_pct": 16.684
+   },
+   "prior_OOS_harsh_avg_R": -0.084,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.3333333333333333,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_a_donchian_1h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1h",
+   "params": {
+    "n": 120,
+    "k": 3.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 1088,
+    "trades_per_month": 45.6,
+    "win_pct": 26.5,
+    "avg_R": 0.421,
+    "t_stat": 2.58,
+    "sum_R": 457.8,
+    "median_stop_pct": 2.917
+   },
+   "prior_OOS": {
+    "n": 1023,
+    "trades_per_month": 51.3,
+    "win_pct": 24.6,
+    "avg_R": 0.077,
+    "t_stat": 0.86,
+    "sum_R": 78.4,
+    "median_stop_pct": 2.976
+   },
+   "prior_OOS_harsh_avg_R": 0.044,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_a_donchian_4h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "4h",
+   "params": {
+    "n": 20,
+    "k": 3.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 1083,
+    "trades_per_month": 44.9,
+    "win_pct": 34.7,
+    "avg_R": 0.187,
+    "t_stat": 3.06,
+    "sum_R": 202.7,
+    "median_stop_pct": 6.071
+   },
+   "prior_OOS": {
+    "n": 1006,
+    "trades_per_month": 50.4,
+    "win_pct": 33.4,
+    "avg_R": 0.029,
+    "t_stat": 0.63,
+    "sum_R": 28.8,
+    "median_stop_pct": 6.175
+   },
+   "prior_OOS_harsh_avg_R": 0.013,
+   "prior_OOS_symbols_positive": 6,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_b_emapb_1h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "ema_pullback",
+   "tf": "1h",
+   "params": {
+    "pair": "20_100",
+    "k": 3.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 3774,
+    "trades_per_month": 156.7,
+    "win_pct": 21.5,
+    "avg_R": 0.07,
+    "t_stat": 1.98,
+    "sum_R": 264.2,
+    "median_stop_pct": 2.776
+   },
+   "prior_OOS": {
+    "n": 3393,
+    "trades_per_month": 170.2,
+    "win_pct": 20.5,
+    "avg_R": -0.047,
+    "t_stat": -1.68,
+    "sum_R": -158.1,
+    "median_stop_pct": 2.802
+   },
+   "prior_OOS_harsh_avg_R": -0.078,
+   "prior_OOS_symbols_positive": 5,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_b_emapb_4h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "ema_pullback",
+   "tf": "4h",
+   "params": {
+    "pair": "50_200",
+    "k": 3.0
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 514,
+    "trades_per_month": 22.2,
+    "win_pct": 22.0,
+    "avg_R": 0.339,
+    "t_stat": 1.97,
+    "sum_R": 174.3,
+    "median_stop_pct": 6.041
+   },
+   "prior_OOS": {
+    "n": 458,
+    "trades_per_month": 23.0,
+    "win_pct": 23.4,
+    "avg_R": 0.188,
+    "t_stat": 2.06,
+    "sum_R": 86.3,
+    "median_stop_pct": 5.92
+   },
+   "prior_OOS_harsh_avg_R": 0.172,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [
+    "S_b_emapb_4h"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_c_tsmom_1d",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "tsmom",
+   "tf": "1d",
+   "params": {
+    "K": 72,
+    "z0": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 245,
+    "trades_per_month": 11.0,
+    "win_pct": 31.4,
+    "avg_R": 0.588,
+    "t_stat": 2.32,
+    "sum_R": 144.1,
+    "median_stop_pct": 8.254
+   },
+   "prior_OOS": {
+    "n": 203,
+    "trades_per_month": 10.3,
+    "win_pct": 38.4,
+    "avg_R": 0.36,
+    "t_stat": 2.4,
+    "sum_R": 73.0,
+    "median_stop_pct": 8.603
+   },
+   "prior_OOS_harsh_avg_R": 0.347,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 0.6666666666666666,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [
+    "P1"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_c_tsmom_1h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "tsmom",
+   "tf": "1h",
+   "params": {
+    "K": 168,
+    "z0": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 1114,
+    "trades_per_month": 47.2,
+    "win_pct": 33.8,
+    "avg_R": 0.151,
+    "t_stat": 2.23,
+    "sum_R": 167.9,
+    "median_stop_pct": 9.35
+   },
+   "prior_OOS": {
+    "n": 1055,
+    "trades_per_month": 52.9,
+    "win_pct": 32.9,
+    "avg_R": 0.046,
+    "t_stat": 1.61,
+    "sum_R": 48.9,
+    "median_stop_pct": 9.671
+   },
+   "prior_OOS_harsh_avg_R": 0.037,
+   "prior_OOS_symbols_positive": 8,
+   "prior_grid_share_positive": 0.3333333333333333,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_c_tsmom_4h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "tsmom",
+   "tf": "4h",
+   "params": {
+    "K": 168,
+    "z0": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 6,
+   "prior_IS": {
+    "n": 359,
+    "trades_per_month": 15.4,
+    "win_pct": 31.5,
+    "avg_R": 0.673,
+    "t_stat": 2.5,
+    "sum_R": 241.7,
+    "median_stop_pct": 8.764
+   },
+   "prior_OOS": {
+    "n": 321,
+    "trades_per_month": 16.1,
+    "win_pct": 35.5,
+    "avg_R": 0.132,
+    "t_stat": 1.61,
+    "sum_R": 42.4,
+    "median_stop_pct": 8.878
+   },
+   "prior_OOS_harsh_avg_R": 0.122,
+   "prior_OOS_symbols_positive": 8,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_d_mtf_15m",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "mtf",
+   "tf": "15m",
+   "params": {
+    "n": 55,
+    "htf": "ema20_50"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 1943,
+    "trades_per_month": 81.5,
+    "win_pct": 29.2,
+    "avg_R": 0.073,
+    "t_stat": 1.5,
+    "sum_R": 142.1,
+    "median_stop_pct": 3.978
+   },
+   "prior_OOS": {
+    "n": 1651,
+    "trades_per_month": 82.8,
+    "win_pct": 31.1,
+    "avg_R": 0.06,
+    "t_stat": 1.39,
+    "sum_R": 99.1,
+    "median_stop_pct": 4.053
+   },
+   "prior_OOS_harsh_avg_R": 0.037,
+   "prior_OOS_symbols_positive": 8,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_d_mtf_1h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "mtf",
+   "tf": "1h",
+   "params": {
+    "n": 55,
+    "htf": "ema50_200"
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 874,
+    "trades_per_month": 38.2,
+    "win_pct": 29.1,
+    "avg_R": 0.195,
+    "t_stat": 2.08,
+    "sum_R": 170.8,
+    "median_stop_pct": 3.958
+   },
+   "prior_OOS": {
+    "n": 813,
+    "trades_per_month": 40.8,
+    "win_pct": 30.8,
+    "avg_R": 0.106,
+    "t_stat": 1.39,
+    "sum_R": 86.5,
+    "median_stop_pct": 3.995
+   },
+   "prior_OOS_harsh_avg_R": 0.082,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 1.0,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_e_regime_1h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "1h",
+   "params": {
+    "n": 120,
+    "k": 3.0,
+    "regime": "dvol_lo"
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 573,
+    "trades_per_month": 25.7,
+    "win_pct": 30.7,
+    "avg_R": 0.503,
+    "t_stat": 2.14,
+    "sum_R": 288.3,
+    "median_stop_pct": 2.648
+   },
+   "prior_OOS": {
+    "n": 690,
+    "trades_per_month": 34.9,
+    "win_pct": 27.1,
+    "avg_R": 0.324,
+    "t_stat": 2.56,
+    "sum_R": 223.5,
+    "median_stop_pct": 2.796
+   },
+   "prior_OOS_harsh_avg_R": 0.285,
+   "prior_OOS_symbols_positive": 9,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "PROMISING",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [
+    "S_e_donch_1h_dvol_lo"
+   ],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "trend_momentum_e_regime_4h",
+   "family": "trend_momentum",
+   "module": "strategies.trend_momentum",
+   "fn": "donchian",
+   "tf": "4h",
+   "params": {
+    "n": 20,
+    "k": 3.0,
+    "regime": "dvol_lo"
+   },
+   "load": {
+    "dvol": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 572,
+    "trades_per_month": 25.7,
+    "win_pct": 39.0,
+    "avg_R": 0.245,
+    "t_stat": 3.04,
+    "sum_R": 140.2,
+    "median_stop_pct": 5.423
+   },
+   "prior_OOS": {
+    "n": 711,
+    "trades_per_month": 36.0,
+    "win_pct": 34.0,
+    "avg_R": 0.081,
+    "t_stat": 1.42,
+    "sum_R": 57.8,
+    "median_stop_pct": 5.749
+   },
+   "prior_OOS_harsh_avg_R": 0.065,
+   "prior_OOS_symbols_positive": 7,
+   "prior_grid_share_positive": 0.5,
+   "formal_class": "WEAK",
+   "family_verdict": "WEAK",
+   "family_verdict_source": "REPORT.md / verify_trend_momentum.md: TSMOM 1d WEAK, verification failed (variant chosen with OOS in view; market side wins)",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_fade_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "d": 0.17,
+    "m": 1.5,
+    "r": 1.2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 8,
+   "prior_IS": {
+    "n": 68,
+    "trades_per_month": 3.2,
+    "win_pct": 42.6,
+    "avg_R": -0.181,
+    "t_stat": -1.2,
+    "sum_R": -12.3,
+    "median_stop_pct": 0.435
+   },
+   "prior_OOS": {
+    "n": 180,
+    "trades_per_month": 9.3,
+    "win_pct": 40.6,
+    "avg_R": -0.233,
+    "t_stat": -2.54,
+    "sum_R": -41.9,
+    "median_stop_pct": 0.428
+   },
+   "prior_OOS_harsh_avg_R": -0.36,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_fade_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "d": 0.25,
+    "m": 3,
+    "r": 1.2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 8,
+   "prior_IS": {
+    "n": 475,
+    "trades_per_month": 20.2,
+    "win_pct": 29.3,
+    "avg_R": -0.335,
+    "t_stat": -4.89,
+    "sum_R": -159.1,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 1376,
+    "trades_per_month": 69.0,
+    "win_pct": 28.5,
+    "avg_R": -0.283,
+    "t_stat": -6.83,
+    "sum_R": -389.9,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.432,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_fade_lim_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "d": 0.17,
+    "m": 1.5,
+    "r": 1.2,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 48,
+    "trades_per_month": 2.3,
+    "win_pct": 33.3,
+    "avg_R": -0.334,
+    "t_stat": -1.86,
+    "sum_R": -16.0,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 136,
+    "trades_per_month": 7.1,
+    "win_pct": 36.0,
+    "avg_R": -0.276,
+    "t_stat": -2.54,
+    "sum_R": -37.5,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.405,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_fade_lim_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "d": 0.25,
+    "m": 3,
+    "r": 1.2,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 352,
+    "trades_per_month": 15.0,
+    "win_pct": 30.1,
+    "avg_R": -0.218,
+    "t_stat": -2.57,
+    "sum_R": -76.7,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 1011,
+    "trades_per_month": 50.8,
+    "win_pct": 29.8,
+    "avg_R": -0.186,
+    "t_stat": -3.66,
+    "sum_R": -188.4,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.327,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_follow_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "side": -1,
+    "k": 2,
+    "d": 0.07,
+    "m": 3,
+    "r": 1.2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1514,
+    "trades_per_month": 64.7,
+    "win_pct": 25.4,
+    "avg_R": -0.301,
+    "t_stat": -6.95,
+    "sum_R": -455.1,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 2463,
+    "trades_per_month": 123.5,
+    "win_pct": 25.3,
+    "avg_R": -0.304,
+    "t_stat": -9.03,
+    "sum_R": -749.6,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.447,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_a_follow_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "side": -1,
+    "k": 2,
+    "d": 0.1,
+    "m": 3,
+    "r": 1.2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 7365,
+    "trades_per_month": 311.4,
+    "win_pct": 28.3,
+    "avg_R": -0.305,
+    "t_stat": -16.9,
+    "sum_R": -2245.7,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 11161,
+    "trades_per_month": 559.7,
+    "win_pct": 28.1,
+    "avg_R": -0.297,
+    "t_stat": -19.92,
+    "sum_R": -3309.8,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.446,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_oi_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "oi": 1,
+    "k": 2,
+    "r": 1.2,
+    "d": 0.07,
+    "m": 2
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 450,
+    "trades_per_month": 37.6,
+    "win_pct": 34.7,
+    "avg_R": -0.206,
+    "t_stat": -3.08,
+    "sum_R": -92.5,
+    "median_stop_pct": 0.452
+   },
+   "prior_OOS": {
+    "n": 1315,
+    "trades_per_month": 65.9,
+    "win_pct": 33.6,
+    "avg_R": -0.242,
+    "t_stat": -6.25,
+    "sum_R": -317.8,
+    "median_stop_pct": 0.437
+   },
+   "prior_OOS_harsh_avg_R": -0.367,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_oi_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "oi": 1,
+    "k": 2,
+    "r": 1.2,
+    "d": 0.1,
+    "m": 2
+   },
+   "load": {
+    "metrics": true
+   },
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 2349,
+    "trades_per_month": 195.9,
+    "win_pct": 34.8,
+    "avg_R": -0.258,
+    "t_stat": -9.1,
+    "sum_R": -606.7,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 6297,
+    "trades_per_month": 315.8,
+    "win_pct": 33.7,
+    "avg_R": -0.293,
+    "t_stat": -17.32,
+    "sum_R": -1847.3,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.436,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw",
+    "harm"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_sweep_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "ctx": "sweep",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.07,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 626,
+    "trades_per_month": 27.2,
+    "win_pct": 26.2,
+    "avg_R": -0.308,
+    "t_stat": -4.88,
+    "sum_R": -192.8,
+    "median_stop_pct": 0.519
+   },
+   "prior_OOS": {
+    "n": 1068,
+    "trades_per_month": 54.0,
+    "win_pct": 22.8,
+    "avg_R": -0.372,
+    "t_stat": -7.73,
+    "sum_R": -397.7,
+    "median_stop_pct": 0.515
+   },
+   "prior_OOS_harsh_avg_R": -0.487,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_sweep_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "ctx": "sweep",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.1,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 2469,
+    "trades_per_month": 104.7,
+    "win_pct": 30.8,
+    "avg_R": -0.284,
+    "t_stat": -9.33,
+    "sum_R": -700.2,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 3930,
+    "trades_per_month": 197.1,
+    "win_pct": 28.4,
+    "avg_R": -0.319,
+    "t_stat": -13.24,
+    "sum_R": -1255.4,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.462,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_swing_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "ctx": "swing",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.07,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 520,
+    "trades_per_month": 22.1,
+    "win_pct": 26.9,
+    "avg_R": -0.251,
+    "t_stat": -3.47,
+    "sum_R": -130.7,
+    "median_stop_pct": 0.475
+   },
+   "prior_OOS": {
+    "n": 685,
+    "trades_per_month": 34.6,
+    "win_pct": 23.8,
+    "avg_R": -0.345,
+    "t_stat": -5.66,
+    "sum_R": -236.6,
+    "median_stop_pct": 0.5
+   },
+   "prior_OOS_harsh_avg_R": -0.461,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_swing_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "ctx": "swing",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.1,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 2032,
+    "trades_per_month": 85.9,
+    "win_pct": 31.2,
+    "avg_R": -0.232,
+    "t_stat": -6.73,
+    "sum_R": -471.0,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 2845,
+    "trades_per_month": 142.7,
+    "win_pct": 28.2,
+    "avg_R": -0.327,
+    "t_stat": -11.44,
+    "sum_R": -929.2,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.47,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_swing_lim_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "ctx": "swing",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.07,
+    "m": 3,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 368,
+    "trades_per_month": 15.7,
+    "win_pct": 24.2,
+    "avg_R": -0.256,
+    "t_stat": -2.84,
+    "sum_R": -94.0,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 497,
+    "trades_per_month": 25.1,
+    "win_pct": 25.4,
+    "avg_R": -0.209,
+    "t_stat": -2.69,
+    "sum_R": -103.7,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.338,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_swing_lim_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "ctx": "swing",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.1,
+    "m": 3,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 1417,
+    "trades_per_month": 59.9,
+    "win_pct": 30.3,
+    "avg_R": -0.196,
+    "t_stat": -4.56,
+    "sum_R": -277.1,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 1992,
+    "trades_per_month": 99.9,
+    "win_pct": 28.6,
+    "avg_R": -0.244,
+    "t_stat": -6.84,
+    "sum_R": -485.8,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.385,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_vwap_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "15m",
+   "params": {
+    "ctx": "vwap",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.07,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 439,
+    "trades_per_month": 18.9,
+    "win_pct": 24.1,
+    "avg_R": -0.318,
+    "t_stat": -4.11,
+    "sum_R": -139.5,
+    "median_stop_pct": 0.525
+   },
+   "prior_OOS": {
+    "n": 680,
+    "trades_per_month": 34.4,
+    "win_pct": 23.4,
+    "avg_R": -0.348,
+    "t_stat": -5.71,
+    "sum_R": -236.7,
+    "median_stop_pct": 0.538
+   },
+   "prior_OOS_harsh_avg_R": -0.461,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_b_vwap_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "absorb",
+   "tf": "5m",
+   "params": {
+    "ctx": "vwap",
+    "k": 2,
+    "r": 1.5,
+    "d": 0.1,
+    "m": 1.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 1491,
+    "trades_per_month": 63.1,
+    "win_pct": 41.3,
+    "avg_R": -0.243,
+    "t_stat": -7.72,
+    "sum_R": -362.7,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 2167,
+    "trades_per_month": 108.9,
+    "win_pct": 40.1,
+    "avg_R": -0.272,
+    "t_stat": -10.52,
+    "sum_R": -590.1,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.409,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_c_fade_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_fade",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "r": 2,
+    "d": 0.07,
+    "conf": 0.618,
+    "m": 1.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 3053,
+    "trades_per_month": 129.1,
+    "win_pct": 44.3,
+    "avg_R": -0.092,
+    "t_stat": -4.64,
+    "sum_R": -280.0,
+    "median_stop_pct": 1.274
+   },
+   "prior_OOS": {
+    "n": 2189,
+    "trades_per_month": 110.0,
+    "win_pct": 40.3,
+    "avg_R": -0.156,
+    "t_stat": -6.44,
+    "sum_R": -340.7,
+    "median_stop_pct": 1.226
+   },
+   "prior_OOS_harsh_avg_R": -0.216,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_c_fade_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_fade",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "r": 2,
+    "d": 0.1,
+    "conf": 0.618,
+    "m": 3
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 9682,
+    "trades_per_month": 409.3,
+    "win_pct": 36.2,
+    "avg_R": -0.217,
+    "t_stat": -16.46,
+    "sum_R": -2099.5,
+    "median_stop_pct": 0.733
+   },
+   "prior_OOS": {
+    "n": 7190,
+    "trades_per_month": 360.6,
+    "win_pct": 34.4,
+    "avg_R": -0.218,
+    "t_stat": -13.57,
+    "sum_R": -1565.7,
+    "median_stop_pct": 0.707
+   },
+   "prior_OOS_harsh_avg_R": -0.317,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_c_fade_lim_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_fade",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "r": 2,
+    "d": 0.07,
+    "conf": 0.618,
+    "m": 1.5,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 1038,
+    "trades_per_month": 43.9,
+    "win_pct": 38.1,
+    "avg_R": -0.166,
+    "t_stat": -4.29,
+    "sum_R": -172.2,
+    "median_stop_pct": 0.646
+   },
+   "prior_OOS": {
+    "n": 918,
+    "trades_per_month": 46.1,
+    "win_pct": 41.3,
+    "avg_R": -0.088,
+    "t_stat": -2.1,
+    "sum_R": -80.3,
+    "median_stop_pct": 0.635
+   },
+   "prior_OOS_harsh_avg_R": -0.171,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_c_fade_lim_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_fade",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "r": 2,
+    "d": 0.1,
+    "conf": 0.618,
+    "m": 3,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 4037,
+    "trades_per_month": 170.7,
+    "win_pct": 27.5,
+    "avg_R": -0.245,
+    "t_stat": -9.77,
+    "sum_R": -987.9,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 3169,
+    "trades_per_month": 159.2,
+    "win_pct": 28.5,
+    "avg_R": -0.196,
+    "t_stat": -6.76,
+    "sum_R": -622.0,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.32,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_d_cont_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_cont",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "r": 1.5,
+    "d": 0.07,
+    "N": 48,
+    "m": 4
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 4595,
+    "trades_per_month": 194.5,
+    "win_pct": 31.3,
+    "avg_R": -0.071,
+    "t_stat": -2.95,
+    "sum_R": -325.0,
+    "median_stop_pct": 1.263
+   },
+   "prior_OOS": {
+    "n": 4476,
+    "trades_per_month": 224.5,
+    "win_pct": 32.2,
+    "avg_R": -0.059,
+    "t_stat": -2.4,
+    "sum_R": -262.0,
+    "median_stop_pct": 1.203
+   },
+   "prior_OOS_harsh_avg_R": -0.127,
+   "prior_OOS_symbols_positive": 2,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_d_cont_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_cont",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "r": 1.5,
+    "d": 0.1,
+    "N": 48,
+    "m": 4
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 2,
+   "prior_IS": {
+    "n": 14871,
+    "trades_per_month": 628.7,
+    "win_pct": 28.5,
+    "avg_R": -0.198,
+    "t_stat": -14.93,
+    "sum_R": -2941.9,
+    "median_stop_pct": 0.683
+   },
+   "prior_OOS": {
+    "n": 14113,
+    "trades_per_month": 707.7,
+    "win_pct": 29.7,
+    "avg_R": -0.205,
+    "t_stat": -15.41,
+    "sum_R": -2896.1,
+    "median_stop_pct": 0.672
+   },
+   "prior_OOS_harsh_avg_R": -0.309,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_d_cont_lim_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_cont",
+   "tf": "15m",
+   "params": {
+    "k": 3,
+    "r": 1.5,
+    "d": 0.07,
+    "N": 48,
+    "m": 4,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 3109,
+    "trades_per_month": 131.8,
+    "win_pct": 24.1,
+    "avg_R": -0.103,
+    "t_stat": -3.01,
+    "sum_R": -321.8,
+    "median_stop_pct": 0.674
+   },
+   "prior_OOS": {
+    "n": 3054,
+    "trades_per_month": 153.2,
+    "win_pct": 24.5,
+    "avg_R": -0.058,
+    "t_stat": -1.62,
+    "sum_R": -178.0,
+    "median_stop_pct": 0.649
+   },
+   "prior_OOS_harsh_avg_R": -0.149,
+   "prior_OOS_symbols_positive": 4,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_d_cont_lim_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "climax_cont",
+   "tf": "5m",
+   "params": {
+    "k": 3,
+    "r": 1.5,
+    "d": 0.1,
+    "N": 48,
+    "m": 4,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 10897,
+    "trades_per_month": 460.7,
+    "win_pct": 25.6,
+    "avg_R": -0.137,
+    "t_stat": -7.62,
+    "sum_R": -1495.9,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 10239,
+    "trades_per_month": 513.5,
+    "win_pct": 25.4,
+    "avg_R": -0.157,
+    "t_stat": -8.49,
+    "sum_R": -1605.2,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.281,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_e_cvd_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "cvd_div",
+   "tf": "15m",
+   "params": {
+    "N": 48,
+    "d": 0.1,
+    "conf": 1,
+    "m": 2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 310,
+    "trades_per_month": 13.0,
+    "win_pct": 32.6,
+    "avg_R": -0.279,
+    "t_stat": -3.57,
+    "sum_R": -86.5,
+    "median_stop_pct": 0.422
+   },
+   "prior_OOS": {
+    "n": 555,
+    "trades_per_month": 27.9,
+    "win_pct": 34.2,
+    "avg_R": -0.248,
+    "t_stat": -4.24,
+    "sum_R": -137.8,
+    "median_stop_pct": 0.422
+   },
+   "prior_OOS_harsh_avg_R": -0.375,
+   "prior_OOS_symbols_positive": 1,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_e_cvd_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "cvd_div",
+   "tf": "5m",
+   "params": {
+    "N": 48,
+    "d": 0.1,
+    "conf": 1,
+    "m": 2
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 4,
+   "prior_IS": {
+    "n": 2700,
+    "trades_per_month": 112.6,
+    "win_pct": 34.6,
+    "avg_R": -0.281,
+    "t_stat": -11.2,
+    "sum_R": -759.5,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS": {
+    "n": 3309,
+    "trades_per_month": 165.9,
+    "win_pct": 34.7,
+    "avg_R": -0.288,
+    "t_stat": -12.69,
+    "sum_R": -952.9,
+    "median_stop_pct": 0.42
+   },
+   "prior_OOS_harsh_avg_R": -0.429,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_e_cvd_lim_15m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "cvd_div",
+   "tf": "15m",
+   "params": {
+    "N": 48,
+    "d": 0.1,
+    "conf": 1,
+    "m": 2,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 228,
+    "trades_per_month": 9.6,
+    "win_pct": 32.9,
+    "avg_R": -0.203,
+    "t_stat": -2.12,
+    "sum_R": -46.4,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 400,
+    "trades_per_month": 20.1,
+    "win_pct": 36.0,
+    "avg_R": -0.123,
+    "t_stat": -1.67,
+    "sum_R": -49.2,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.252,
+   "prior_OOS_symbols_positive": 6,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  },
+  {
+   "id": "volume_absorption_e_cvd_lim_5m",
+   "family": "volume_absorption",
+   "module": "strategies.volume_absorption",
+   "fn": "cvd_div",
+   "tf": "5m",
+   "params": {
+    "N": 48,
+    "d": 0.1,
+    "conf": 1,
+    "m": 2,
+    "lim": 0.5
+   },
+   "load": {},
+   "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "BNBUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "LTCUSDT"
+   ],
+   "n_grid_configs": 1,
+   "prior_IS": {
+    "n": 1956,
+    "trades_per_month": 81.6,
+    "win_pct": 35.9,
+    "avg_R": -0.179,
+    "t_stat": -5.75,
+    "sum_R": -349.5,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS": {
+    "n": 2300,
+    "trades_per_month": 115.3,
+    "win_pct": 35.0,
+    "avg_R": -0.198,
+    "t_stat": -6.94,
+    "sum_R": -455.9,
+    "median_stop_pct": 0.4
+   },
+   "prior_OOS_harsh_avg_R": -0.334,
+   "prior_OOS_symbols_positive": 0,
+   "prior_grid_share_positive": 0.0,
+   "formal_class": "NO_EDGE",
+   "family_verdict": "NO_EDGE",
+   "family_verdict_source": "REPORT.md: gross ~0, context filters do not help",
+   "role": [],
+   "funding_signal": false,
+   "variants": [
+    "raw"
+   ]
+  }
+ ]
+}

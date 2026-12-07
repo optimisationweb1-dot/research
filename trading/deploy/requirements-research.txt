@@ -1,0 +1,7 @@
+# trading/deploy/requirements-research.txt - EXTRAS for backtests and ML research.
+# NOT installed by default and not needed by any scheduled job. Install on purpose with:
+#     deploy/install.sh --research
+# The cloud session does the research; the server normally does not need this file.
+-r requirements.txt
+scikit-learn>=1.3    # strategies/ml_combo*.py, strategies/pump_anatomy_analysis.py
+lightgbm>=4.0        # strategies/ml_combo*.py (the ML experiment on 80 features)

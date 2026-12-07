@@ -1,0 +1,1147 @@
+{
+ "note": "computed from bars < 2026-09-01 only (research OOS trades); see research/forward_prereg.md",
+ "forward_days": 96,
+ "forward_weeks": 14,
+ "candidates": {
+  "P1_all20_raw": {
+   "name": "TSMOM 1d",
+   "universe": "all20",
+   "metrics_variant": "raw",
+   "is_verdict_run": true,
+   "OOS": {
+    "n": 395,
+    "win_pct": 37.0,
+    "avg_R": 0.2338,
+    "sum_R": 92.35,
+    "sd_R": 1.965,
+    "se_naive": 0.0989,
+    "t_naive": 2.36,
+    "se_day": 0.1208,
+    "t_day": 1.94,
+    "n_days": 234,
+    "se_week": 0.1596,
+    "t_week": 1.47,
+    "n_weeks": 77
+   },
+   "OOS_harsh_avg_R": 0.2236,
+   "harsh_cost_drag_R": 0.0102,
+   "OOS_end_marked_trades": 17,
+   "trades_per_month": 19.8,
+   "design_effect_day": 1.49,
+   "design_effect_week": 2.6,
+   "expected_fwd_n": 62.4,
+   "expected_fwd_se_naive": 0.249,
+   "expected_fwd_se_week_clustered": 0.402,
+   "expected_fwd_t_if_edge_equals_OOS": 0.58,
+   "MDE_80pct_power_one_sided_5pct": 0.999,
+   "MDE_over_prior_OOS_edge": 4.3,
+   "months_needed_for_80pct_power_at_prior_edge": 58.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.03,
+     "P_UNCHANGED": 0.445,
+     "P_WEAKENED": 0.357,
+     "P_CONTRADICTED": 0.168,
+     "P_fwd_avgR_positive": 0.475,
+     "fwd_avgR_p05_p50_p95": [
+      -0.61,
+      -0.027,
+      0.665
+     ],
+     "fwd_n_p05_p50_p95": [
+      43,
+      63,
+      84
+     ],
+     "P_tF_week_ge_2": 0.016
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.109,
+     "P_UNCHANGED": 0.593,
+     "P_WEAKENED": 0.212,
+     "P_CONTRADICTED": 0.086,
+     "P_fwd_avgR_positive": 0.702,
+     "fwd_avgR_p05_p50_p95": [
+      -0.373,
+      0.224,
+      0.937
+     ],
+     "fwd_n_p05_p50_p95": [
+      43,
+      63,
+      85
+     ],
+     "P_tF_week_ge_2": 0.062
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.47,
+    "avg_R_OOS": 0.2338
+   }
+  },
+  "P1_main_raw": {
+   "name": "TSMOM 1d",
+   "universe": "main",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 203,
+    "win_pct": 38.4,
+    "avg_R": 0.3598,
+    "sum_R": 73.03,
+    "sd_R": 2.133,
+    "se_naive": 0.1497,
+    "t_naive": 2.4,
+    "se_day": 0.1745,
+    "t_day": 2.06,
+    "n_days": 138,
+    "se_week": 0.2125,
+    "t_week": 1.69,
+    "n_weeks": 65
+   },
+   "OOS_harsh_avg_R": 0.3474,
+   "harsh_cost_drag_R": 0.0124,
+   "OOS_end_marked_trades": 9,
+   "trades_per_month": 10.2,
+   "design_effect_day": 1.36,
+   "design_effect_week": 2.01,
+   "expected_fwd_n": 32.1,
+   "expected_fwd_se_naive": 0.377,
+   "expected_fwd_se_week_clustered": 0.535,
+   "expected_fwd_t_if_edge_equals_OOS": 0.67,
+   "MDE_80pct_power_one_sided_5pct": 1.33,
+   "MDE_over_prior_OOS_edge": 3.7,
+   "months_needed_for_80pct_power_at_prior_edge": 43.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.102,
+     "P_UNCHANGED": 0.363,
+     "P_WEAKENED": 0.307,
+     "P_CONTRADICTED": 0.227,
+     "P_fwd_avgR_positive": 0.466,
+     "fwd_avgR_p05_p50_p95": [
+      -0.827,
+      -0.046,
+      0.825
+     ],
+     "fwd_n_p05_p50_p95": [
+      20,
+      32,
+      47
+     ],
+     "P_tF_week_ge_2": 0.018
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.298,
+     "P_UNCHANGED": 0.426,
+     "P_WEAKENED": 0.176,
+     "P_CONTRADICTED": 0.1,
+     "P_fwd_avgR_positive": 0.724,
+     "fwd_avgR_p05_p50_p95": [
+      -0.472,
+      0.327,
+      1.277
+     ],
+     "fwd_n_p05_p50_p95": [
+      20,
+      32,
+      47
+     ],
+     "P_tF_week_ge_2": 0.089
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.69,
+    "avg_R_OOS": 0.3598
+   }
+  },
+  "P1_holdout_raw": {
+   "name": "TSMOM 1d",
+   "universe": "holdout",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 192,
+    "win_pct": 35.4,
+    "avg_R": 0.1006,
+    "sum_R": 19.31,
+    "sd_R": 1.767,
+    "se_naive": 0.1275,
+    "t_naive": 0.79,
+    "se_day": 0.1351,
+    "t_day": 0.74,
+    "n_days": 149,
+    "se_week": 0.1561,
+    "t_week": 0.64,
+    "n_weeks": 69
+   },
+   "OOS_harsh_avg_R": 0.0927,
+   "harsh_cost_drag_R": 0.0079,
+   "OOS_end_marked_trades": 8,
+   "trades_per_month": 9.6,
+   "design_effect_day": 1.12,
+   "design_effect_week": 1.5,
+   "expected_fwd_n": 30.3,
+   "expected_fwd_se_naive": 0.321,
+   "expected_fwd_se_week_clustered": 0.393,
+   "expected_fwd_t_if_edge_equals_OOS": 0.26,
+   "MDE_80pct_power_one_sided_5pct": 0.977,
+   "MDE_over_prior_OOS_edge": 9.7,
+   "months_needed_for_80pct_power_at_prior_edge": 298.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.476,
+     "P_WEAKENED": 0.405,
+     "P_CONTRADICTED": 0.118,
+     "P_fwd_avgR_positive": 0.476,
+     "fwd_avgR_p05_p50_p95": [
+      -0.58,
+      -0.021,
+      0.698
+     ],
+     "fwd_n_p05_p50_p95": [
+      20,
+      30,
+      42
+     ],
+     "P_tF_week_ge_2": 0.018
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.579,
+     "P_WEAKENED": 0.347,
+     "P_CONTRADICTED": 0.074,
+     "P_fwd_avgR_positive": 0.579,
+     "fwd_avgR_p05_p50_p95": [
+      -0.48,
+      0.064,
+      0.798
+     ],
+     "fwd_n_p05_p50_p95": [
+      20,
+      31,
+      42
+     ],
+     "P_tF_week_ge_2": 0.029
+    }
+   },
+   "check": {
+    "t_week_OOS": 0.64,
+    "avg_R_OOS": 0.1006
+   }
+  },
+  "P2_all20_harm": {
+   "name": "crowd positioning 4h",
+   "universe": "all20",
+   "metrics_variant": "harm",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 2498,
+    "win_pct": 45.6,
+    "avg_R": 0.0496,
+    "sum_R": 123.79,
+    "sd_R": 1.125,
+    "se_naive": 0.0225,
+    "t_naive": 2.2,
+    "se_day": 0.0327,
+    "t_day": 1.52,
+    "n_days": 587,
+    "se_week": 0.0344,
+    "t_week": 1.44,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.0323,
+   "harsh_cost_drag_R": 0.0173,
+   "OOS_end_marked_trades": 4,
+   "trades_per_month": 125.1,
+   "design_effect_day": 2.11,
+   "design_effect_week": 2.34,
+   "expected_fwd_n": 394.4,
+   "expected_fwd_se_naive": 0.057,
+   "expected_fwd_se_week_clustered": 0.087,
+   "expected_fwd_t_if_edge_equals_OOS": 0.57,
+   "MDE_80pct_power_one_sided_5pct": 0.215,
+   "MDE_over_prior_OOS_edge": 4.3,
+   "months_needed_for_80pct_power_at_prior_edge": 59.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.038,
+     "P_UNCHANGED": 0.447,
+     "P_WEAKENED": 0.423,
+     "P_CONTRADICTED": 0.092,
+     "P_fwd_avgR_positive": 0.485,
+     "fwd_avgR_p05_p50_p95": [
+      -0.142,
+      -0.003,
+      0.142
+     ],
+     "fwd_n_p05_p50_p95": [
+      352,
+      397,
+      441
+     ],
+     "P_tF_week_ge_2": 0.029
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.119,
+     "P_UNCHANGED": 0.604,
+     "P_WEAKENED": 0.252,
+     "P_CONTRADICTED": 0.026,
+     "P_fwd_avgR_positive": 0.722,
+     "fwd_avgR_p05_p50_p95": [
+      -0.089,
+      0.05,
+      0.195
+     ],
+     "fwd_n_p05_p50_p95": [
+      353,
+      398,
+      442
+     ],
+     "P_tF_week_ge_2": 0.092
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.44,
+    "avg_R_OOS": 0.0496
+   }
+  },
+  "P2_main_harm": {
+   "name": "crowd positioning 4h",
+   "universe": "main",
+   "metrics_variant": "harm",
+   "is_verdict_run": true,
+   "OOS": {
+    "n": 1272,
+    "win_pct": 46.2,
+    "avg_R": 0.0827,
+    "sum_R": 105.17,
+    "sd_R": 1.142,
+    "se_naive": 0.032,
+    "t_naive": 2.58,
+    "se_day": 0.0418,
+    "t_day": 1.98,
+    "n_days": 503,
+    "se_week": 0.0471,
+    "t_week": 1.75,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.063,
+   "harsh_cost_drag_R": 0.0197,
+   "OOS_end_marked_trades": 2,
+   "trades_per_month": 63.7,
+   "design_effect_day": 1.71,
+   "design_effect_week": 2.17,
+   "expected_fwd_n": 200.8,
+   "expected_fwd_se_naive": 0.081,
+   "expected_fwd_se_week_clustered": 0.119,
+   "expected_fwd_t_if_edge_equals_OOS": 0.7,
+   "MDE_80pct_power_one_sided_5pct": 0.295,
+   "MDE_over_prior_OOS_edge": 3.6,
+   "months_needed_for_80pct_power_at_prior_edge": 40.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.138,
+     "P_UNCHANGED": 0.342,
+     "P_WEAKENED": 0.387,
+     "P_CONTRADICTED": 0.133,
+     "P_fwd_avgR_positive": 0.48,
+     "fwd_avgR_p05_p50_p95": [
+      -0.193,
+      -0.006,
+      0.195
+     ],
+     "fwd_n_p05_p50_p95": [
+      178,
+      203,
+      226
+     ],
+     "P_tF_week_ge_2": 0.018
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.367,
+     "P_UNCHANGED": 0.395,
+     "P_WEAKENED": 0.2,
+     "P_CONTRADICTED": 0.037,
+     "P_fwd_avgR_positive": 0.763,
+     "fwd_avgR_p05_p50_p95": [
+      -0.102,
+      0.08,
+      0.286
+     ],
+     "fwd_n_p05_p50_p95": [
+      178,
+      202,
+      226
+     ],
+     "P_tF_week_ge_2": 0.096
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.75,
+    "avg_R_OOS": 0.0827
+   }
+  },
+  "P2_holdout_harm": {
+   "name": "crowd positioning 4h",
+   "universe": "holdout",
+   "metrics_variant": "harm",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 1226,
+    "win_pct": 44.9,
+    "avg_R": 0.0152,
+    "sum_R": 18.61,
+    "sd_R": 1.107,
+    "se_naive": 0.0316,
+    "t_naive": 0.48,
+    "se_day": 0.0397,
+    "t_day": 0.38,
+    "n_days": 513,
+    "se_week": 0.0406,
+    "t_week": 0.37,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.0005,
+   "harsh_cost_drag_R": 0.0147,
+   "OOS_end_marked_trades": 2,
+   "trades_per_month": 61.4,
+   "design_effect_day": 1.58,
+   "design_effect_week": 1.65,
+   "expected_fwd_n": 193.6,
+   "expected_fwd_se_naive": 0.08,
+   "expected_fwd_se_week_clustered": 0.102,
+   "expected_fwd_t_if_edge_equals_OOS": 0.15,
+   "MDE_80pct_power_one_sided_5pct": 0.254,
+   "MDE_over_prior_OOS_edge": 16.7,
+   "months_needed_for_80pct_power_at_prior_edge": 882.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.519,
+     "P_WEAKENED": 0.307,
+     "P_CONTRADICTED": 0.174,
+     "P_fwd_avgR_positive": 0.519,
+     "fwd_avgR_p05_p50_p95": [
+      -0.17,
+      0.004,
+      0.167
+     ],
+     "fwd_n_p05_p50_p95": [
+      168,
+      195,
+      223
+     ],
+     "P_tF_week_ge_2": 0.04
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.56,
+     "P_WEAKENED": 0.313,
+     "P_CONTRADICTED": 0.126,
+     "P_fwd_avgR_positive": 0.56,
+     "fwd_avgR_p05_p50_p95": [
+      -0.147,
+      0.017,
+      0.186
+     ],
+     "fwd_n_p05_p50_p95": [
+      169,
+      195,
+      223
+     ],
+     "P_tF_week_ge_2": 0.049
+    }
+   },
+   "check": {
+    "t_week_OOS": 0.37,
+    "avg_R_OOS": 0.0152
+   }
+  },
+  "P3_all20_harm": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "all20",
+   "metrics_variant": "harm",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 750,
+    "win_pct": 49.2,
+    "avg_R": 0.117,
+    "sum_R": 87.78,
+    "sd_R": 1.122,
+    "se_naive": 0.041,
+    "t_naive": 2.86,
+    "se_day": 0.0821,
+    "t_day": 1.43,
+    "n_days": 208,
+    "se_week": 0.076,
+    "t_week": 1.54,
+    "n_weeks": 87
+   },
+   "OOS_harsh_avg_R": 0.0832,
+   "harsh_cost_drag_R": 0.0338,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 37.5,
+   "design_effect_day": 4.01,
+   "design_effect_week": 3.44,
+   "expected_fwd_n": 118.4,
+   "expected_fwd_se_naive": 0.103,
+   "expected_fwd_se_week_clustered": 0.191,
+   "expected_fwd_t_if_edge_equals_OOS": 0.61,
+   "MDE_80pct_power_one_sided_5pct": 0.475,
+   "MDE_over_prior_OOS_edge": 4.1,
+   "months_needed_for_80pct_power_at_prior_edge": 52.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.066,
+     "P_UNCHANGED": 0.425,
+     "P_WEAKENED": 0.407,
+     "P_CONTRADICTED": 0.103,
+     "P_fwd_avgR_positive": 0.49,
+     "fwd_avgR_p05_p50_p95": [
+      -0.332,
+      -0.005,
+      0.298
+     ],
+     "fwd_n_p05_p50_p95": [
+      74,
+      118,
+      171
+     ],
+     "P_tF_week_ge_2": 0.043
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.183,
+     "P_UNCHANGED": 0.554,
+     "P_WEAKENED": 0.229,
+     "P_CONTRADICTED": 0.034,
+     "P_fwd_avgR_positive": 0.737,
+     "fwd_avgR_p05_p50_p95": [
+      -0.205,
+      0.121,
+      0.411
+     ],
+     "fwd_n_p05_p50_p95": [
+      75,
+      118,
+      172
+     ],
+     "P_tF_week_ge_2": 0.122
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.54,
+    "avg_R_OOS": 0.117
+   }
+  },
+  "P3_main_harm": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "main",
+   "metrics_variant": "harm",
+   "is_verdict_run": true,
+   "OOS": {
+    "n": 407,
+    "win_pct": 47.4,
+    "avg_R": 0.0887,
+    "sum_R": 36.09,
+    "sd_R": 1.12,
+    "se_naive": 0.0555,
+    "t_naive": 1.6,
+    "se_day": 0.0922,
+    "t_day": 0.96,
+    "n_days": 154,
+    "se_week": 0.0816,
+    "t_week": 1.09,
+    "n_weeks": 83
+   },
+   "OOS_harsh_avg_R": 0.05,
+   "harsh_cost_drag_R": 0.0387,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 20.4,
+   "design_effect_day": 2.76,
+   "design_effect_week": 2.16,
+   "expected_fwd_n": 64.3,
+   "expected_fwd_se_naive": 0.14,
+   "expected_fwd_se_week_clustered": 0.205,
+   "expected_fwd_t_if_edge_equals_OOS": 0.43,
+   "MDE_80pct_power_one_sided_5pct": 0.511,
+   "MDE_over_prior_OOS_edge": 5.8,
+   "months_needed_for_80pct_power_at_prior_edge": 105.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.004,
+     "P_UNCHANGED": 0.498,
+     "P_WEAKENED": 0.416,
+     "P_CONTRADICTED": 0.082,
+     "P_fwd_avgR_positive": 0.502,
+     "fwd_avgR_p05_p50_p95": [
+      -0.378,
+      0.0,
+      0.322
+     ],
+     "fwd_n_p05_p50_p95": [
+      38,
+      64,
+      95
+     ],
+     "P_tF_week_ge_2": 0.055
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.014,
+     "P_UNCHANGED": 0.65,
+     "P_WEAKENED": 0.299,
+     "P_CONTRADICTED": 0.037,
+     "P_fwd_avgR_positive": 0.664,
+     "fwd_avgR_p05_p50_p95": [
+      -0.271,
+      0.089,
+      0.4
+     ],
+     "fwd_n_p05_p50_p95": [
+      39,
+      64,
+      96
+     ],
+     "P_tF_week_ge_2": 0.108
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.09,
+    "avg_R_OOS": 0.0887
+   }
+  },
+  "P3_holdout_harm": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "holdout",
+   "metrics_variant": "harm",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 343,
+    "win_pct": 51.3,
+    "avg_R": 0.1507,
+    "sum_R": 51.69,
+    "sd_R": 1.126,
+    "se_naive": 0.0608,
+    "t_naive": 2.48,
+    "se_day": 0.0936,
+    "t_day": 1.61,
+    "n_days": 147,
+    "se_week": 0.0973,
+    "t_week": 1.55,
+    "n_weeks": 72
+   },
+   "OOS_harsh_avg_R": 0.1226,
+   "harsh_cost_drag_R": 0.0281,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 17.2,
+   "design_effect_day": 2.37,
+   "design_effect_week": 2.56,
+   "expected_fwd_n": 54.2,
+   "expected_fwd_se_naive": 0.153,
+   "expected_fwd_se_week_clustered": 0.245,
+   "expected_fwd_t_if_edge_equals_OOS": 0.62,
+   "MDE_80pct_power_one_sided_5pct": 0.609,
+   "MDE_over_prior_OOS_edge": 4.0,
+   "months_needed_for_80pct_power_at_prior_edge": 51.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.066,
+     "P_UNCHANGED": 0.425,
+     "P_WEAKENED": 0.387,
+     "P_CONTRADICTED": 0.122,
+     "P_fwd_avgR_positive": 0.491,
+     "fwd_avgR_p05_p50_p95": [
+      -0.42,
+      -0.005,
+      0.404
+     ],
+     "fwd_n_p05_p50_p95": [
+      33,
+      53,
+      80
+     ],
+     "P_tF_week_ge_2": 0.045
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.183,
+     "P_UNCHANGED": 0.553,
+     "P_WEAKENED": 0.223,
+     "P_CONTRADICTED": 0.04,
+     "P_fwd_avgR_positive": 0.737,
+     "fwd_avgR_p05_p50_p95": [
+      -0.253,
+      0.156,
+      0.541
+     ],
+     "fwd_n_p05_p50_p95": [
+      33,
+      54,
+      79
+     ],
+     "P_tF_week_ge_2": 0.124
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.55,
+    "avg_R_OOS": 0.1507
+   }
+  },
+  "P2_all20_raw": {
+   "name": "crowd positioning 4h",
+   "universe": "all20",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 2499,
+    "win_pct": 45.7,
+    "avg_R": 0.0534,
+    "sum_R": 133.41,
+    "sd_R": 1.127,
+    "se_naive": 0.0225,
+    "t_naive": 2.37,
+    "se_day": 0.0324,
+    "t_day": 1.65,
+    "n_days": 588,
+    "se_week": 0.0348,
+    "t_week": 1.54,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.0361,
+   "harsh_cost_drag_R": 0.0173,
+   "OOS_end_marked_trades": 4,
+   "trades_per_month": 125.1,
+   "design_effect_day": 2.07,
+   "design_effect_week": 2.39,
+   "expected_fwd_n": 394.6,
+   "expected_fwd_se_naive": 0.057,
+   "expected_fwd_se_week_clustered": 0.088,
+   "expected_fwd_t_if_edge_equals_OOS": 0.61,
+   "MDE_80pct_power_one_sided_5pct": 0.218,
+   "MDE_over_prior_OOS_edge": 4.1,
+   "months_needed_for_80pct_power_at_prior_edge": 53.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.064,
+     "P_UNCHANGED": 0.421,
+     "P_WEAKENED": 0.422,
+     "P_CONTRADICTED": 0.093,
+     "P_fwd_avgR_positive": 0.484,
+     "fwd_avgR_p05_p50_p95": [
+      -0.141,
+      -0.003,
+      0.142
+     ],
+     "fwd_n_p05_p50_p95": [
+      352,
+      398,
+      442
+     ],
+     "P_tF_week_ge_2": 0.03
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.182,
+     "P_UNCHANGED": 0.552,
+     "P_WEAKENED": 0.239,
+     "P_CONTRADICTED": 0.027,
+     "P_fwd_avgR_positive": 0.734,
+     "fwd_avgR_p05_p50_p95": [
+      -0.089,
+      0.053,
+      0.198
+     ],
+     "fwd_n_p05_p50_p95": [
+      353,
+      398,
+      443
+     ],
+     "P_tF_week_ge_2": 0.103
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.54,
+    "avg_R_OOS": 0.0534
+   }
+  },
+  "P2_main_raw": {
+   "name": "crowd positioning 4h",
+   "universe": "main",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 1272,
+    "win_pct": 46.4,
+    "avg_R": 0.0824,
+    "sum_R": 104.87,
+    "sd_R": 1.14,
+    "se_naive": 0.032,
+    "t_naive": 2.58,
+    "se_day": 0.0411,
+    "t_day": 2.01,
+    "n_days": 507,
+    "se_week": 0.0455,
+    "t_week": 1.81,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.0627,
+   "harsh_cost_drag_R": 0.0197,
+   "OOS_end_marked_trades": 2,
+   "trades_per_month": 63.7,
+   "design_effect_day": 1.65,
+   "design_effect_week": 2.02,
+   "expected_fwd_n": 200.8,
+   "expected_fwd_se_naive": 0.08,
+   "expected_fwd_se_week_clustered": 0.114,
+   "expected_fwd_t_if_edge_equals_OOS": 0.72,
+   "MDE_80pct_power_one_sided_5pct": 0.284,
+   "MDE_over_prior_OOS_edge": 3.5,
+   "months_needed_for_80pct_power_at_prior_edge": 38.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.145,
+     "P_UNCHANGED": 0.334,
+     "P_WEAKENED": 0.386,
+     "P_CONTRADICTED": 0.136,
+     "P_fwd_avgR_positive": 0.478,
+     "fwd_avgR_p05_p50_p95": [
+      -0.184,
+      -0.006,
+      0.189
+     ],
+     "fwd_n_p05_p50_p95": [
+      178,
+      203,
+      226
+     ],
+     "P_tF_week_ge_2": 0.015
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.38,
+     "P_UNCHANGED": 0.387,
+     "P_WEAKENED": 0.196,
+     "P_CONTRADICTED": 0.037,
+     "P_fwd_avgR_positive": 0.766,
+     "fwd_avgR_p05_p50_p95": [
+      -0.099,
+      0.078,
+      0.278
+     ],
+     "fwd_n_p05_p50_p95": [
+      178,
+      203,
+      226
+     ],
+     "P_tF_week_ge_2": 0.098
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.81,
+    "avg_R_OOS": 0.0824
+   }
+  },
+  "P2_holdout_raw": {
+   "name": "crowd positioning 4h",
+   "universe": "holdout",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 1227,
+    "win_pct": 45.1,
+    "avg_R": 0.0233,
+    "sum_R": 28.55,
+    "sd_R": 1.113,
+    "se_naive": 0.0318,
+    "t_naive": 0.73,
+    "se_day": 0.0399,
+    "t_day": 0.58,
+    "n_days": 511,
+    "se_week": 0.0428,
+    "t_week": 0.54,
+    "n_weeks": 88
+   },
+   "OOS_harsh_avg_R": 0.0086,
+   "harsh_cost_drag_R": 0.0147,
+   "OOS_end_marked_trades": 2,
+   "trades_per_month": 61.4,
+   "design_effect_day": 1.57,
+   "design_effect_week": 1.81,
+   "expected_fwd_n": 193.7,
+   "expected_fwd_se_naive": 0.08,
+   "expected_fwd_se_week_clustered": 0.108,
+   "expected_fwd_t_if_edge_equals_OOS": 0.22,
+   "MDE_80pct_power_one_sided_5pct": 0.268,
+   "MDE_over_prior_OOS_edge": 11.5,
+   "months_needed_for_80pct_power_at_prior_edge": 416.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.519,
+     "P_WEAKENED": 0.39,
+     "P_CONTRADICTED": 0.091,
+     "P_fwd_avgR_positive": 0.519,
+     "fwd_avgR_p05_p50_p95": [
+      -0.18,
+      0.006,
+      0.174
+     ],
+     "fwd_n_p05_p50_p95": [
+      167,
+      195,
+      224
+     ],
+     "P_tF_week_ge_2": 0.044
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.583,
+     "P_WEAKENED": 0.365,
+     "P_CONTRADICTED": 0.051,
+     "P_fwd_avgR_positive": 0.583,
+     "fwd_avgR_p05_p50_p95": [
+      -0.148,
+      0.024,
+      0.199
+     ],
+     "fwd_n_p05_p50_p95": [
+      168,
+      195,
+      224
+     ],
+     "P_tF_week_ge_2": 0.065
+    }
+   },
+   "check": {
+    "t_week_OOS": 0.54,
+    "avg_R_OOS": 0.0233
+   }
+  },
+  "P3_all20_raw": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "all20",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 738,
+    "win_pct": 47.8,
+    "avg_R": 0.0796,
+    "sum_R": 58.77,
+    "sd_R": 1.112,
+    "se_naive": 0.0409,
+    "t_naive": 1.95,
+    "se_day": 0.0814,
+    "t_day": 0.98,
+    "n_days": 204,
+    "se_week": 0.0785,
+    "t_week": 1.01,
+    "n_weeks": 85
+   },
+   "OOS_harsh_avg_R": 0.0464,
+   "harsh_cost_drag_R": 0.0332,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 36.9,
+   "design_effect_day": 3.96,
+   "design_effect_week": 3.68,
+   "expected_fwd_n": 116.5,
+   "expected_fwd_se_naive": 0.103,
+   "expected_fwd_se_week_clustered": 0.198,
+   "expected_fwd_t_if_edge_equals_OOS": 0.4,
+   "MDE_80pct_power_one_sided_5pct": 0.492,
+   "MDE_over_prior_OOS_edge": 6.2,
+   "months_needed_for_80pct_power_at_prior_edge": 120.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.002,
+     "P_UNCHANGED": 0.487,
+     "P_WEAKENED": 0.439,
+     "P_CONTRADICTED": 0.071,
+     "P_fwd_avgR_positive": 0.489,
+     "fwd_avgR_p05_p50_p95": [
+      -0.341,
+      -0.004,
+      0.311
+     ],
+     "fwd_n_p05_p50_p95": [
+      72,
+      116,
+      169
+     ],
+     "P_tF_week_ge_2": 0.051
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.005,
+     "P_UNCHANGED": 0.663,
+     "P_WEAKENED": 0.298,
+     "P_CONTRADICTED": 0.033,
+     "P_fwd_avgR_positive": 0.669,
+     "fwd_avgR_p05_p50_p95": [
+      -0.245,
+      0.083,
+      0.383
+     ],
+     "fwd_n_p05_p50_p95": [
+      73,
+      116,
+      169
+     ],
+     "P_tF_week_ge_2": 0.094
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.01,
+    "avg_R_OOS": 0.0796
+   }
+  },
+  "P3_main_raw": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "main",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 399,
+    "win_pct": 47.1,
+    "avg_R": 0.0651,
+    "sum_R": 25.98,
+    "sd_R": 1.109,
+    "se_naive": 0.0555,
+    "t_naive": 1.17,
+    "se_day": 0.0929,
+    "t_day": 0.7,
+    "n_days": 152,
+    "se_week": 0.0846,
+    "t_week": 0.77,
+    "n_weeks": 81
+   },
+   "OOS_harsh_avg_R": 0.0269,
+   "harsh_cost_drag_R": 0.0382,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 20.0,
+   "design_effect_day": 2.8,
+   "design_effect_week": 2.32,
+   "expected_fwd_n": 63.0,
+   "expected_fwd_se_naive": 0.14,
+   "expected_fwd_se_week_clustered": 0.213,
+   "expected_fwd_t_if_edge_equals_OOS": 0.31,
+   "MDE_80pct_power_one_sided_5pct": 0.53,
+   "MDE_over_prior_OOS_edge": 8.1,
+   "months_needed_for_80pct_power_at_prior_edge": 209.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.0,
+     "P_UNCHANGED": 0.492,
+     "P_WEAKENED": 0.432,
+     "P_CONTRADICTED": 0.076,
+     "P_fwd_avgR_positive": 0.492,
+     "fwd_avgR_p05_p50_p95": [
+      -0.387,
+      -0.005,
+      0.34
+     ],
+     "fwd_n_p05_p50_p95": [
+      37,
+      63,
+      94
+     ],
+     "P_tF_week_ge_2": 0.057
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.001,
+     "P_UNCHANGED": 0.609,
+     "P_WEAKENED": 0.35,
+     "P_CONTRADICTED": 0.04,
+     "P_fwd_avgR_positive": 0.61,
+     "fwd_avgR_p05_p50_p95": [
+      -0.302,
+      0.064,
+      0.391
+     ],
+     "fwd_n_p05_p50_p95": [
+      37,
+      62,
+      94
+     ],
+     "P_tF_week_ge_2": 0.086
+    }
+   },
+   "check": {
+    "t_week_OOS": 0.77,
+    "avg_R_OOS": 0.0651
+   }
+  },
+  "P3_holdout_raw": {
+   "name": "OI squeeze-follow 1h",
+   "universe": "holdout",
+   "metrics_variant": "raw",
+   "is_verdict_run": false,
+   "OOS": {
+    "n": 339,
+    "win_pct": 48.7,
+    "avg_R": 0.0967,
+    "sum_R": 32.79,
+    "sd_R": 1.117,
+    "se_naive": 0.0607,
+    "t_naive": 1.59,
+    "se_day": 0.0907,
+    "t_day": 1.07,
+    "n_days": 145,
+    "se_week": 0.0969,
+    "t_week": 1.0,
+    "n_weeks": 71
+   },
+   "OOS_harsh_avg_R": 0.0694,
+   "harsh_cost_drag_R": 0.0273,
+   "OOS_end_marked_trades": 0,
+   "trades_per_month": 17.0,
+   "design_effect_day": 2.23,
+   "design_effect_week": 2.55,
+   "expected_fwd_n": 53.5,
+   "expected_fwd_se_naive": 0.153,
+   "expected_fwd_se_week_clustered": 0.244,
+   "expected_fwd_t_if_edge_equals_OOS": 0.4,
+   "MDE_80pct_power_one_sided_5pct": 0.606,
+   "MDE_over_prior_OOS_edge": 6.3,
+   "months_needed_for_80pct_power_at_prior_edge": 124.0,
+   "label_probabilities_weekly_block_bootstrap": {
+    "H0_edge_zero": {
+     "P_SUPPORTED_upper_bound": 0.001,
+     "P_UNCHANGED": 0.489,
+     "P_WEAKENED": 0.42,
+     "P_CONTRADICTED": 0.09,
+     "P_fwd_avgR_positive": 0.49,
+     "fwd_avgR_p05_p50_p95": [
+      -0.388,
+      -0.006,
+      0.403
+     ],
+     "fwd_n_p05_p50_p95": [
+      32,
+      53,
+      79
+     ],
+     "P_tF_week_ge_2": 0.049
+    },
+    "H1_edge_equals_prior_OOS": {
+     "P_SUPPORTED_upper_bound": 0.003,
+     "P_UNCHANGED": 0.666,
+     "P_WEAKENED": 0.291,
+     "P_CONTRADICTED": 0.04,
+     "P_fwd_avgR_positive": 0.669,
+     "fwd_avgR_p05_p50_p95": [
+      -0.296,
+      0.103,
+      0.493
+     ],
+     "fwd_n_p05_p50_p95": [
+      32,
+      53,
+      78
+     ],
+     "P_tF_week_ge_2": 0.085
+    }
+   },
+   "check": {
+    "t_week_OOS": 1.0,
+    "avg_R_OOS": 0.0967
+   }
+  }
+ }
+}

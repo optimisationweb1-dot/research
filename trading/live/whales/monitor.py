@@ -25,6 +25,7 @@ Run:
 import argparse
 import asyncio
 import csv
+import hashlib
 import json
 import os
 import resource
@@ -80,14 +81,19 @@ class WeightBudget:
     """Token bucket for Hyperliquid REST weights (shared IP limit: 1200/min; we use cfg.hl_weight_per_min)."""
 
     def __init__(self, per_min):
-        self.rate = per_min / 60.0
+        self.base = self.rate = per_min / 60.0
         self.cap = max(60.0, per_min / 10.0)      # small burst allowance
         self.tokens = self.cap
         self.t = time.monotonic()
 
     def penalize(self, seconds):
-        """After an HTTP 429: stay silent for about this long."""
+        """After an HTTP 429: stay silent for about this long and slow down (the IP budget is shared)."""
+        self.rate = max(self.base / 4.0, self.rate * 0.7)
         self.tokens = min(self.tokens, -seconds * self.rate)
+
+    def recover(self):
+        """Called about once a minute: creep back to the configured rate."""
+        self.rate = min(self.base, self.rate * 1.1)
 
     async def take(self, weight):
         while True:
@@ -136,6 +142,9 @@ class Monitor:
         self.stop = asyncio.Event()
         self.started = self.clock()
         self.down_alerted = {}
+        self.hlp_family = set()
+        self.first_agg = False
+        self.agg_sig, self.agg_rev = "", 0
         self.tasks = set()
         self._load_state()
 
@@ -154,6 +163,7 @@ class Monitor:
             with open(self._path("wallets.json")) as f:
                 d = json.load(f)
             self.roles = dict(d.get("roles") or {})
+            self.agg_sig, self.agg_rev = str(d.get("agg_sig") or ""), int(d.get("agg_rev") or 0)
             self.pos.load(d.get("positions"))
             for addr, w in (d.get("wallets") or {}).items():
                 if w.get("src") == "found":
@@ -170,7 +180,8 @@ class Monitor:
                                            "gross", "npos", "last_big", "added", "last_poll")}
                   for a, w in self.wallets.items()}
             write_json_atomic(self._path("wallets.json"),
-                              {"ts": self.clock(), "wallets": ws, "roles": self.roles, "positions": self.pos.dump()})
+                              {"ts": self.clock(), "wallets": ws, "roles": self.roles, "agg_sig": self.agg_sig,
+                               "agg_rev": self.agg_rev, "positions": self.pos.dump()})
         except OSError as e:
             log(f"state save failed: {e}")
 
@@ -212,10 +223,6 @@ class Monitor:
                 if self._hl_dup(coin, tid):
                     continue
                 closed = self.agg_hl.add((coin, side, taker), venue, coin, side, taker, px, sz, ts, recv, maker)
-                w = self.wallets.get(maker) if maker else None
-                if w is not None:                   # passive two-sided flow -> market-maker evidence
-                    w["maker_n"] += 1
-                    w["buy_usd" if side == "sell" else "sell_usd"] += px * sz
             else:
                 if venue == "okx" and tid is not None:
                     try:
@@ -274,8 +281,7 @@ class Monitor:
             info.update(name=w.get("name"), rank=w.get("rank"), label=w.get("label"), acct=acct or w.get("acct"))
         else:
             label = wallet_label(self.roles.get(addr), k[0] if k else None, k[2] if k else None, k[1] if k else None,
-                                 self.cfg.mm_turnover, forced_mm=addr in self.cfg.mm_addrs or addr in hl.KNOWN_VAULTS,
-                                 gross=gross, acct=acct)
+                                 self.cfg.mm_turnover, forced_mm=self._forced_mm(addr), gross=gross, acct=acct)
             info.update(name=k[3] if k else None, label=label, acct=acct)
         if k:
             info["lb_av"] = k[0]
@@ -285,8 +291,10 @@ class Monitor:
     async def _enrich_hl_trade(self, ev, c, thr):
         st = None
         try:
-            async with self.enrich_sem:
-                st = await self.hl_call("clearinghouseState", c.taker, timeout=8.0)
+            async def fetch():
+                async with self.enrich_sem:
+                    return await self.hl_call("clearinghouseState", c.taker, timeout=8.0)
+            st = await asyncio.wait_for(fetch(), 10.0)      # never hold an alert back for longer than this
         except Exception:
             self.counters["enrich_fail"] += 1
         finally:
@@ -313,8 +321,7 @@ class Monitor:
                             "liq": p["liq"], "lev": p["lev"]} if p else {"usd": 0})
         w = self.wallets.get(addr)
         if w is not None and positions is not None:
-            self._apply_snapshot(w, acct, positions, now, track=False)     # fresh sizes for the label
-            self._relabel(w)
+            self._apply_snapshot(w, acct, positions, now, track=False)
         info = self._wallet_info(addr, acct, sum(p["usd"] for p in positions.values()) if positions else None)
         ev["wallet"] = info
         ev["label"] = info.get("label")
@@ -338,17 +345,22 @@ class Monitor:
     def _new_wallet(self, addr, src, name=None, rank=None, lb_av=None, month_vlm=None, day_vlm=None, acct=None):
         return {"addr": addr, "src": src, "name": name, "rank": rank, "lb_av": lb_av, "month_vlm": month_vlm,
                 "day_vlm": day_vlm, "role": self.roles.get(addr), "label": "trader", "acct": acct, "npos": None,
-                "gross": 0.0, "last_poll": 0.0, "last_big": 0.0, "added": self.clock(), "maker_n": 0,
-                "buy_usd": 0.0, "sell_usd": 0.0, "positions": {}}
+                "gross": None, "last_poll": 0.0, "last_big": 0.0, "added": self.clock(), "label_fixed": False,
+                "positions": {}}
 
     def _relabel(self, w):
-        tot = w["buy_usd"] + w["sell_usd"]
-        two_sided = min(w["buy_usd"], w["sell_usd"]) / max(w["buy_usd"], w["sell_usd"]) if tot > 0 else 0.0
+        """Labels are sticky: provisional from the leaderboard, fixed at the wallet's first snapshot after each
+        daily list refresh. A label that flipped with every poll would make the 'directional whales' aggregate
+        (hl_agg_*.csv) jump when a large wallet moves in or out of the group."""
         a = w["addr"]
+        w["role"] = w.get("role") or self.roles.get(a)
         w["label"] = wallet_label(w.get("role"), w.get("lb_av"), w.get("month_vlm"), w.get("day_vlm"),
-                                  self.cfg.mm_turnover, forced_mm=a in self.cfg.mm_addrs or a in hl.KNOWN_VAULTS,
-                                  maker_fills=w["maker_n"], two_sided=two_sided, gross=w.get("gross"),
+                                  self.cfg.mm_turnover, forced_mm=self._forced_mm(a), gross=w.get("gross"),
                                   acct=w.get("acct"))
+
+    def _forced_mm(self, addr):
+        """Operator's list, the HLP protocol vault and its child vaults (they make markets by design)."""
+        return addr in self.cfg.mm_addrs or addr in hl.KNOWN_VAULTS or addr in self.hlp_family
 
     def _discover(self, addr, name, acct, positions, now):
         found = [w for w in self.wallets.values() if w["src"] == "found"]
@@ -358,11 +370,13 @@ class Monitor:
             self.pos.forget(victim["addr"])
         w = self.wallets[addr] = self._new_wallet(addr, "found", name, acct=acct)
         w["last_big"] = now
-        self._relabel(w)
-        self._apply_snapshot(w, acct, positions, now)      # first snapshot = baseline, no events
+        k = self.known.get(addr)
+        if k:
+            w.update(lb_av=k[0], day_vlm=k[1], month_vlm=k[2])
+        self._apply_snapshot(w, acct, positions, now)      # first snapshot = baseline, no events; fixes the label
         self.counters["wallets_found"] += 1
 
-    def set_wallets(self, lb, logger_top):
+    def set_wallets(self, lb, logger_top, logger_ext=()):
         """Rebuild the tracked set: logger list (or our own top by account value) + active top + extras + found."""
         now = self.clock()
         new = {}
@@ -383,7 +397,7 @@ class Monitor:
 
         for s in logger_top or (lb or {}).get("top") or []:
             add(s["addr"], "top", s)
-        for s in (lb or {}).get("top_active") or []:
+        for s in list((lb or {}).get("top_active") or []) + list(logger_ext):
             add(s["addr"], "active", dict(s, rank=None))
         for addr, name in self.cfg.extra_addrs.items():
             add(addr, "extra", {"name": name})
@@ -393,8 +407,10 @@ class Monitor:
         self.wallets = new
         for addr in [a for a in self.pos.base if a not in new]:
             self.pos.forget(addr)
-        for w in new.values():
-            self._relabel(w)
+        for w in new.values():           # called once a day: labels are re-evaluated at the next snapshot
+            if w["npos"] is None:
+                self._relabel(w)         # provisional label until the first snapshot
+            w["label_fixed"] = False
 
     def _rebase(self, addr, coin, positions, now):
         base = self.pos.base.get(addr)
@@ -416,7 +432,9 @@ class Monitor:
         if not track:
             return
         w["last_poll"] = now
-        self._relabel(w)
+        if not w.get("label_fixed"):
+            self._relabel(w)
+            w["label_fixed"] = True
         cfg = self.cfg
         for ch in self.pos.update(addr, positions, now):
             rel = ch["delta_usd"] / max(ch["old_usd"], ch["new_usd"], 1.0)
@@ -489,36 +507,41 @@ class Monitor:
             try:
                 role = await self.hl_call("userRole", w["addr"])
                 w["role"] = self.roles[w["addr"]] = role or "user"
-                self._relabel(w)
+                if w["label"] != "mm":
+                    w["label"] = "vault" if role == "vault" else "trader"     # never changes the mm / non-mm split
             except Exception:
                 w["role"] = "unknown"
             await self._sleep(30)
 
     async def refresh_leaderboard(self):
         cache = self._path("leaderboard.json")
-        lb = None
+        lb, fresh = None, False
         try:
-            if os.path.exists(cache) and self.clock() - os.path.getmtime(cache) < 86400:
+            if os.path.exists(cache):
                 with open(cache) as f:
                     lb = json.load(f)
-        except (OSError, ValueError):
+                fresh = self.clock() - float(lb.get("ts") or 0) < 86400
+        except (OSError, ValueError, AttributeError, TypeError):
             lb = None
-        if lb is None:
+        if not fresh:
             try:
                 lb = await asyncio.wait_for(asyncio.to_thread(hl.fetch_leaderboard, self.cfg.top_n), 180)
                 write_json_atomic(cache, lb)
+                fresh = True
                 log(f"leaderboard: {lb['rows']} rows, kept {len(lb['known'])} large accounts")
             except Exception as e:
-                log(f"leaderboard fetch failed ({type(e).__name__}); retry in 10 min")
-                self.lb_ts = self.clock() - 86400 + 600
-                lb = None
-        else:
-            pass
+                # keep working with the previous list (if any) and try again in 10 minutes
+                log(f"leaderboard fetch failed ({type(e).__name__}); "
+                    f"{'using the previous list' if lb else 'no list yet'}, retry in 10 min")
         if lb is not None:
             self.known = {a: v for a, v in (lb.get("known") or {}).items()}
-            self.lb_ts = lb.get("ts") or self.clock()
+        self.lb_ts = float(lb.get("ts") or 0) if fresh else self.clock() - 86400 + 600
         logger_top = hl.load_logger_top(self.cfg.state_dir)
-        self.set_wallets(lb, logger_top)
+        meta = hl.load_logger_meta(self.cfg.state_dir)        # optional: what the logger already resolved
+        for a, role in meta["roles"].items():
+            self.roles.setdefault(a, role)
+        self.hlp_family = meta["hlp"]
+        self.set_wallets(lb, logger_top, meta["ext"])
         labels = defaultdict(int)
         for w in self.wallets.values():
             labels[w["label"]] += 1
@@ -708,12 +731,24 @@ class Monitor:
     def append_whale_agg(self):
         """Per-coin net exposure of tracked wallets, split by label (all / directional = without 'mm')."""
         now = self.clock()
-        agg = defaultdict(lambda: [0.0, 0.0, 0, 0])
+        # wallets discovered from trades join and leave all the time: they are not part of the aggregate
+        members = sorted((a, w.get("label") == "mm") for a, w in self.wallets.items() if w["src"] != "found")
+        sig = hashlib.sha1(json.dumps(members).encode()).hexdigest()[:12]
+        if sig != self.agg_sig:          # the group changed: net values before and after are not comparable
+            self.agg_sig = sig
+            self.agg_rev += 1
+        agg = defaultdict(lambda: [0.0, 0.0, 0, 0, 0.0])
+        px = {}
         for w in self.wallets.values():
+            if w["src"] == "found":
+                continue
             groups = ("all",) if w.get("label") == "mm" else ("all", "dir")
             for coin, (szi, usd) in (w.get("positions") or {}).items():
+                if szi and w["last_poll"] >= px.get(coin, (0.0, 0.0))[1]:
+                    px[coin] = (usd / abs(szi), w["last_poll"])       # price from the freshest snapshot
                 for g in groups:
                     a = agg[(coin, g)]
+                    a[4] += szi
                     if szi > 0:
                         a[0] += usd
                         a[2] += 1
@@ -727,10 +762,12 @@ class Monitor:
         with open(path, "a", newline="") as f:
             wr = csv.writer(f)
             if new:
-                wr.writerow(["ts", "coin", "grp", "net_usd", "long_usd", "short_usd", "n_long", "n_short"])
+                wr.writerow(["ts", "coin", "grp", "net_usd", "long_usd", "short_usd", "n_long", "n_short", "net_coins",
+                             "px", "rev"])
             for (coin, g), a in sorted(agg.items(), key=lambda kv: -(kv[1][0] + kv[1][1])):
                 if a[0] + a[1] >= 1e6 or coin in self.coin_set:
-                    wr.writerow([iso(now)[:19] + "Z", coin, g, round(a[0] - a[1]), round(a[0]), round(a[1]), a[2], a[3]])
+                    wr.writerow([iso(now)[:19] + "Z", coin, g, round(a[0] - a[1]), round(a[0]), round(a[1]), a[2], a[3],
+                                 f"{a[4]:.8g}", f"{px.get(coin, (0.0, 0.0))[0]:.8g}", self.agg_rev])
 
     # ------------------------------------------------------------------ housekeeping loops
 
@@ -807,9 +844,12 @@ class Monitor:
                 if now - last_save >= 300:
                     last_save = now
                     self.save_state()
-                if now - last_agg >= 900:
+                polled = bool(self.wallets) and all(w["npos"] is not None for w in self.wallets.values())
+                if now - last_agg >= 900 or (not self.first_agg and polled):
                     last_agg = now
+                    self.first_agg = self.first_agg or polled
                     self.append_whale_agg()
+                self.budget.recover()
                 await self.check_sources(now)
             except Exception as e:
                 log(f"health loop error: {e!r}")
@@ -889,42 +929,49 @@ class Monitor:
 
 
 class LiqCsvTail:
-    """Tail of loggers/liq_logger.py output (columns may grow: parsed by header name, unknown ones ignored)."""
+    """Tail of loggers/liq_logger.py output. Columns are read by header name, unknown ones are ignored.
 
-    def __init__(self, liq_dir, okx_ctvals=None, from_start=False):
+    Logger v2 writes liq_YYYY-MM-DD.csv, or liq_YYYY-MM-DD_v2.csv when the day file was started by the v1
+    logger; both are followed. v1 rows (no "v" column) of Bybit have the side inverted (see liq_logger.py):
+    they are flipped here.
+    """
+
+    def __init__(self, liq_dir, okx_ctvals=None):
         self.dir, self.ctvals = liq_dir, okx_ctvals if okx_ctvals is not None else {}
-        self.path, self.pos, self.header = None, None, None
-        self.first_file = not from_start
+        self.files = {}              # path -> [position, header]
+        self.started = False
 
     def poll(self, now):
-        path = os.path.join(self.dir, f"liq_{datetime.fromtimestamp(now, timezone.utc):%Y-%m-%d}.csv")
-        if path != self.path:
-            self.path, self.pos, self.header = path, None, None
-        if not os.path.exists(path):
-            return []
+        day = f"{datetime.fromtimestamp(now, timezone.utc):%Y-%m-%d}"
         out = []
-        with open(path, newline="") as f:
-            head = f.readline()
-            if not head.endswith("\n"):
-                return []
-            self.header = next(csv.reader([head]))
-            if self.pos is None:
-                # the file that exists at start-up is read from its end (old rows are not live);
-                # files created later (date rollover) are read from the first row
-                self.pos = os.path.getsize(path) if self.first_file else f.tell()
-                self.first_file = False
-            f.seek(self.pos)
-            while True:
-                line = f.readline()
-                if not line or not line.endswith("\n"):
-                    break
-                self.pos = f.tell()
-                try:
-                    rec = self.parse_row(dict(zip(self.header, next(csv.reader([line])))))
-                    if rec:
-                        out.append(rec)
-                except Exception:
+        for path in (os.path.join(self.dir, f"liq_{day}.csv"), os.path.join(self.dir, f"liq_{day}_v2.csv")):
+            if not os.path.exists(path):
+                continue
+            st = self.files.get(path)
+            with open(path, newline="") as f:
+                head = f.readline()
+                if not head.endswith("\n"):
                     continue
+                if st is None:
+                    # files that exist at start-up are read from their end (old rows are not live);
+                    # files created later (date rollover) are read from the first row
+                    st = self.files[path] = [f.tell() if self.started else os.path.getsize(path),
+                                             next(csv.reader([head]))]
+                f.seek(st[0])
+                while True:
+                    line = f.readline()
+                    if not line or not line.endswith("\n"):
+                        break
+                    st[0] = f.tell()
+                    try:
+                        rec = self.parse_row(dict(zip(st[1], next(csv.reader([line])))))
+                        if rec:
+                            out.append(rec)
+                    except Exception:
+                        continue
+        self.started = True
+        for p in [p for p in self.files if day not in p]:
+            del self.files[p]
         return out
 
     def parse_row(self, row):
@@ -933,20 +980,24 @@ class LiqCsvTail:
         side = row.get("side_liquidated")
         if side not in ("long", "short") or not venue:
             return None
+        if venue == "bybit" and not row.get("v"):
+            side = "short" if side == "long" else "long"
         px, qty = float(row.get("price") or 0), float(row.get("qty") or 0)
         usd = float(row["usd"]) if row.get("usd") not in (None, "") else None
-        coin = feeds.okx_coin(sym) if venue == "okx" else feeds._strip_quote(sym)
+        coin = feeds.okx_coin(sym) if venue == "okx" else feeds._strip_quote(sym.split("_")[0])
         if usd is None:
             cv = self.ctvals.get(sym)
             if cv is None:
                 return None
             usd = qty * cv[0] * px if cv[1] != "inverse" else qty * cv[0]
-        ts = row.get("event_ts") or row.get("ts") or row.get("recv_ts")
+        ts = row.get("event_ts") or row.get("recv_ts")
         try:
-            ts_ms = int(float(ts)) if str(ts).replace(".", "").isdigit() else int(
-                datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp() * 1000)
-        except Exception:
-            return None
+            ts_ms = float(ts)
+        except (TypeError, ValueError):
+            try:
+                ts_ms = datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp() * 1000
+            except ValueError:
+                return None
         if ts_ms < 1e11:
             ts_ms *= 1000
         return (venue, coin, side, px, usd, int(ts_ms))
@@ -1002,7 +1053,7 @@ def smoke_config(cfg):
     cfg.floors = CoinMap.parse("BTC:60000 ETH:40000", 15000)
     cfg.tg_floors = CoinMap.parse("BTC:120000 ETH:80000", 30000)
     cfg.min_samples, cfg.cold_mult = 50, 1.0
-    cfg.tg_cooldown_sec, cfg.tg_batch_sec, cfg.tg_max_per_hour = 20.0, 15.0, 60
+    cfg.tg_cooldown_sec, cfg.tg_batch_sec, cfg.tg_max_per_hour, cfg.tg_busy_mult = 20.0, 15.0, 60, 1.0
     cfg.pos_min_usd, cfg.pos_tg_usd, cfg.pos_cooldown_sec = 20_000.0, 50_000.0, 30.0
     cfg.liq_floors = CoinMap.parse("ALL:500", 200)
     cfg.liq_tg = CoinMap.parse("ALL:1000", 500)

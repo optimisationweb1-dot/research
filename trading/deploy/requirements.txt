@@ -1,0 +1,18 @@
+# trading/deploy/requirements.txt - RUNTIME packages for the server (installed into trading/.venv by
+# deploy/install.sh). Only what the scheduled jobs and their self-tests import.
+#
+# Lower bounds only, chosen so that pip can still resolve them on Python 3.8 (the last releases for 3.8
+# are ccxt 4.5.64, websockets 13.1, numpy 1.24.4, pandas 2.0.3, pyarrow 17.0.0, scipy 1.10.1,
+# matplotlib 3.7.5 - checked on PyPI 2026-12-07). On a newer Python pip simply takes newer releases.
+# What was really installed is written to live/state/tick/pip-freeze.txt.
+#
+# deploy/tick.py and deploy/sync_reports.py need NONE of these: they run on the system python3.
+
+ccxt>=4.2            # live/tsmom_bot.py, live/crowd_bot.py, live/analysis: BingX public candles (REST)
+websockets>=10.4     # live/loggers/liq_logger.py, live/whales: public websocket streams
+numpy>=1.22          # live/crowd_bot.py, live/analysis, bt/
+pandas>=2.0          # live/analysis, bt/, strategies/
+pyarrow>=12          # parquet files of bt/data.py (read by live/analysis and live/test_crowd_bot)
+scipy>=1.10          # not imported under live/ or bt/ on 2026-12-07 (only strategies/ uses it); kept so that
+                     # the analysis jobs may rely on it without another install round
+matplotlib>=3.7      # live/whales/digest.py charts (headless: the Agg backend, no display needed)

@@ -330,8 +330,8 @@ class PositionTracker:
                 elif not p:
                     del base[coin]      # small position closed
                 continue
-            last = self.last_event.get((addr, coin), 0.0)
-            if action in ("increased", "reduced") and now - last < self.cooldown_s:
+            last = self.last_event.get((addr, coin))
+            if action in ("increased", "reduced") and last is not None and now - last < self.cooldown_s:
                 continue                # keep the baseline: the change keeps accumulating
             out.append({"addr": addr, "coin": coin, "action": action,
                         "old_szi": old, "new_szi": new, "px": px,
@@ -646,9 +646,9 @@ def render_event(ev):
         return "\n".join(lines)
     if k == "cex_print":
         what = "рыночных покупок" if ev["side"] == "buy" else "рыночных продаж"
-        return (f"{venue} {coin}: серия {what} на {fmt_usd(ev['usd'])} за {fmt_dur(ev.get('dur_s', 0))}, "
-                f"сделок: {ev.get('n', 1)}, ср. цена {fmt_px(ev.get('vwap'))} (порог {fmt_usd(ev.get('thr'))}; "
-                f"на бирже без адресов это может быть несколько участников)")
+        return (f"{venue} {coin}: серия {what} на {fmt_usd(ev['usd'])} за {fmt_dur(ev.get('dur_s', 0))} "
+                f"(сделок: {ev.get('n', 1)}, ср. цена {fmt_px(ev.get('vwap'))}; порог «крупно» "
+                f"{fmt_usd(ev.get('thr'))})")
     if k == "hl_position":
         w = ev.get("wallet") or {"addr": ev.get("addr")}
         side = SIDE_RU.get(ev.get("side"), "")
@@ -717,6 +717,7 @@ class AlertRouter:
         queued     will be sent in the next batch
         quiet      below the Telegram threshold
         night      below the (raised) night threshold
+        busy       below the bar raised by recent messages (bar = threshold x tg_busy_mult ^ messages in the last hour)
         cooldown   same kind+coin alerted recently and this event is not tg_escalate times larger
         mm         wallet labelled "likely market maker" (excluded unless WHALES_INCLUDE_MM=1)
         dup        same wallet+coin was just reported as a trade
@@ -762,6 +763,10 @@ class AlertRouter:
             return "quiet"
         if cfg.tg_night and in_night(int(now // 3600) % 24, cfg.tg_night) and mag < notify_usd * cfg.tg_night_mult:
             return "night"
+        while self.sent and now - self.sent[0] > 3600:
+            self.sent.popleft()
+        if self.sent and mag < notify_usd * cfg.tg_busy_mult ** len(self.sent):
+            return "busy"                 # the busier the hour, the larger an event must be
         last = self.last.get(key)
         if last and now - last[0] < cfg.tg_cooldown_sec and mag < cfg.tg_escalate * last[1]:
             return "cooldown"

@@ -1,0 +1,274 @@
+{
+ "date": "2026-12-07",
+ "note": "production defaults, Telegram stubbed to stdout, sandbox in a US cloud; BTC +8% on the day (volatile)",
+ "run1": {
+  "uptime_s": 1024,
+  "cpu_s": 73.8,
+  "cpu_pct_of_one_core": 7.21,
+  "rss_mb_max": 46.3,
+  "trades": 409892,
+  "clusters": 55575,
+  "wallet_polls": 1083,
+  "hl_http_429": 6,
+  "liquidations": 492,
+  "liquidations_late": 99,
+  "events_logged": 34,
+  "events_by_kind": {
+   "cex_print": 22,
+   "hl_trade": 9,
+   "hl_position": 2,
+   "oi_jump": 1
+  },
+  "telegram_decisions": {
+   "queued": 11,
+   "cooldown": 11,
+   "mm": 1,
+   "quiet": 11
+  },
+  "telegram_messages": 4,
+  "telegram_messages_per_hour": 14.06,
+  "events_per_hour": 119.5,
+  "append_only_bytes": 45734,
+  "append_only_mb_per_day_est": 3.86,
+  "state_files_bytes": {
+   "liq_1m_2026-12-07.csv": 15262,
+   "wallets.json": 93866,
+   "heartbeat.json": 2360,
+   "events_2026-12-07.jsonl": 16522,
+   "market_2026-12.csv": 2845,
+   "leaderboard.json": 214743,
+   "thresholds.json": 31816,
+   "market_last.json": 4755,
+   "hl_agg_2026-12.csv": 11105
+  },
+  "sources": {
+   "hl": {
+    "msgs": 7572,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "okx": {
+    "msgs": 133095,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "binance": {
+    "msgs": 122739,
+    "reconnects": 1,
+    "errors": 1
+   },
+   "bybit": {
+    "msgs": 38761,
+    "reconnects": 1,
+    "errors": 1
+   },
+   "hl_rest": {
+    "msgs": 1137,
+    "reconnects": 0,
+    "errors": 6
+   },
+   "okx_rest": {
+    "msgs": 17,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "bingx_rest": {
+    "msgs": 17,
+    "reconnects": 0,
+    "errors": 0
+   }
+  },
+  "wallets": {
+   "tracked": 176,
+   "labels": {
+    "trader": 156,
+    "mm": 20
+   },
+   "with_positions": 55
+  },
+  "stopped_cleanly": true,
+  "started_utc": "05:24:13",
+  "settings_note": "earlier Telegram floors (BTC 3M, ETH 2M, alts 0.3-0.75M), cap 4/h, no busy multiplier"
+ },
+ "run2": {
+  "uptime_s": 1207,
+  "cpu_s": 77.4,
+  "cpu_pct_of_one_core": 6.41,
+  "rss_mb_max": 46.8,
+  "trades": 363154,
+  "clusters": 58662,
+  "wallet_polls": 1246,
+  "hl_http_429": 6,
+  "liquidations": 645,
+  "liquidations_late": 63,
+  "events_logged": 49,
+  "events_by_kind": {
+   "cex_print": 36,
+   "hl_trade": 7,
+   "hl_position": 4,
+   "liq_burst": 1,
+   "funding_extreme": 1
+  },
+  "telegram_decisions": {
+   "quiet": 40,
+   "queued": 2,
+   "busy": 5,
+   "mm": 2
+  },
+  "telegram_messages": 2,
+  "telegram_messages_per_hour": 5.97,
+  "events_per_hour": 146.1,
+  "append_only_bytes": 52832,
+  "append_only_mb_per_day_est": 3.78,
+  "state_files_bytes": {
+   "liq_1m_2026-12-07.csv": 18240,
+   "wallets.json": 92924,
+   "heartbeat.json": 2286,
+   "events_2026-12-07.jsonl": 20616,
+   "market_2026-12.csv": 2869,
+   "leaderboard.json": 214744,
+   "thresholds.json": 44252,
+   "market_last.json": 4700,
+   "hl_agg_2026-12.csv": 11107
+  },
+  "sources": {
+   "hl": {
+    "msgs": 7101,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "okx": {
+    "msgs": 115914,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "binance": {
+    "msgs": 102284,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "bybit": {
+    "msgs": 35769,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "hl_rest": {
+    "msgs": 1295,
+    "reconnects": 0,
+    "errors": 6
+   },
+   "okx_rest": {
+    "msgs": 20,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "bingx_rest": {
+    "msgs": 20,
+    "reconnects": 0,
+    "errors": 0
+   }
+  },
+  "wallets": {
+   "tracked": 175,
+   "labels": {
+    "trader": 155,
+    "mm": 20
+   },
+   "with_positions": 55
+  },
+  "stopped_cleanly": true,
+  "started_utc": "05:41:26",
+  "settings_note": "final Telegram defaults; labels not yet sticky"
+ },
+ "run3": {
+  "uptime_s": 1546,
+  "cpu_s": 118.0,
+  "cpu_pct_of_one_core": 7.63,
+  "rss_mb_max": 45.2,
+  "trades": 745114,
+  "clusters": 82792,
+  "wallet_polls": 1584,
+  "hl_http_429": 0,
+  "liquidations": 909,
+  "liquidations_late": 152,
+  "events_logged": 54,
+  "events_by_kind": {
+   "funding_extreme": 1,
+   "liq_burst": 7,
+   "cex_print": 34,
+   "hl_position": 6,
+   "hl_trade": 6
+  },
+  "telegram_decisions": {
+   "quiet": 39,
+   "queued": 5,
+   "cooldown": 3,
+   "busy": 6,
+   "mm": 1
+  },
+  "telegram_messages": 2,
+  "telegram_messages_per_hour": 4.66,
+  "events_per_hour": 125.7,
+  "append_only_bytes": 63763,
+  "append_only_mb_per_day_est": 3.56,
+  "state_files_bytes": {
+   "liq_1m_2026-12-07.csv": 22703,
+   "wallets.json": 95005,
+   "heartbeat.json": 2251,
+   "events_2026-12-07.jsonl": 21972,
+   "market_2026-12.csv": 2918,
+   "leaderboard.json": 215857,
+   "thresholds.json": 33258,
+   "market_last.json": 4770,
+   "hl_agg_2026-12.csv": 16170
+  },
+  "sources": {
+   "hl": {
+    "msgs": 11040,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "okx": {
+    "msgs": 242038,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "binance": {
+    "msgs": 208491,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "bybit": {
+    "msgs": 75619,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "hl_rest": {
+    "msgs": 1664,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "okx_rest": {
+    "msgs": 26,
+    "reconnects": 0,
+    "errors": 0
+   },
+   "bingx_rest": {
+    "msgs": 26,
+    "reconnects": 0,
+    "errors": 0
+   }
+  },
+  "wallets": {
+   "tracked": 175,
+   "labels": {
+    "trader": 156,
+    "mm": 19
+   },
+   "with_positions": 54
+  },
+  "stopped_cleanly": true,
+  "started_utc": "06:01:35",
+  "settings_note": "final code and defaults"
+ }
+}

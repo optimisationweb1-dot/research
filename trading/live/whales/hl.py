@@ -163,6 +163,41 @@ def fetch_leaderboard(top_n=100, keep_av=1e6, keep_vlm=1e8, url=LEADERBOARD, fp=
     return {"ts": time.time(), "rows": n, "top": top, "top_active": top_active, "known": known}
 
 
+def load_logger_meta(state_dir):
+    """Newest state/hl/meta/leaderboard_*.json of hl_whales_logger v2 (optional): roles already resolved there,
+    the HLP vault family and the logger's extended wallet list. Empty result when the file is absent/unreadable."""
+    import glob
+    out = {"roles": {}, "hlp": set(), "ext": []}
+    files = sorted(glob.glob(os.path.join(state_dir, "hl", "meta", "leaderboard_*.json")))
+    if not files:
+        return out
+    try:
+        with open(files[-1]) as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return out
+    if not isinstance(d, dict):
+        return out
+    out["hlp"] = {str(a).lower() for a in d.get("hlp_family") or [] if isinstance(a, str)}
+    for w in d.get("wallets") or []:
+        if not isinstance(w, dict):
+            continue
+        a = str(w.get("address") or "").lower()
+        if not (a.startswith("0x") and len(a) == 42):
+            continue
+        if w.get("role"):
+            out["roles"][a] = w["role"]
+        if "vault" in (w.get("flags") or []):
+            out["roles"].setdefault(a, "vault")
+        if w.get("sel") == "ext":
+            try:
+                av = float(w.get("account_value") or 0)
+            except (TypeError, ValueError):
+                av = 0.0
+            out["ext"].append({"addr": a, "av": av, "name": w.get("name")})
+    return out
+
+
 def load_logger_top(state_dir):
     """Top-wallet list written by loggers/hl_whales_logger.py (tolerant to extra/missing fields)."""
     path = os.path.join(state_dir, "hl", "leaderboard_top.json")

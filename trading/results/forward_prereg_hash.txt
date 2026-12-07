@@ -1,0 +1,4 @@
+5e85e9851189d2355ab2c8f78c01aeafc35e8e69fe2d8c56ea97bde77371af7f  research/forward_prereg.md
+6a545d4fbbc0a554c090b020a9c72404f356ae018dbc4596beebc6305fded755  results/forward_registry.json
+34b684bb0bdb81447bb528d9d3ef591e3399e9e11e66fe72be9371c2a8ed663b  results/forward_prereg_power.json
+written 2026-12-07T06:26:52Z, before any forward strategy result was computed

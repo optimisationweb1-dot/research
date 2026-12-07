@@ -1,0 +1,1301 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Tests of deploy/sync_reports.py. Python standard library only (unittest), Python 3.8+.
+
+    python3 deploy/test_sync.py                 all tests (from trading/; works from any directory)
+    python3 deploy/test_sync.py -v              one line per test
+    python3 deploy/test_sync.py SecretBlocks    one class
+
+Every test builds a throwaway repository in a temp folder (TMPDIR is honoured) with a LOCAL BARE
+repository as 'origin'. Nothing touches the real checkout, the real origin or the network.
+All "secrets" below are fake and assembled from pieces at run time, so no token-shaped literal
+exists in this file.
+"""
+from __future__ import print_function
+
+import base64
+import gzip
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from urllib.parse import quote
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "sync_reports.py")
+CODE_BRANCH = "claude/serene-cori-jokmev"
+NOW = "2026-12-07T10:00:00Z"
+TODAY = "2026-12-07"
+
+
+def j(*parts):
+    return "".join(parts)
+
+
+# ---- fake secrets (never real, never literal) --------------------------------------------------------
+ENV_SECRET = j("Zx9qLm27", "VbnK40pW", "sT8cYh3R", "uE5dGa1f")                 # like an exchange API secret
+ENV_KEY = j("bxAk7", "3mPq9Xz2", "LwE8rT5v", "N1cY6uJ0", "hG4d")
+SHORT_PASS = j("Tr4de", "!2026")                                                # a 10-character passphrase
+ZHAO_SECRET = j("Qw3rTy8", "UiOp2AsD", "f5GhJk7L", "zXc9VbN1", "m4")           # lives in another bot's .env
+TG_TOKEN = j("7123456789", ":", "AAH", "k3Jd9fLq2", "Xw8ZpR5tY7", "uB1nM4vC6", "eG0a")
+HEX_SIG = hashlib.sha256(b"sync-reports-test-signature").hexdigest()            # 64 hex
+PEM_BEGIN = j("-----BEGIN ", "RSA PRIVATE", " KEY-----")
+PEM_BLOCK = "\n".join([PEM_BEGIN,
+                       base64.b64encode(hashlib.sha512(b"a").digest()).decode(),
+                       base64.b64encode(hashlib.sha512(b"b").digest()).decode(),
+                       j("-----END ", "RSA PRIVATE", " KEY-----")])
+AWS_KEY = j("AKIA", "IOSFODNN", "7EXAMPLE")
+B64_SECRET = base64.b64encode(ENV_SECRET.encode()).decode()
+B64_BASIC = base64.b64encode(("user:" + ENV_SECRET).encode()).decode()
+B64_INNER = base64.urlsafe_b64encode(("xy" + ENV_SECRET + "tail").encode()).decode()
+OTHER_TG = j("5987654321", ":", "AAF", "q1W2e3R4t5", "Y6u7I8o9P0", "a1S2d3F4g5", "H6j7")
+BEARER = j("abc9", "DEF8", "ghi7", "JKL6", "mno5", "PQR4", "stu3")
+DB_PASS = j("S3cr3t", "Pw99", "xYz")
+
+
+def mnemonic(entropy):
+    """A valid BIP39 phrase for the given entropy bytes (16 -> 12 words, 32 -> 24 words)."""
+    words = SR_WORDS()
+    bits = int.from_bytes(entropy, "big")
+    cs = len(entropy) * 8 // 32
+    bits = (bits << cs) | (hashlib.sha256(entropy).digest()[0] >> (8 - cs))
+    n = (len(entropy) * 8 + cs) // 11
+    return " ".join(words[(bits >> (11 * (n - 1 - i))) & 0x7ff] for i in range(n))
+
+SEED_LIKE = " ".join(["zoo", "wrong", "army", "beach", "cable", "dance", "eagle", "fabric", "gadget", "habit", "ice",
+                      "jacket", "kangaroo"])
+
+
+def load_module():
+    sys.dont_write_bytecode = True                      # leave no __pycache__ next to the script
+    spec = importlib.util.spec_from_file_location("sync_reports_under_test", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SR = load_module()
+
+
+def SR_WORDS():
+    return SR.BIP39_WORDS.split()
+
+
+SEED_24 = mnemonic(hashlib.sha256(b"sync-test-24").digest())
+SEED_12 = mnemonic(hashlib.sha256(b"sync-test-12").digest()[:16])
+SEED_VALID = SEED_12
+
+
+def slurp(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def png_bytes(text=None):
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xffffffff)
+    out = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+    if text is not None:
+        out += chunk(b"tEXt", b"Comment\x00" + text.encode("latin-1"))
+    return out + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b"")
+
+
+class Sandbox(object):
+    """A code checkout ('server') with a local bare origin, in a temp folder."""
+
+    def __init__(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sync_test_"))
+        self.home = os.path.join(self.tmp, "home")
+        self.origin = os.path.join(self.tmp, "origin.git")
+        self.repo = os.path.join(self.tmp, "work")
+        self.trading = os.path.join(self.repo, "trading")
+        self.deploy = os.path.join(self.trading, "deploy")
+        self.live = os.path.join(self.trading, "live")
+        self.state = os.path.join(self.live, "state")
+        self.outbox = os.path.join(self.state, "outbox")
+        self.worktree = os.path.join(self.state, "_sync", "worktree")
+        os.makedirs(self.home)
+        self.git("init", "-q", "--bare", self.origin, cwd=self.tmp)
+        self.git("init", "-q", self.repo, cwd=self.tmp)
+        self.git("checkout", "-q", "-b", CODE_BRANCH)
+        os.makedirs(os.path.join(self.deploy, "inbox"))
+        os.makedirs(self.live)
+        self.write(os.path.join(self.live, ".gitignore"), "state/\n.env\n")
+        self.write(os.path.join(self.trading, ".gitignore"),
+                   "__pycache__/\n*.pyc\n.venv/\ndeploy/*.local\ndeploy/*.local.*\ndeploy/server.env\n")
+        self.write(os.path.join(self.live, "__init__.py"), "")
+        self.write(os.path.join(self.deploy, "inbox", "README.md"), "protocol\n")
+        shutil.copy(SCRIPT, os.path.join(self.deploy, "sync_reports.py"))
+        self.commit_all("init")
+        self.git("remote", "add", "origin", self.origin)
+        self.git("push", "-q", "origin", CODE_BRANCH)
+        os.makedirs(self.state)
+
+    # -- helpers
+    def env(self, **extra):
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.home, "GIT_CONFIG_NOSYSTEM": "1",
+               "LANG": "C.UTF-8", "TZ": "UTC", "SYNC_RETRY_DELAYS": "0,0", "SYNC_REPORTS_NOW": NOW,
+               "TMPDIR": self.tmp}
+        env.update(extra)
+        return env
+
+    def git(self, *args, **kw):
+        cwd = kw.pop("cwd", None) or self.repo
+        check = kw.pop("check", True)
+        p = subprocess.run(["git"] + list(args), cwd=cwd, env=self.env(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE)
+        if check and p.returncode != 0:
+            raise AssertionError("git %s failed: %s" % (" ".join(args), p.stderr.decode("utf-8", "replace")))
+        return p.stdout.decode("utf-8", "replace").strip()
+
+    def commit_all(self, msg, cwd=None):
+        self.git("add", "-A", cwd=cwd)
+        self.git("-c", "user.name=tester", "-c", "user.email=tester@invalid", "commit", "-q", "-m", msg, cwd=cwd)
+
+    def run(self, *args, **kw):
+        env = self.env(**kw.pop("env", {}))
+        p = subprocess.run([sys.executable, os.path.join("deploy", "sync_reports.py")] + list(args), cwd=self.trading,
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+    def write(self, path, content, mode="w"):
+        if not os.path.isabs(path):
+            path = os.path.join(self.state, path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if isinstance(content, bytes):
+            with open(path, "wb") as f:
+                f.write(content)
+        else:
+            with open(path, mode, encoding="utf-8") as f:
+                f.write(content)
+        return path
+
+    def origin_head(self):
+        return self.git("rev-parse", "-q", "--verify", "refs/heads/server-sync", cwd=self.origin, check=False)
+
+    def local_head(self):
+        return self.git("rev-parse", "-q", "--verify", "refs/heads/server-sync", check=False)
+
+    def origin_files(self):
+        out = self.git("ls-tree", "-r", "--name-only", "server-sync", cwd=self.origin, check=False)
+        return sorted(out.splitlines())
+
+    def origin_show(self, path, binary=False):
+        p = subprocess.run(["git", "show", "server-sync:" + path], cwd=self.origin, env=self.env(),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if p.returncode != 0:
+            raise AssertionError("not on origin: " + path)
+        return p.stdout if binary else p.stdout.decode("utf-8", "replace")
+
+    def origin_commits(self):
+        out = self.git("rev-list", "--count", "server-sync", cwd=self.origin, check=False)
+        return int(out or 0)
+
+    def origin_grep(self, needle):
+        """True when `needle` occurs in ANY blob of ANY commit of the origin (all branches)."""
+        revs = self.git("rev-list", "--all", cwd=self.origin, check=False).split()
+        if not revs:
+            return False
+        p = subprocess.run(["git", "grep", "-l", "-F", "-e", needle] + revs, cwd=self.origin, env=self.env(),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return p.returncode == 0
+
+    def status(self):
+        return self.git("status", "--porcelain", "--untracked-files=all")
+
+    def basic_state(self):
+        """A small, realistic state folder."""
+        self.write("bot.log", "".join("2026-12-07 00:%02d:00Z tsmom paper: line %d\n" % (i % 60, i) for i in range(1, 401)))
+        self.write("logs/gex.log", "2026-12-07 09:45:01Z gex snapshot ok\n")
+        self.write("trades_paper.csv", "ts,symbol,side,entry,exit,r\n2026-12-01,BTC,long,95000,97000,0.8\n")
+        self.write("state_crowd_paper.json", json.dumps(
+            {"equity": 1000.0, "positions": {}, "last_bar": {"BTC": 1796601600},
+             "ratio_cache": {"BTC": dict((str(i), 1.5) for i in range(500))}}))
+        self.write("gex/2026-12.jsonl", '{"ts": 1796600000, "levels": [1, 2, 3]}\n')
+        self.write("hl/positions_2026-12.jsonl", '{"raw": "logger data that must never be published"}\n' * 5)
+        self.write("liq/liq_2026-12-06.csv", "ts,ex,sym\n1,okx,BTC\n")
+        self.write("liq/liq_2026-12-07.csv", "ts,ex,sym\n2,okx,BTC\n")
+
+    def close(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.sb = Sandbox()
+        self.addCleanup(self.sb.close)
+
+    def assertRc(self, result, rc):
+        self.assertEqual(result[0], rc, "exit code %s, expected %s\nSTDOUT:\n%s\nSTDERR:\n%s"
+                         % (result[0], rc, result[1], result[2]))
+
+
+# ======================================================================================================
+
+class PublishFlow(Base):
+    def test_first_run_creates_orphan_branch_and_pushes(self):
+        sb = self.sb
+        sb.basic_state()
+        before = sb.status()
+        head_before = sb.git("rev-parse", "HEAD")
+        self.assertEqual(sb.origin_head(), "")
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        for want in ("README.md", "server_reports/status/latest.md", "server_reports/status/daily/%s.md" % TODAY,
+                     "server_reports/status/sync.md", "server_reports/journals/trades_paper.csv",
+                     "server_reports/state/state_crowd_paper.json", "server_reports/logs/bot.log.tail.txt",
+                     "server_reports/logs/gex.log.tail.txt", "server_reports/loggers/stats.json"):
+            self.assertIn(want, files)
+        # orphan: no common history with the code branch, which is untouched
+        self.assertNotEqual(sb.git("merge-base", CODE_BRANCH, "server-sync", check=False) and "x", "x")
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head_before)
+        self.assertEqual(sb.git("rev-parse", "refs/heads/" + CODE_BRANCH, cwd=sb.origin), head_before)
+        self.assertEqual(sb.git("symbolic-ref", "--short", "HEAD"), CODE_BRANCH)
+        # the code worktree is as clean as before
+        self.assertEqual(sb.status(), before)
+        self.assertEqual(sb.status(), "")
+        self.assertEqual(sb.git("diff", "--cached", "--name-only"), "")
+        # commit message carries the UTC time
+        self.assertIn("server-sync: " + NOW, sb.git("log", "-1", "--format=%s", "server-sync", cwd=sb.origin))
+        # the report worktree lives inside the ignored state folder
+        self.assertTrue(os.path.isfile(os.path.join(sb.worktree, ".git")))
+        # staging does not outlive the run
+        self.assertFalse(os.path.exists(os.path.join(sb.state, "_sync", "staging")))
+
+    def test_second_run_without_changes_makes_no_commit(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/zhao/audit.md", "# audit\nnothing yet\n")
+        self.assertRc(sb.run(), 0)
+        self.assertRc(sb.run(), 0)                      # the outbox was emptied by run 1: still no new commit
+        n = sb.origin_commits()
+        head = sb.origin_head()
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("nothing to commit", r[1])
+        self.assertEqual(sb.origin_commits(), n)
+        self.assertEqual(sb.origin_head(), head)
+        self.assertEqual(sb.local_head(), head)
+        self.assertEqual(n, 2, "README commit + exactly one report commit expected")
+
+    def test_new_day_adds_dated_status_and_change_is_committed(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        n = sb.origin_commits()
+        self.assertRc(sb.run(env={"SYNC_REPORTS_NOW": "2026-12-08T00:20:00Z"}), 0)
+        self.assertEqual(sb.origin_commits(), n + 1)
+        files = sb.origin_files()
+        self.assertIn("server_reports/status/daily/2026-12-07.md", files)
+        self.assertIn("server_reports/status/daily/2026-12-08.md", files)
+
+    def test_content_rules_caches_tails_stats_no_raw_logger_data(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        st = json.loads(sb.origin_show("server_reports/state/state_crowd_paper.json"))
+        self.assertEqual(st["equity"], 1000.0)
+        self.assertEqual(st["ratio_cache"]["_stripped_by_sync_reports"], "cache")
+        self.assertNotIn("BTC", st["ratio_cache"])
+        tail = sb.origin_show("server_reports/logs/bot.log.tail.txt").splitlines()
+        self.assertTrue(tail[0].startswith("# tail of live/state/bot.log: last 300 line(s)"))
+        self.assertEqual(len(tail), 301)
+        self.assertIn("line 400", tail[-1])
+        self.assertIn("line 101", tail[1])
+        stats = json.loads(sb.origin_show("server_reports/loggers/stats.json"))
+        self.assertEqual(stats["liq"]["files"], 2)
+        self.assertEqual(stats["liq"]["first_date_in_names"], "2026-12-06")
+        self.assertEqual(stats["liq"]["last_date_in_names"], "2026-12-07")
+        self.assertEqual(stats["hl"]["files"], 1)
+        self.assertTrue(stats["gex"]["newest_mtime"].endswith("Z"))
+        self.assertFalse(sb.origin_grep("logger data that must never be published"))
+        self.assertFalse([f for f in sb.origin_files() if "positions_" in f or "liq_" in f])
+        status = sb.origin_show("server_reports/status/latest.md")
+        self.assertIn("built-in fallback", status)
+        self.assertIn("trades_paper.csv", status)
+        self.assertEqual(sb.origin_show("server_reports/status/daily/%s.md" % TODAY), status)
+
+    def test_mirror_removes_vanished_files_but_keeps_history_folders(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/000-inventory.md", "inventory\n")
+        self.assertRc(sb.run(), 0)
+        os.remove(os.path.join(sb.state, "trades_paper.csv"))
+        self.assertRc(sb.run(env={"SYNC_REPORTS_NOW": "2026-12-08T10:00:00Z"}), 0)
+        files = sb.origin_files()
+        self.assertNotIn("server_reports/journals/trades_paper.csv", files)
+        self.assertIn("server_reports/000-inventory.md", files)             # free-form files accumulate
+        self.assertIn("server_reports/status/daily/2026-12-07.md", files)   # daily copies accumulate
+
+    def test_optional_modules_status_tick_analysis_whales(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.live, "status.py"), "print('# STATUS from live.status')\nprint('all good')\n")
+        sb.write(os.path.join(sb.deploy, "tick.py"),
+                 "import json, sys\nassert '--status-json' in sys.argv\nprint(json.dumps({'jobs': [{'name': 'gex', 'state': 'ok'}]}))\n")
+        sb.commit_all("modules appear after a pull")
+        sb.write("analysis_report.md", "# analysis\nno edge\n")
+        sb.write("whales/dashboard.html", "<html><body>whales</body></html>\n")
+        sb.write("whales/heartbeat.json", '{"ts": 1}\n')
+        sb.write("whales/digest_2026-12-07_08.png", png_bytes())
+        for day in ("2026-12-03", "2026-12-05", "2026-12-06", "2026-12-07"):
+            sb.write("whales/events_%s.jsonl" % day, '{"kind": "hl_trade", "day": "%s"}\n' % day)
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        self.assertEqual(sb.origin_show("server_reports/status/latest.md"), "# STATUS from live.status\nall good\n")
+        self.assertEqual(json.loads(sb.origin_show("server_reports/scheduler/tick_status.json"))["jobs"][0]["name"], "gex")
+        self.assertIn("server_reports/analysis/analysis_report.md", files)
+        self.assertIn("server_reports/whales/dashboard.html", files)
+        self.assertIn("server_reports/whales/heartbeat.json", files)
+        self.assertEqual(sb.origin_show("server_reports/whales/digest_latest.png", binary=True), png_bytes())
+        ev = [f for f in files if "/whales/events_" in f]
+        self.assertEqual(ev, ["server_reports/whales/events_2026-12-05.jsonl", "server_reports/whales/events_2026-12-06.jsonl",
+                              "server_reports/whales/events_2026-12-07.jsonl"])
+        self.assertEqual(sb.status(), "")
+
+    def test_broken_optional_modules_fall_back(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.live, "status.py"), "import sys\nsys.stderr.write('boom happened\\n')\nsys.exit(3)\n")
+        sb.write(os.path.join(sb.deploy, "tick.py"), "raise SystemExit(2)\n")
+        sb.commit_all("broken modules")
+        r = sb.run()
+        self.assertRc(r, 0)
+        status = sb.origin_show("server_reports/status/latest.md")
+        self.assertIn("built-in fallback", status)
+        self.assertIn("boom happened", status)
+        self.assertNotIn("server_reports/scheduler/tick_status.json", sb.origin_files())
+        self.assertIn("tick.py --status-json` failed", sb.origin_show("server_reports/status/sync.md"))
+
+    def test_dry_run_and_no_push(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/note.md", "hello\n")
+        r = sb.run("--dry-run")
+        self.assertRc(r, 0)
+        self.assertIn("note.md", r[1])
+        self.assertIn("status/latest.md", r[1])
+        self.assertEqual(sb.origin_head(), "")
+        self.assertEqual(sb.local_head(), "")
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "note.md")))
+        self.assertEqual(sb.status(), "")
+        r = sb.run("--no-push")
+        self.assertRc(r, 0)
+        self.assertNotEqual(sb.local_head(), "")
+        self.assertEqual(sb.origin_head(), "")
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "note.md")), "--no-push must leave the outbox")
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertEqual(sb.origin_head(), sb.local_head())
+        self.assertFalse(os.path.exists(os.path.join(sb.outbox, "note.md")))
+        self.assertIn("server_reports/note.md", sb.origin_files())
+
+    def test_worktree_is_rebuilt_when_deleted_and_fresh_clone_adopts_remote_branch(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        shutil.rmtree(sb.worktree)
+        sb.write("outbox/a.md", "a\n")
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/a.md", sb.origin_files())
+        # a brand-new clone (server re-installed) continues the same remote branch
+        n = sb.origin_commits()
+        clone = os.path.join(sb.tmp, "work2")
+        sb.git("clone", "-q", "--branch", CODE_BRANCH, "--single-branch", sb.origin, clone, cwd=sb.tmp)
+        os.makedirs(os.path.join(clone, "trading", "live", "state", "outbox"))
+        with open(os.path.join(clone, "trading", "live", "state", "outbox", "b.md"), "w") as f:
+            f.write("b\n")
+        p = subprocess.run([sys.executable, "deploy/sync_reports.py"], cwd=os.path.join(clone, "trading"), env=sb.env(),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        files = sb.origin_files()
+        self.assertIn("server_reports/a.md", files)
+        self.assertIn("server_reports/b.md", files)
+        self.assertEqual(sb.origin_commits(), n + 1)
+
+    def test_copied_clone_uses_its_own_worktree(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        n = sb.origin_commits()
+        copy = os.path.join(sb.tmp, "copy")
+        shutil.copytree(sb.repo, copy, symlinks=True)
+        with open(os.path.join(copy, "trading", "live", "state", "outbox", "from_copy.md"), "w") as f:
+            f.write("copy\n")
+        p = subprocess.run([sys.executable, "deploy/sync_reports.py"], cwd=os.path.join(copy, "trading"), env=sb.env(),
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        self.assertIn("server_reports/from_copy.md", sb.origin_files())
+        self.assertEqual(sb.origin_commits(), n + 1)
+        # the original clone was not used behind its back and still works
+        self.assertEqual(sb.git("rev-parse", "server-sync", cwd=copy), sb.origin_head())
+        self.assertNotEqual(sb.local_head(), sb.origin_head())
+        self.assertRc(sb.run(), 0)
+        self.assertEqual(sb.local_head(), sb.origin_head())
+
+    def test_unignored_server_files_only_warn_and_git_metadata_is_not_edited(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.trading, ".gitignore"), "__pycache__/\n")
+        sb.commit_all("an old checkout without the ignore lines")
+        sb.git("push", "-q", "origin", CODE_BRANCH)
+        sb.write(os.path.join(sb.deploy, "server.env"), "AUTO_PULL=0\n")
+        exclude = os.path.join(sb.repo, ".git", "info", "exclude")
+        before = slurp(exclude)
+        status = sb.status()
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("deploy/server.env is not git-ignored", r[2])
+        self.assertEqual(slurp(exclude), before)
+        self.assertEqual(sb.status(), status)
+        self.assertFalse(sb.origin_grep("AUTO_PULL=0"))
+
+    def test_lock_prevents_parallel_runs(self):
+        sb = self.sb
+        sb.basic_state()
+        import fcntl
+        os.makedirs(os.path.join(sb.state, "_sync"))
+        with open(os.path.join(sb.state, "_sync", "lock"), "a") as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            r = sb.run()
+        self.assertRc(r, 7)
+        self.assertIn("another sync_reports.py is running", r[2])
+
+    def test_not_a_git_checkout_is_a_clear_error(self):
+        lone = os.path.join(self.sb.tmp, "lone", "trading", "deploy")
+        os.makedirs(lone)
+        shutil.copy(SCRIPT, lone)
+        p = subprocess.run([sys.executable, os.path.join(lone, "sync_reports.py")], cwd=os.path.dirname(lone),
+                           env=self.sb.env(GIT_CEILING_DIRECTORIES=self.sb.tmp), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("not inside a git checkout", p.stderr.decode())
+
+
+class GitEdgeCases(Base):
+    def test_missing_identity_sets_local_server_bot(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertEqual(sb.git("config", "user.name", check=False), "")
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertEqual(sb.git("config", "--local", "user.name"), "server-bot")
+        self.assertEqual(sb.git("config", "--local", "user.email"), "server-bot@localhost")
+        self.assertEqual(sb.git("log", "-1", "--format=%an <%ae>", "server-sync", cwd=sb.origin),
+                         "server-bot <server-bot@localhost>")
+        self.assertFalse(os.path.exists(os.path.join(sb.home, ".gitconfig")), "must not write a global git config")
+
+    def test_existing_identity_is_respected(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.git("config", "--local", "user.name", "Owner Name")
+        sb.git("config", "--local", "user.email", "owner@invalid")
+        self.assertRc(sb.run(), 0)
+        self.assertEqual(sb.git("config", "--local", "user.name"), "Owner Name")
+        self.assertEqual(sb.git("log", "-1", "--format=%an", "server-sync", cwd=sb.origin), "Owner Name")
+
+    def test_detached_head_code_checkout(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.git("checkout", "-q", "--detach")
+        head = sb.git("rev-parse", "HEAD")
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertNotEqual(sb.origin_head(), "")
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        self.assertEqual(sb.git("symbolic-ref", "-q", "HEAD", check=False), "", "HEAD must still be detached")
+        self.assertIn("HEAD is detached", sb.origin_show("server_reports/status/sync.md"))
+        self.assertEqual(sb.status(), "")
+        sb.write("outbox/x.md", "x\n")
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/x.md", sb.origin_files())
+
+    def test_push_rejected_prints_deploy_key_help_and_keeps_everything(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/report.md", "important report\n")
+        hook = os.path.join(sb.origin, "hooks", "pre-receive")
+        with open(hook, "w") as f:
+            f.write("#!/bin/sh\necho 'Permission to owner/repo.git denied to deploy-bot.' >&2\nexit 1\n")
+        os.chmod(hook, 0o755)
+        r = sb.run()
+        self.assertRc(r, 6)
+        err = r[2]
+        self.assertIn("PUSH REJECTED", err)
+        self.assertIn("ssh-keygen -t ed25519", err)
+        self.assertIn("Deploy key".lower(), err.lower())
+        self.assertIn("Allow write access", err)
+        self.assertIn(".pub", err)
+        self.assertEqual(sb.origin_head(), "")
+        self.assertNotEqual(sb.local_head(), "", "the commit is kept locally")
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "report.md")), "outbox untouched after a rejected push")
+        self.assertFalse(os.path.exists(os.path.join(sb.state, "outbox_sent")))
+        self.assertEqual(sb.status(), "")
+        os.remove(hook)
+        sb.write("logs/sync_reports.log", r[1] + r[2])      # the scheduler keeps this output; it is tailed next time
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("ssh-keygen", sb.origin_show("server_reports/logs/sync_reports.log.tail.txt"))
+        self.assertIn("server_reports/report.md", sb.origin_files())
+        self.assertFalse(os.path.exists(os.path.join(sb.outbox, "report.md")))
+        self.assertTrue(os.path.isfile(os.path.join(sb.state, "outbox_sent", TODAY, "report.md")))
+
+    def test_network_error_exits_5_and_recovers(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        head = sb.origin_head()
+        sb.write("outbox/later.md", "later\n")
+        sb.git("remote", "set-url", "origin", "http://127.0.0.1:1/none.git")
+        r = sb.run()
+        if "remote-http" in r[2] and "not a git command" in r[2]:
+            self.skipTest("git was built without http support")
+        self.assertRc(r, 5)
+        self.assertIn("network", r[2].lower())
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "later.md")))
+        self.assertNotEqual(sb.local_head(), head, "the report is committed locally")
+        sb.git("remote", "set-url", "origin", sb.origin)
+        self.assertRc(sb.run(), 0)
+        self.assertEqual(sb.origin_head(), sb.local_head())
+        self.assertIn("server_reports/later.md", sb.origin_files())
+        self.assertFalse(os.path.exists(os.path.join(sb.outbox, "later.md")))
+
+    def _foreign_push(self, name="foreign.txt"):
+        sb = self.sb
+        other = os.path.join(sb.tmp, "other_" + name)
+        sb.git("clone", "-q", "--branch", "server-sync", sb.origin, other, cwd=sb.tmp)
+        with open(os.path.join(other, "server_reports", name), "w") as f:
+            f.write("written by someone else\n")
+        sb.commit_all("foreign commit", cwd=other)
+        sb.git("push", "-q", "origin", "server-sync", cwd=other)
+        return sb.git("rev-parse", "HEAD", cwd=other)
+
+    def test_diverged_history_is_rebuilt_on_remote_without_force(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        sb.write("outbox/mine.md", "mine\n")
+        self.assertRc(sb.run("--no-push"), 0)           # local commit that is not on the remote
+        foreign = self._foreign_push()
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        self.assertIn("server_reports/foreign.txt", files)
+        self.assertIn("server_reports/mine.md", files)
+        self.assertEqual(sb.git("merge-base", "--is-ancestor", foreign, "server-sync", cwd=sb.origin, check=False), "")
+        sb.git("merge-base", "--is-ancestor", foreign, "server-sync", cwd=sb.origin)   # raises if not an ancestor
+
+    def test_remote_moves_during_push_no_force_push(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        other = os.path.join(sb.tmp, "racer")
+        sb.git("clone", "-q", "--branch", "server-sync", sb.origin, other, cwd=sb.tmp)
+        real_git = shutil.which("git")
+        bindir = os.path.join(sb.tmp, "bin")
+        os.makedirs(bindir)
+        mark = os.path.join(sb.tmp, "raced")
+        racer = os.path.join(sb.tmp, "racer.sh")
+        with open(racer, "w") as f:
+            f.write("#!/bin/sh\ncd '%s' && echo race > server_reports/race.txt && '%s' add -A && "
+                    "'%s' -c user.name=r -c user.email=r@invalid commit -q -m race && '%s' push -q origin server-sync\n"
+                    % (other, real_git, real_git, real_git))
+        with open(os.path.join(bindir, "git"), "w") as f:
+            f.write("#!/bin/sh\ncase \" $* \" in *\" push \"*) if [ ! -e '%s' ]; then : > '%s'; sh '%s' >/dev/null 2>&1; fi;; esac\n"
+                    "exec '%s' \"$@\"\n" % (mark, mark, racer, real_git))
+        os.chmod(os.path.join(bindir, "git"), 0o755)
+        sb.write("outbox/mine.md", "mine\n")
+        r = sb.run(env={"PATH": bindir + os.pathsep + os.environ.get("PATH", "")})
+        self.assertRc(r, 0)
+        self.assertTrue(os.path.exists(mark), "the race was not triggered")
+        self.assertIn("never force-pushing", r[2])
+        files = sb.origin_files()
+        self.assertIn("server_reports/race.txt", files)
+        self.assertIn("server_reports/mine.md", files)
+        race_commit = sb.git("rev-parse", "HEAD", cwd=other)
+        sb.git("merge-base", "--is-ancestor", race_commit, "server-sync", cwd=sb.origin)
+        self.assertFalse(os.path.exists(os.path.join(sb.outbox, "mine.md")))
+
+
+class Outbox(Base):
+    def test_outbox_flow(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/000-inventory.md", "# inventory\nUbuntu 22.04\n")
+        sb.write("outbox/zhao/audit.md", "# Zhao audit\nloses on fees\n")
+        sb.write("outbox/zhao/trades.csv", "ts,side,pnl\n1,long,-0.5\n")
+        sb.write("outbox/inbox/001-first-contact-reply.md", "---\nid: 001\n---\ndone\n")
+        sb.write("outbox/.hidden", "ignored\n")
+        sb.write("outbox/draft.md.tmp", "still being written\n")
+        sb.write("outbox/status/fake.md", "reserved folder\n")
+        os.symlink(os.path.join(sb.live, ".gitignore"), os.path.join(sb.outbox, "link.md"))
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        self.assertIn("server_reports/000-inventory.md", files)
+        self.assertIn("server_reports/zhao/audit.md", files)
+        self.assertIn("server_reports/zhao/trades.csv", files)
+        self.assertIn("server_reports/inbox/001-first-contact-reply.md", files)
+        self.assertNotIn("server_reports/status/fake.md", files)
+        self.assertFalse([f for f in files if "hidden" in f or "draft" in f or "link.md" in f])
+        self.assertEqual(sb.origin_show("server_reports/zhao/audit.md"), "# Zhao audit\nloses on fees\n")
+        sent = os.path.join(sb.state, "outbox_sent", TODAY)
+        for rel in ("000-inventory.md", "zhao/audit.md", "zhao/trades.csv", "inbox/001-first-contact-reply.md"):
+            self.assertTrue(os.path.isfile(os.path.join(sent, rel)), rel)
+            self.assertFalse(os.path.exists(os.path.join(sb.outbox, rel)), rel)
+        # what was not sent is still where it was, and the report says why
+        for rel in (".hidden", "draft.md.tmp", "status/fake.md", "link.md"):
+            self.assertTrue(os.path.lexists(os.path.join(sb.outbox, rel)), rel)
+        sync = sb.origin_show("server_reports/status/sync.md")
+        self.assertIn("status/fake.md", sync)
+        self.assertIn("reserved", sync)
+        self.assertIn("link.md", sync)
+        self.assertIn("symbolic link", sync)
+        self.assertEqual(sb.status(), "")
+        # the same name again: sent again, kept apart in outbox_sent
+        sb.write("outbox/zhao/audit.md", "# Zhao audit v2\n")
+        self.assertRc(sb.run(), 0)
+        self.assertEqual(sb.origin_show("server_reports/zhao/audit.md"), "# Zhao audit v2\n")
+        self.assertTrue(os.path.isfile(os.path.join(sent, "zhao", "audit.md.1")))
+
+    def test_oversize_binary_and_bad_types_are_skipped_and_listed(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/big.csv", "a,b\n" + ("1234567,7654321\n" * 400000))          # ~6.4 MB
+        sb.write("outbox/blob.bin", b"\x00\x01\x02" * 100)
+        sb.write("outbox/fake.png", "not an image\n")
+        sb.write("outbox/latin1.txt", "caf\xe9\n".encode("latin-1"))
+        sb.write("outbox/data.jsonl.gz", gzip.compress(b'{"a": 1}\n'))
+        sb.write("outbox/ok.md", "fine\n")
+        sb.write("outbox/chart.png", png_bytes())
+        sb.write("outbox/journal.csv.gz", gzip.compress(b"ts,side\n1,long\n"))
+        sb.write("trades_big.csv", "x\n" * (3 * 1024 * 1024))                          # 6 MB journal
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        for ok in ("ok.md", "chart.png", "journal.csv.gz"):
+            self.assertIn("server_reports/" + ok, files)
+        for bad in ("big.csv", "blob.bin", "fake.png", "latin1.txt", "data.jsonl.gz"):
+            self.assertNotIn("server_reports/" + bad, files)
+            self.assertTrue(os.path.isfile(os.path.join(sb.outbox, bad)), "%s must stay in the outbox" % bad)
+            self.assertIn(bad, r[2])
+        self.assertNotIn("server_reports/journals/trades_big.csv", files)
+        sync = sb.origin_show("server_reports/status/sync.md")
+        self.assertIn("## Skipped (NOT sent)", sync)
+        for bad in ("big.csv", "blob.bin", "fake.png", "latin1.txt", "data.jsonl.gz", "journals/trades_big.csv"):
+            self.assertIn("`%s`" % bad, sync)
+        self.assertIn("larger than 5.0 MB", sync)
+        self.assertEqual(sb.origin_show("server_reports/chart.png", binary=True), png_bytes())
+        self.assertEqual(gzip.decompress(sb.origin_show("server_reports/journal.csv.gz", binary=True)), b"ts,side\n1,long\n")
+        # nothing was cut: no partial copy of the big files anywhere on the branch
+        self.assertFalse(sb.origin_grep("1234567,7654321"))
+
+    def test_per_push_budget_defers_files_to_later_runs(self):
+        sb = self.sb
+        sb.basic_state()
+        self.assertRc(sb.run(), 0)
+        line = "0123456789abcdefghijklmnopqrstuvwxyz,row\n"
+        for i in range(8):                                 # 8 x 45 KB = 360 KB > the (lowered) 300 KB push budget
+            sb.write("outbox/part%d.csv" % i, ("%d," % i + line) * 1100)
+        low = {"SYNC_TEST_LOWER_LIMITS": "%d,%d" % (5 * 1024 * 1024, 300 * 1024)}
+        r = sb.run(env=low)
+        self.assertRc(r, 0)
+        sent = [f for f in sb.origin_files() if "/part" in f]
+        self.assertEqual(len(sent), 6, sent)
+        left = sorted(os.listdir(sb.outbox))
+        self.assertEqual([f for f in left if f.startswith("part")], ["part6.csv", "part7.csv"])
+        self.assertIn("per-push budget", sb.origin_show("server_reports/status/sync.md"))
+        self.assertRc(sb.run(env=low), 0)
+        self.assertEqual(len([f for f in sb.origin_files() if "/part" in f]), 8)
+        self.assertFalse([f for f in os.listdir(sb.outbox) if f.startswith("part")])
+
+
+class Privacy(Base):
+    def test_ip_and_email_are_masked_not_blocked(self):
+        sb = self.sb
+        sb.basic_state()
+        ip4, ip6, mail = "203.0.113.77", "2001:db8:85a3::8a2e:370:7334", j("ian.owner", "@", "example.org")
+        sb.write("logs/job.log", "connect from %s ok\nwrote to %s at 12:34:56\nfe80::1ff:fe23:4567:890a seen\n"
+                                 "loopback 127.0.0.1 version 1.2.3 time 2026-12-07T05:48:43Z std::vector\n" % (ip4, mail))
+        sb.write("outbox/inv.md", "server address %s and [%s]:8443, contact %s\n" % (ip4, ip6, mail))
+        sb.write("outbox/j.csv.gz", gzip.compress(("ts,peer\n1,%s\n" % ip4).encode()))
+        r = sb.run()
+        self.assertRc(r, 0)
+        inv = sb.origin_show("server_reports/inv.md")
+        self.assertEqual(inv, "server address [IPv4] and [[IPv6]]:8443, contact [email]\n")
+        tail = sb.origin_show("server_reports/logs/job.log.tail.txt")
+        self.assertIn("connect from [IPv4] ok", tail)
+        self.assertIn("wrote to [email] at 12:34:56", tail)
+        self.assertIn("[IPv6] seen", tail)
+        self.assertIn("loopback 127.0.0.1 version 1.2.3 time 2026-12-07T05:48:43Z std::vector", tail)
+        self.assertEqual(gzip.decompress(sb.origin_show("server_reports/j.csv.gz", binary=True)), b"ts,peer\n1,[IPv4]\n")
+        for needle in (ip4, ip6, mail):
+            self.assertFalse(sb.origin_grep(needle), needle)
+        self.assertIn("masked", sb.origin_show("server_reports/status/sync.md"))
+        # the originals on the server are not modified
+        with open(os.path.join(sb.state, "logs", "job.log")) as f:
+            self.assertIn(ip4, f.read())
+        with open(os.path.join(sb.state, "outbox_sent", TODAY, "inv.md")) as f:
+            self.assertIn(mail, f.read())
+
+
+class SecretBlocks(Base):
+    """Every class of secret, planted in a state file, in the outbox and in a log tail, blocks the whole push."""
+
+    def setUp(self):
+        Base.setUp(self)
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.live, ".env"),
+                 "# keys\nBINGX_API_KEY=%s\nBINGX_SECRET=\"%s\"   # main\nOKX_PASSPHRASE=%s\nTELEGRAM_BOT_TOKEN=%s\n"
+                 "TELEGRAM_CHAT_ID=-1001234567890\nRISK_PCT=0.25\nLIVE_CONFIRM=NO\nSYMBOLS=BTC ETH SOL\n"
+                 "WHALES_STATE_DIR=%s\nLIQ_OKX_URL=wss://ws.okx.com:8443/ws/v5/public\n"
+                 "WHALES_EXTRA_ADDRS=0x%s\n" % (ENV_KEY, ENV_SECRET, SHORT_PASS, TG_TOKEN,
+                                               os.path.join(sb.state, "whales"), "ab12" * 10))
+        zhao = sb.write(os.path.join(sb.tmp, "zhao", ".env"), "export ZHAO_BYBIT_SECRET='%s'\n" % ZHAO_SECRET)
+        sb.write(os.path.join(sb.deploy, "secret_files.local"), "# other bots\n%s\n" % zhao)
+        self.assertRc(sb.run(), 0)
+        self.head = sb.origin_head()
+        self.local = sb.local_head()
+        self.assertNotEqual(self.head, "")
+        self.blocked_output = []
+
+    def plant(self, where, text):
+        sb = self.sb
+        if where == "state file":
+            return sb.write("trades_live.csv", "ts,note\n1,ok\n2,%s\n" % text.replace("\n", " | "))
+        if where == "state json":
+            return sb.write("state_paper.json", json.dumps({"equity": 1, "debug": text}))
+        if where == "outbox":
+            return sb.write("outbox/zhao/audit.md", "# audit\nline two\n%s\nend\n" % text)
+        if where == "log tail":
+            return sb.write("logs/job.log", "start\n" * 50 + text + "\nend\n")
+        raise AssertionError(where)
+
+    SHOWN = {"state file": "journals/trades_live.csv:3", "state json": "state/state_paper.json:",
+             "outbox": "zhao/audit.md:3", "log tail": "logs/job.log.tail.txt:52"}
+
+    def check_blocked(self, wheres, text, secret, rule):
+        sb = self.sb
+        innocent = sb.write("outbox/innocent.md", "nothing secret here\n")
+        paths = [self.plant(w, text) for w in wheres]
+        r = sb.run()
+        self.blocked_output.append(r[1] + r[2])
+        try:
+            self.assertRc(r, 3)
+            out = r[1] + r[2]
+            self.assertIn("SECRET SCAN FAILED", r[2])
+            for w in wheres:                                                   # file + line number, per location
+                found = [l for l in r[2].splitlines() if l.startswith("  BLOCKED  " + self.SHOWN[w]) and rule in l]
+                self.assertTrue(found, "no '%s' finding for the %s (%s)\n%s" % (rule, w, self.SHOWN[w], r[2]))
+            self.assertRegex(r[2], r'"\S{1,3}\.\.\." \(len \d+\)')             # masked: prefix + length
+            self.assertNotIn(secret, out, "the secret (or its encoded form) was printed")
+            self.assertNotIn(secret[:8], out, "too much of the secret was printed")
+            self.assertEqual(sb.origin_head(), self.head, "something was pushed")
+            self.assertEqual(sb.local_head(), self.local, "something was committed")
+            self.assertTrue(os.path.isfile(innocent), "the outbox must be untouched")
+            for path in paths:
+                self.assertTrue(os.path.isfile(path))
+            self.assertFalse(os.path.exists(os.path.join(sb.state, "_sync", "staging")), "staged copies must be removed")
+            self.assertFalse(os.path.exists(os.path.join(sb.state, "outbox_sent")))
+            self.assertFalse(sb.origin_grep(secret))
+        finally:
+            for path in paths:
+                os.remove(path)
+
+    CASES = [
+        ("value from .env", "retcode=0 key %s accepted" % ENV_SECRET, ENV_SECRET, "exact-value"),
+        ("api key from .env", ENV_KEY, ENV_KEY, "exact-value"),
+        ("short passphrase from .env", "pp=%s." % SHORT_PASS, SHORT_PASS, "exact-value"),
+        ("base64 of the .env value", B64_SECRET, B64_SECRET, "base64 form"),
+        ("base64 of user:value (Basic auth)", "hdr " + B64_BASIC, B64_BASIC, "base64 form"),
+        ("urlsafe base64 inside a longer blob", B64_INNER, B64_INNER, "base64 form"),
+        ("url-encoded short passphrase", "GET /x?p=%s&a=1" % quote(SHORT_PASS, safe=""), quote(SHORT_PASS, safe=""),
+         "url-encoded form"),
+        ("hex of the .env value", ENV_SECRET.encode().hex(), ENV_SECRET.encode().hex(), "hex form"),
+        ("value from the other bot's .env", "zhao says %s" % ZHAO_SECRET, ZHAO_SECRET, "exact-value"),
+        ("PEM block", PEM_BLOCK, PEM_BLOCK.splitlines()[1], "private-key-block"),
+        ("Telegram token (not in any .env)", "bot" + OTHER_TG + "/sendMessage", OTHER_TG, "telegram-bot-token"),
+        ("64-hex signature next to 'secret'", '{"secret": "%s"}' % HEX_SIG, HEX_SIG, "long-random-string-after-key-word"),
+        ("signature in a query string", "POST /order?symbol=BTC&signature=%s HTTP/1.1" % HEX_SIG, HEX_SIG,
+         "long-random-string-after-key-word"),
+        ("Authorization header", "Authorization: Bearer %s" % BEARER, BEARER, "authorization-header"),
+        ("AWS-style key", "aws id %s" % AWS_KEY, AWS_KEY, "aws-access-key"),
+        ("seed phrase", "words: %s" % SEED_VALID, SEED_VALID, "seed-phrase"),
+        ("URL with credentials", "db " + j("postgres://", "bot:", DB_PASS, "@", "db.internal/zhao"), DB_PASS,
+         "url-with-credentials"),
+    ]
+
+    def test_every_secret_class_in_state_file_outbox_and_log_tail(self):
+        for name, text, secret, rule in self.CASES:
+            with self.subTest(secret=name):
+                self.check_blocked(("state file", "outbox", "log tail"), text, secret, rule)
+        for where in ("state file", "outbox", "log tail", "state json"):       # and each location on its own
+            with self.subTest(where=where, secret="value from .env"):
+                self.check_blocked((where,), "x %s y" % ENV_SECRET, ENV_SECRET, "exact-value")
+        # after the secret is gone everything flows again - including the log of the blocked runs themselves
+        self.sb.write("outbox/innocent.md", "nothing secret here\n")
+        self.sb.write("logs/sync_reports.log", "".join(self.blocked_output))
+        r = self.sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("server_reports/innocent.md", self.sb.origin_files())
+        self.assertIn("BLOCKED", self.sb.origin_show("server_reports/logs/sync_reports.log.tail.txt"))
+
+    def test_secret_in_file_name_png_metadata_and_csv_gz(self):
+        sb = self.sb
+        for rel, content, rule in (
+                ("outbox/key-%s.md" % ENV_SECRET, "hello\n", "exact-value in file name"),
+                ("outbox/shot.png", png_bytes("api secret %s" % ENV_SECRET), "exact-value in PNG"),
+                ("outbox/trades.csv.gz", gzip.compress(("ts,note\n1,%s\n" % ZHAO_SECRET).encode()), "exact-value")):
+            with self.subTest(rel=rel.split("-")[0]):
+                p = sb.write(rel, content)
+                r = sb.run()
+                os.remove(p)
+                self.assertRc(r, 3)
+                self.assertIn(rule, r[2])
+                self.assertNotIn(ENV_SECRET, r[1] + r[2])
+                self.assertNotIn(ZHAO_SECRET, r[1] + r[2])
+                self.assertEqual(sb.origin_head(), self.head)
+
+    def test_non_secret_env_values_do_not_block(self):
+        sb = self.sb
+        sb.write("logs/whale_monitor.log",
+                 "start state=%s url=wss://ws.okx.com:8443/ws/v5/public symbols=BTC ETH SOL chat=-1001234567890 "
+                 "wallet 0x%s risk 0.25 confirm NO\n" % (os.path.join(sb.state, "whales"), "ab12" * 10))
+        sb.write("outbox/note.md", "tx 0x%s was the entry; commit %s; the key levels are 95000 and 97000.\n"
+                                   "Authorization: none needed for public endpoints. Token HYPE listed.\n"
+                 % (HEX_SIG, HEX_SIG[:40]))
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("server_reports/note.md", sb.origin_files())
+
+    def test_scan_only(self):
+        sb = self.sb
+        good = sb.write(os.path.join(sb.tmp, "good.md"), "all fine, server 198.51.100.7\n")
+        bad = sb.write(os.path.join(sb.tmp, "bad.md"), "line\nline\nthe key is %s\n" % ENV_SECRET)
+        r = sb.run("--scan-only", good)
+        self.assertRc(r, 0)
+        self.assertIn("scan clean", r[1])
+        self.assertIn("would be masked", r[1])
+        r = sb.run("--scan-only", bad)
+        self.assertRc(r, 3)
+        self.assertIn("bad.md:3", r[2])
+        self.assertNotIn(ENV_SECRET, r[1] + r[2])
+        r = sb.run("--scan-only", os.path.join(sb.tmp, "missing.md"))
+        self.assertRc(r, 2)
+        folder = os.path.join(sb.tmp, "pack")
+        sb.write(os.path.join(folder, "a.md"), "ok\n")
+        sb.write(os.path.join(folder, "sub", "b.md"), PEM_BLOCK + "\n")
+        r = sb.run("--scan-only", folder)
+        self.assertRc(r, 3)
+        self.assertIn("sub/b.md:1", r[2])
+        self.assertEqual(sb.origin_head(), self.head)
+        self.assertEqual(sb.status(), "")
+        self.assertRc(sb.run("--scan-only", good, "--dry-run"), 2)
+
+    def test_allowlist_for_patterns_only_and_never_for_env_values(self):
+        sb = self.sb
+        note = "cache key: %s\n" % HEX_SIG
+        sb.write("outbox/note.md", note)
+        self.assertRc(sb.run(), 3)
+        allow = os.path.join(sb.deploy, "scan_allow.local")
+        sb.write(allow, "# public hash, not a secret\n%s\n" % HEX_SIG)
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertEqual(sb.origin_show("server_reports/note.md"), note)
+        self.assertIn("Allowlist lines: 1", sb.origin_show("server_reports/status/sync.md"))
+        head = sb.origin_head()
+        # an .env value in the allowlist: the scan refuses to run at all (fail closed) and says so without the value
+        for line in (ENV_SECRET, "prefix " + ENV_SECRET + " suffix", ENV_SECRET[4:20], ZHAO_SECRET,
+                     base64.b64encode(ENV_SECRET.encode()).decode()):
+            sb.write(allow, "%s\n%s\n" % (HEX_SIG, line))
+            sb.write("outbox/leak.md", "oops %s\n" % ENV_SECRET)
+            r = sb.run()
+            self.assertRc(r, 4)
+            self.assertIn("scan_allow.local line 2", r[2])
+            self.assertNotIn(ENV_SECRET, r[1] + r[2])
+            self.assertEqual(sb.origin_head(), head)
+        sb.write(allow, "short\n")
+        self.assertRc(sb.run(), 4)
+        # PEM blocks cannot be allowlisted
+        os.remove(os.path.join(sb.outbox, "leak.md"))
+        sb.write(allow, PEM_BEGIN + "\n")
+        sb.write("outbox/pem.md", PEM_BLOCK + "\n")
+        self.assertRc(sb.run(), 3)
+        self.assertEqual(sb.origin_head(), head)
+        self.assertEqual(sb.status(), "")
+
+    def test_fail_closed_when_a_secret_source_is_unusable(self):
+        sb = self.sb
+        sb.write("outbox/x.md", "x\n")
+        listing = os.path.join(sb.deploy, "secret_files.local")
+        for content, expect in (("/nonexistent/zhao/.env\n", "does not exist"),
+                                (os.path.join(sb.tmp, "zhao") + "\n", "is a folder"),
+                                (sb.write(os.path.join(sb.tmp, "keys.bin"), b"\x00\x01key") + "\n", "binary")):
+            sb.write(listing, content)
+            r = sb.run()
+            self.assertRc(r, 4)
+            self.assertIn(expect, r[2])
+            self.assertEqual(sb.origin_head(), self.head)
+            self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "x.md")))
+            self.assertRc(sb.run("--scan-only", os.path.join(sb.outbox, "x.md")), 4)
+        if os.geteuid() != 0:
+            locked = sb.write(os.path.join(sb.tmp, "locked.env"), "A_SECRET=%s\n" % ZHAO_SECRET)
+            os.chmod(locked, 0)
+            sb.write(listing, locked + "\n")
+            self.assertRc(sb.run(), 4)
+            os.chmod(locked, 0o600)
+        # globs may match nothing; a fixed list works again
+        sb.write(listing, os.path.join(sb.tmp, "zhao", "*.nothing") + "\n" + os.path.join(sb.tmp, "zhao", ".e*") + "\n")
+        self.assertRc(sb.run(), 0)
+        sb.write("outbox/y.md", "leak %s\n" % ZHAO_SECRET)
+        self.assertRc(sb.run(), 3)
+
+    def test_credentials_in_git_remote_url_and_process_environment(self):
+        sb = self.sb
+        token = j("ghx", "9QwErTy8", "UiOp7AsD", "fGh6JkL5")
+        sb.git("remote", "set-url", "--push", "origin", sb.origin)
+        sb.git("config", "remote.backup.url", "https://deploy:%s@git.invalid/owner/repo.git" % token)
+        sb.write("outbox/n.md", "pushed with %s\n" % token)
+        r = sb.run()
+        self.assertRc(r, 3)
+        self.assertIn("git remote", r[2])
+        self.assertNotIn(token, r[1] + r[2])
+        envtok = j("zz", "7YhN6", "tGb5RfV", "4eDc3WsX", "2qAz")
+        sb.write("outbox/n.md", "env has %s\n" % envtok)
+        r = sb.run(env={"SOME_API_TOKEN": envtok})
+        self.assertRc(r, 3)
+        self.assertIn("SOME_API_TOKEN", r[2])
+        self.assertNotIn(envtok, r[1] + r[2])
+        self.assertRc(sb.run(), 0)              # without that variable the text is harmless
+
+
+class InboxAndPull(Base):
+    TASK = "---\nid: 001\ncreated: 2026-12-07T06:00:00Z\npriority: high\nneeds_owner: no\nexpires: 2026-12-21T00:00:00Z\n---\n# First contact\n"
+
+    def cloud_commit(self, files, msg="cloud commit"):
+        sb = self.sb
+        cloud = os.path.join(sb.tmp, "cloud")
+        if not os.path.isdir(cloud):
+            sb.git("clone", "-q", "--branch", CODE_BRANCH, sb.origin, cloud, cwd=sb.tmp)
+        for rel, content in files.items():
+            sb.write(os.path.join(cloud, rel), content)
+        sb.commit_all(msg, cwd=cloud)
+        sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cloud)
+        return sb.git("rev-parse", "HEAD", cwd=cloud)
+
+    def test_inbox_listing_reply_cycle(self):
+        sb = self.sb
+        sb.basic_state()
+        r = sb.run("--inbox")
+        self.assertRc(r, 0)
+        self.assertIn("PENDING: 0", r[1])
+        self.cloud_commit({"trading/deploy/inbox/001-first-contact.md": self.TASK,
+                           "trading/deploy/inbox/002-old.md": self.TASK.replace("001", "002").replace("2026-12-21", "2026-12-01"),
+                           "trading/deploy/inbox/003-owner.md": self.TASK.replace("001", "003").replace("needs_owner: no", "needs_owner: yes"),
+                           "trading/deploy/inbox/notes.md": "not a task\n"})
+        head = sb.git("rev-parse", "HEAD")
+        r = sb.run("--inbox")
+        self.assertRc(r, 0)
+        self.assertIn("PENDING  001-first-contact.md  priority=high needs_owner=no expires=2026-12-21T00:00:00Z", r[1])
+        self.assertIn("not in this checkout yet: run --pull", r[1])
+        self.assertRegex(r[1], r"PENDING  002-old\.md.*EXPIRED")
+        self.assertRegex(r[1], r"PENDING  003-owner\.md.*NEEDS THE OWNER")
+        self.assertNotIn("notes.md", r[1])
+        self.assertNotIn("PENDING  README", r[1])
+        self.assertIn("PENDING: 3", r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head, "--inbox must not move the code checkout")
+        self.assertEqual(sb.status(), "")
+        sb.write("outbox/inbox/001-first-contact-reply.md", "---\nid: 001\nstatus: done\n---\nfacts\n")
+        r = sb.run("--inbox")
+        self.assertIn("QUEUED   001-first-contact.md", r[1])
+        self.assertIn("PENDING: 2", r[1])
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/inbox/001-first-contact-reply.md", sb.origin_files())
+        r = sb.run("--inbox", "-v")
+        self.assertIn("DONE     001-first-contact.md", r[1])
+        self.assertIn("PENDING: 2", r[1])
+        # a fresh clone without the local report branch still sees the reply on the remote
+        sb.git("worktree", "remove", "--force", sb.worktree)
+        sb.git("branch", "-D", "server-sync")
+        r = sb.run("--inbox")
+        self.assertIn("PENDING: 2", r[1])
+        self.assertNotIn("PENDING  001", r[1])
+
+    def test_pull_reports_by_default_and_fast_forwards_with_auto_pull(self):
+        sb = self.sb
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("UPDATES_AVAILABLE: 0", r[1])
+        new = self.cloud_commit({"trading/deploy/inbox/001-first-contact.md": self.TASK,
+                                 "trading/live/newmod.py": "print('new')\n"}, "release newmod")
+        head = sb.git("rev-parse", "HEAD")
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("1 new commit(s) available", r[1])
+        self.assertIn("release newmod", r[1])
+        self.assertIn("trading/live/newmod.py", r[1])
+        self.assertIn("UPDATES_AVAILABLE: 1", r[1])
+        self.assertIn("AUTO_PULL=1 is not set", r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        # AUTO_PULL in the git-tracked config.env must NOT count: it is a server-side decision
+        sb.write(os.path.join(sb.deploy, "config.env"), "AUTO_PULL=1\n")
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        os.remove(os.path.join(sb.deploy, "config.env"))
+        sb.write(os.path.join(sb.deploy, "server.env"), "# server side\nAUTO_PULL=1\n")
+        # local modification of a tracked file: refuse
+        sb.write(os.path.join(sb.live, "__init__.py"), "# edited on the server\n")
+        r = sb.run("--pull")
+        self.assertRc(r, 8)
+        self.assertIn("locally modified", r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        sb.git("checkout", "--", "trading/live/__init__.py")
+        # detached HEAD: refuse
+        sb.git("checkout", "-q", "--detach")
+        self.assertRc(sb.run("--pull"), 8)
+        sb.git("checkout", "-q", CODE_BRANCH)
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("PULLED: 1 commit(s)", r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), new)
+        self.assertTrue(os.path.isfile(os.path.join(sb.live, "newmod.py")))
+        self.assertEqual(sb.status(), "", "server.env must not show up as an untracked file")
+        # local commits that are not on the remote: not a fast-forward
+        sb.write(os.path.join(sb.live, "local.py"), "x = 1\n")
+        sb.commit_all("local commit")
+        self.cloud_commit({"trading/live/newmod2.py": "print(2)\n"})
+        self.assertRc(sb.run("--pull"), 8)
+
+
+# ======================================================================================================
+#                                     unit tests of the scanner
+# ======================================================================================================
+
+def scan(text, secrets=None, allow=()):
+    return SR.scan_text(text, "f.txt", secrets or SR.Secrets().build(), set(allow))
+
+
+def rules(text, **kw):
+    return sorted(set(h.rule for h in scan(text, **kw)))
+
+
+class ScannerUnits(unittest.TestCase):
+    def test_credential_names(self):
+        for name in ("BINGX_API_KEY", "BINGX_SECRET", "apiKey", "secretKey", "TELEGRAM_BOT_TOKEN", "OKX_PASSPHRASE",
+                     "DB_PASSWORD", "PASS", "PRIVATE_KEY", "SIGN", "signature", "auth", "X-BX-APIKEY", "KEY2",
+                     "MNEMONIC", "walletSeed", "session_cookie", "ZHAO_BYBIT_SECRET"):
+            self.assertTrue(SR.is_credential_name(name), name)
+        for name in ("SIGNAL_MIN_USD", "PASSIVE_MODE", "KEYWORDS", "RISK_PCT", "TELEGRAM_CHAT_ID", "SYMBOLS", "LEVERAGE",
+                     "LIVE_CONFIRM", "WHALES_COINS", "AUTO_PULL", "MONKEY", "AUTHOR"):
+            self.assertFalse(SR.is_credential_name(name), name)
+
+    def test_which_values_are_secrets(self):
+        s = SR.secret_strings
+        self.assertEqual(s("BINGX_SECRET", ENV_SECRET), {ENV_SECRET})
+        self.assertEqual(s("BINGX_SECRET", '"%s"' % ENV_SECRET), {ENV_SECRET})
+        self.assertEqual(s("OKX_PASSPHRASE", SHORT_PASS), {SHORT_PASS})
+        self.assertEqual(s("SOMETHING_ELSE", ENV_SECRET), {ENV_SECRET})             # 16+ chars under any name
+        self.assertIn(ENV_SECRET, s("RPC_URL", "https://rpc.invalid/v2/" + ENV_SECRET))
+        self.assertIn(DB_PASS, s("DATABASE_URL", j("postgres://bot:", DB_PASS, "@db.invalid/x")))
+        self.assertIn(ENV_SECRET, s("API_KEYS", "%s,%s" % (ENV_SECRET, ENV_KEY)))
+        self.assertTrue(s("WORDS", SEED_VALID))
+        for key, val in (("RISK_PCT", "0.25"), ("LIVE_CONFIRM", "NO"), ("SYMBOLS", "BTC ETH SOL XRP DOGE BNB ADA AVAX"),
+                         ("TELEGRAM_CHAT_ID", "-1001234567890"), ("WHALES_STATE_DIR", "/home/bot/research/trading/live/state/whales"),
+                         ("LIQ_OKX_URL", "wss://ws.okx.com:8443/ws/v5/public"), ("WHALES_EXTRA_ADDRS", "0x" + "ab12" * 10),
+                         ("WHALES_MM_ADDRS", "0x%s,0x%s" % ("ab12" * 10, "cd34" * 10)), ("WHALES_VENUES", "okx,binance,bybit,hyperliquid"),
+                         ("API_HOST", "open-api.bingx.com"), ("BINGX_API_KEY", ""), ("BINGX_SECRET", "your_secret_here"),
+                         ("TOKEN_TYPE", "Bearer"), ("SIGN_METHOD", "HmacSHA256"), ("KEY_FILE", "/home/bot/.ssh/id_ed25519"),
+                         ("PATH", "/usr/local/bin:/usr/bin:/bin"), ("PASS", "abc"), ("API_KEY", "${BINGX_API_KEY}"),
+                         ("START", "2026-12-07T00:00:00Z"), ("ALERT_MAIL", "someone@example.org")):
+            self.assertEqual(s(key, val), set(), "%s=%s" % (key, val))
+        self.assertEqual(s("PIN_SECRET", "1234567890"), {"1234567890"})             # long number under a credential name
+        self.assertEqual(s("TOKEN_TTL_MS", "86400000"), set())
+        for key, val in (("TOKEN", "BTCUSDT"), ("TOKENS", "BTC,ETH,SOL,DOGE"), ("BASE_TOKEN", "USDT"),
+                         ("TOKEN_PAIR", "BTC/USDT:USDT"), ("tokens", "btcusdt ethusdt")):
+            self.assertEqual(s(key, val), set(), "%s=%s" % (key, val))              # TOKEN = coin in crypto configs
+        self.assertEqual(s("API_TOKEN", "ABCDEF123456"), {"ABCDEF123456"})          # too long for a bare ticker
+        self.assertEqual(s("API_TOKEN", "Seth1234ab"), {"Seth1234ab"})              # mixed case is not a ticker
+        self.assertEqual(s("API_TOKEN", "Ab3dEf6h"), {"Ab3dEf6h"})                  # a real short token still counts
+        self.assertEqual(s("TOKEN_SECRET", "BTCUSDT"), {"BTCUSDT"})                 # not when the name says more
+
+    def test_secret_file_formats(self):
+        tmp = tempfile.mkdtemp(prefix="sync_unit_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        cases = {
+            "a.env": "export KEY_A='%s'\n#OLD_SECRET=%s\nB_SECRET=%s # comment\n" % (ENV_KEY, ZHAO_SECRET, ENV_SECRET),
+            "b.json": json.dumps({"exchange": {"apiKey": ENV_KEY, "secret": ENV_SECRET, "name": "bybit"}}),
+            "c.yaml": "exchange:\n  api_key: %s\n  api_secret: \"%s\"\n  testnet: false\n" % (ENV_KEY, ENV_SECRET),
+            "d.py": "import ccxt\nex = ccxt.bybit({'apiKey': '%s', 'secret': '%s'})\nc = Client(\"%s\", 5)\n" % (ENV_KEY, ENV_SECRET, ZHAO_SECRET),
+            "e.ini": "[auth]\napi_key = %s\napi_secret = %s\n" % (ENV_KEY, ENV_SECRET),
+            "f.pem": PEM_BLOCK + "\n",
+            "g.token": ENV_SECRET + "\n",
+            "h.gitcred": "https://deploy:%s@github.com\n" % ENV_SECRET,
+        }
+        for name, content in cases.items():
+            with self.subTest(name=name):
+                p = os.path.join(tmp, name)
+                with open(p, "w") as f:
+                    f.write(content)
+                sec = SR.Secrets()
+                SR.parse_secret_file(p, name, sec)
+                sec.build()
+                if name == "f.pem":
+                    self.assertTrue(rules("x " + PEM_BLOCK.splitlines()[1] + " y", secrets=sec))
+                    continue
+                self.assertIn(ENV_SECRET, sec.values, name)
+                if name in ("a.env", "d.py"):
+                    self.assertIn(ZHAO_SECRET, sec.values, name)
+                if name not in ("g.token", "h.gitcred"):
+                    self.assertIn(ENV_KEY, sec.values, name)
+                self.assertNotIn("bybit", sec.values)
+                self.assertNotIn("false", sec.values)
+
+    def test_encoded_forms(self):
+        sec = SR.Secrets()
+        sec.add_pair("X_SECRET", ENV_SECRET, "t")
+        sec.add_pair("X_PASSPHRASE", SHORT_PASS, "t")
+        sec.build()
+        raw = ENV_SECRET.encode()
+        for label, text in (
+                ("plain", ENV_SECRET), ("b64", base64.b64encode(raw).decode()),
+                ("b64 off1", base64.b64encode(b"u" + raw + b"zz").decode()),
+                ("b64 off2", base64.b64encode(b"us" + raw + b"z").decode()),
+                ("b64 basic", base64.b64encode(b"user:" + raw).decode()),
+                ("b64 urlsafe", base64.urlsafe_b64encode(b"\xff\xfe" + raw + b"\xfb").decode()),
+                ("hex", raw.hex()), ("HEX", raw.hex().upper()),
+                ("urlenc", quote(SHORT_PASS, safe="")), ("urlenc lower", quote(SHORT_PASS, safe="").lower().replace("tr4de", "Tr4de"))):
+            with self.subTest(form=label):
+                hits = scan("prefix " + text + " suffix", secrets=sec)
+                self.assertTrue([h for h in hits if h.rule == "exact-value"], label)
+                self.assertFalse(any(h.allowable for h in hits if h.rule == "exact-value"))
+        self.assertEqual(rules("nothing to see, Zx9q only a prefix", secrets=sec), [])
+        num = SR.Secrets()
+        num.add_pair("PIN_SECRET", "1234567890", "t")
+        num.build()
+        self.assertEqual(rules("ts=1796612345678901 px=91234567890.5", secrets=num), [])   # inside longer numbers
+        self.assertEqual(rules("pin 1234567890.", secrets=num), ["exact-value"])
+
+    def test_pattern_rules_hit(self):
+        mixed = j("aB3", "dE6", "gH9", "jK2", "mN5", "pQ8", "sT1", "vW4", "yZ7", "bC0", "eF3")     # 33 chars
+        cases = {
+            "private-key-block": [PEM_BLOCK, j("-----BEGIN OPENSSH", " PRIVATE KEY-----"), j("-----BEGIN", " PRIVATE KEY-----")],
+            "telegram-bot-token": ["TELEGRAM_BOT_TOKEN=" + TG_TOKEN, "https://api.telegram.org/bot%s/sendMessage" % TG_TOKEN],
+            "authorization-header": ["Authorization: Bearer " + mixed, '"authorization": "Basic %s"' % base64.b64encode(b"u:pw12345").decode(),
+                                     "authorization=" + mixed],
+            "api-key-header": ["X-BX-APIKEY: " + mixed, "'X-MBX-APIKEY': '%s'" % mixed, "OK-ACCESS-SIGN: %s=" % mixed[:28]],
+            "aws-access-key": [AWS_KEY, "id=%s;" % AWS_KEY],
+            "vendor-token": [j("gh", "p_", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"), j("sk", "-ant-", "api03-", "aB3dE6gH9jK2mN5pQ8sT1"),
+                             j("eyJ", "hbGciOiJIUzI1NiJ9", ".", "eyJ", "zdWIiOiIxMjM0In0", ".", "c2lnbmF0dXJlMTIzNDU")],
+            "url-with-credentials": [j("https://user:", "p4ssw0rd9", "@host.invalid/path"), j("redis://:", "s3cr3tpw", "@127.0.0.1:6379/0")],
+            "long-random-string-after-key-word": [
+                '"secret": "%s"' % HEX_SIG, "signature=%s" % HEX_SIG, "apiKey: '%s'" % mixed, "API_SECRET = \"%s\"" % mixed,
+                "secretKey=%s" % mixed, "private key 0x%s" % HEX_SIG, "token is %s" % mixed, "passphrase -> %s" % mixed,
+                "listenKey\":\"%s\"" % (mixed + mixed), "sign=%s&timestamp=1" % HEX_SIG.upper()],
+            "seed-phrase": [SEED_VALID, SEED_24, ", ".join(SEED_12.split()), "\n".join("%d. %s" % (i + 1, w) for i, w in enumerate(SEED_VALID.split())),
+                            SEED_VALID.upper(), json.dumps(SEED_VALID.split())],
+            "seed-phrase-like": [SEED_LIKE],
+        }
+        for rule, texts in cases.items():
+            for t in texts:
+                with self.subTest(rule=rule, text=t[:24]):
+                    got = rules("some text before\n" + t + "\nafter\n")
+                    if rule == "seed-phrase-like":
+                        self.assertTrue(set(got) & {"seed-phrase", "seed-phrase-like"}, got)
+                    else:
+                        self.assertIn(rule, got)
+
+    def test_pattern_rules_do_not_hit_ordinary_text(self):
+        addr = "0x" + "ab12" * 10
+        texts = [
+            '{"coin":"BTC","side":"B","px":"95012.5","sz":"1.2","hash":"0x%s","users":["%s","%s"]}' % (HEX_SIG, addr, addr),
+            '{"token":"HYPE","hash":"0x%s","tid":123456789012}' % HEX_SIG,
+            "commit %s on branch claude/serene-cori-jokmev" % HEX_SIG[:40],
+            "sha256 %s  trades.csv" % HEX_SIG,
+            "the key levels are 95000 and 97000; the signal fired; tokens listed: HYPE, SOL",
+            "Authorization: none needed. authorization: required for private endpoints only",
+            "Authorization: Bearer <redacted>   X-BX-APIKEY: ***   api_key=YOUR_API_KEY_HERE",
+            "see live/state/outbox/secret_notes/2026-12-07/zhao_audit_report_final_version.md",
+            "BINGX_API_KEY and BINGX_SECRET are set in /opt/zhao/.env (values not shown)",
+            "2026-12-07 05:48:43Z gex snapshot ok 12:34:56 ratio 1:2",
+            "remote https://github.com/owner/repo.git and git@github.com:owner/repo.git",
+            "the bot was long and then went short, it would open a trade, close it at a loss and pay the fee again and "
+            "again until the balance was gone, which is what the journal shows for every single month of the year",
+            "side,type,action\n" + "long,market,open\nshort,limit,close\n" * 20,
+            "1 long market open\n2 short limit close\n3 long market open\n4 short limit close\n5 long market open\n",
+            "time,symbol,side,price,size,amount,fee,profit,balance,position,order,exchange\n1,BTC,long,1,1,1,1,1,1,1,1,okx\n",
+            "Отчёт: бот торговал почти всегда в минус, ключи не трогал, токен Telegram задан в .env",
+            "password: see the owner. secret: not stored here. token: n/a",
+            "key=value pairs: mode=paper risk=0.25 symbols=BTC,ETH",
+            "url https://open-api.bingx.com/openApi/swap/v2/quote/klines?symbol=BTC-USDT&interval=1d&limit=200",
+        ]
+        for t in texts:
+            with self.subTest(text=t[:40]):
+                self.assertEqual(rules(t), [], t[:80])
+
+    def test_allowlist_exact_strings(self):
+        text = "cache key: %s\nother key: %s\n" % (HEX_SIG, HEX_SIG[::-1])
+        self.assertEqual(len(scan(text)), 2)
+        self.assertEqual(len(scan(text, allow=[HEX_SIG])), 1)
+        self.assertEqual(len(scan(text, allow=[HEX_SIG[:30]])), 2)              # only exact strings count
+        self.assertEqual(rules(SEED_LIKE, allow=[SEED_LIKE]), [])
+        self.assertIn("private-key-block", rules(PEM_BLOCK, allow=[PEM_BEGIN]))
+
+    def test_scrub(self):
+        cases = {
+            "from 203.0.113.9:8080 to 10.0.0.5": "from [IPv4]:8080 to [IPv4]",
+            "v6 2001:db8::1 and [fe80::1ff:fe23:4567:890a]": "v6 [IPv6] and [[IPv6]]",
+            "mail a.b+c@mail.example.com.": "mail [email].",
+            "keep 127.0.0.1 0.0.0.0 ::1 :: 12:34:56 1.2.3 v1.2.3.4 std::map a::b 00:1a:2b:3c:4d:5e": None,
+            "2026-12-07T05:48:43Z ratio 1:2:3 px 95012.55 git@github.com:o/r.git BTC@95000.5": None,
+            "strategies/trend_momentum.py::tsmom K=72": None,
+        }
+        for text, want in cases.items():
+            with self.subTest(text=text):
+                got, counts = SR.scrub_text(text)
+                self.assertEqual(got, text if want is None else want)
+                self.assertEqual(any(counts.values()), want is not None)
+
+    def test_mask_never_shows_more_than_three_characters(self):
+        self.assertEqual(SR.mask(ENV_SECRET), '"Zx9..." (len 32)')
+        self.assertEqual(SR.mask(SHORT_PASS), '"T..." (len 10)')
+
+    def test_remote_error_classification(self):
+        c = SR.classify_remote_error
+        self.assertEqual(c("fatal: unable to access 'https://x/': Could not resolve host: github.com"), "network")
+        self.assertEqual(c("ssh: connect to host github.com port 22: Connection timed out"), "network")
+        self.assertEqual(c("error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502"), "network")
+        self.assertEqual(c("remote: Permission to o/r.git denied to u.\nfatal: unable to access: The requested URL returned error: 403"), "denied")
+        self.assertEqual(c("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository."), "denied")
+        self.assertEqual(c("fatal: could not read Username for 'https://github.com': terminal prompts disabled"), "denied")
+        self.assertEqual(c("ERROR: The key you are authenticating with has been marked as read only."), "denied")
+        self.assertEqual(c(" ! [remote rejected] server-sync -> server-sync (pre-receive hook declined)"), "denied")
+        self.assertEqual(c(" ! [rejected] server-sync -> server-sync (fetch first)"), "nonff")
+        self.assertEqual(c(" ! [rejected] server-sync -> server-sync (non-fast-forward)"), "nonff")
+        self.assertEqual(SR.redact_url(j("fatal: unable to access 'https://user:", "tok", "@github.com/o/r.git/'")),
+                         "fatal: unable to access 'https://***@github.com/o/r.git/'")
+
+    def test_help_and_usage_errors(self):
+        p = subprocess.run([sys.executable, SCRIPT, "--help"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0)
+        out = p.stdout.decode()
+        for word in ("EXIT CODES", "--scan-only", "--inbox", "--pull", "--dry-run", "--no-push", "FALSE POSITIVES",
+                     "scan_allow.local", "secret_files.local"):
+            self.assertIn(word, out)
+        p = subprocess.run([sys.executable, SCRIPT, "--inbox", "--pull"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
