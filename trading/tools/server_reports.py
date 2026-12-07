@@ -96,15 +96,15 @@ LIMITS
     instructions that are encoded, paraphrased or drawn in a picture, credentials without a recognisable shape.
     Nothing here proves a report is genuine: it stays untrusted data.
 
-EXIT CODES (the most serious condition wins; --json carries all of them)
+EXIT CODES (several conditions: the first of 3, 4, 5, 7, 6 wins; --json carries every flag)
     0  nothing to act on (also: no reports yet, nothing new)
     1  internal error
     2  usage or setup error (not a git checkout, export folder inside the repository, unknown path ...)
     3  REVOKE FIRST: a credential-looking string arrived
     4  integrity warning (see INTEGRITY)
     5  report text looks like instructions, or carries terminal controls / invisible characters
-    7  the fetch failed (network or access): what is shown may be old
     6  the server needs attention (silent, scheduler, failing jobs)
+    7  the fetch failed (network or access): what is shown may be old
     8  zhao: journal_audit.py failed on the exported journal
 
 STATE (never committed)
@@ -1833,7 +1833,8 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                       "files in the report branch (its note says TAMPERING?)")
             if sn["foreign_commits"]:
                 f.add("integrity", "FOREIGN_COMMITS", p_sync, "the server's own sync saw commits in the report branch "
-                      "that its clone did not make")
+                      "that its clone did not make (harmless once right after the server's clone was re-created; "
+                      "otherwise somebody else pushes to the branch)")
             if sn["scan_blind"]:
                 f.add("server", "SCAN_BLIND", p_sync, "the server's secret scan knows 0 secret files (pattern rules "
                       "only): deploy/secret_files.local is empty")
@@ -2171,7 +2172,11 @@ def render_digest(A):
     sch = A.get("scheduler")
     fetch_bad = A["fetch"]["last_result"] not in ("ok", "absent")
     if b["state"] != "present":
-        if fetch_bad:
+        if ("integrity", "BRANCH_GONE") in by_code:
+            said.append("ветки %s больше нет, хотя этот клон уже видел отчёты" % SYNC_BRANCH)
+            cloud.append("не действовать по отчётам; показать владельцу флаги (`%s status`)" % tool)
+            owner.append("проверить, кто удалил ветку отчётов: при сомнении сменить доступы к репозиторию")
+        elif fetch_bad:
             said.append("ветку %s получить не удалось (%s): есть ли отчёты, неизвестно" % (SYNC_BRANCH,
                                                                                          A["fetch"]["last_result"]))
             cloud.append("повторить `%s fetch` позже; если ошибка доступа — сказать владельцу" % tool)

@@ -380,8 +380,13 @@ class Missing(Base):
         sb = self.sb
         sb.git("remote", "set-url", "origin", os.path.join(sb.tmp, "nowhere.git"))
         r = sb.tool("fetch")
-        self.assertIn(r[0], (7,), r)
+        self.assertRc(r, 7)
         self.assertNotIn("Traceback", r[2])
+        rc, doc, _, _ = sb.tool_json("digest")
+        self.assertEqual(rc, 7)
+        self.assertIn("FETCH_FAILED", self.codes(doc, "network"))
+        self.assertTrue(any("получить не удалось" in x for x in doc["server_said"]), doc["server_said"])
+        self.assertTrue(doc["broken"])
 
 
 class Genuine(Base):

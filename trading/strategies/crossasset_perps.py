@@ -108,7 +108,7 @@ def klines(paths):
     df = pd.concat(rows, ignore_index=True)
     ot = pd.to_numeric(df["open_time"])
     unit = np.where(ot > 1e14, "us", "ms")
-    idx = pd.DatetimeIndex([pd.Timestamp(int(v), unit=u, tz="UTC") for v, u in zip(ot, unit)])
+    idx = pd.DatetimeIndex([pd.Timestamp(int(v), unit=str(u), tz="UTC") for v, u in zip(ot, unit)])
     out = df[["open", "high", "low", "close", "volume", "quote_volume"]].astype(float)
     out.index = idx
     out = out[~out.index.duplicated(keep="last")].sort_index()
