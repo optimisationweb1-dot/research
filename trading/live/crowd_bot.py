@@ -18,6 +18,7 @@ import argparse
 import json
 import math
 import os
+import sys
 import time
 import urllib.request
 
@@ -31,25 +32,36 @@ LAG_MS = 6 * 60 * 1000
 BAR_MS = 4 * 3600 * 1000
 TAKER, MAKER, SLIP = 0.0005, 0.0002, 0.0002
 BINANCE = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
+RATIO_HISTORY_MS = 30 * 86400 * 1000 - 15 * 60 * 1000   # the endpoint serves the last 30 days only
+RATIO_PAGE = 500
+# The frozen backtest applied LAG to archive stamps that marked the START of each 5-minute window
+# (data.binance.vision as downloaded in September 2026). The REST endpoint stamps the END of the window
+# (checked 2026-12-07 over 30 days: REST timestamp = start stamp + 5 min). REST stamps are therefore moved
+# back by 5 minutes before LAG is applied, so that the bot reads the same snapshot as the backtest.
+# CROWD_RATIO_STAMP_SHIFT_MIN=0 in live/.env restores the old reading (a snapshot 5 minutes older).
+RATIO_STAMP_SHIFT_MS = 5 * 60 * 1000
 
 
 # ------------------------------------------------------------------ data
 
 def fetch_ratio(symbol, cache):
-    """5m global L/S account ratio for the last ~30 days, cached incrementally {ts_ms: ratio}."""
+    """5m global L/S account ratio for the last ~30 days, cached incrementally {ts_ms: ratio}.
+
+    The endpoint (observed 2026-12-07) answers HTTP 400 code -1130 when startTime is 30 days old or
+    older, and always returns the LATEST `limit` rows of the requested range. The history is therefore
+    paged with explicit startTime/endTime windows of at most RATIO_PAGE five-minute rows; an empty
+    window (gap in Binance data) does not stop the paging."""
     now = int(time.time() * 1000)
-    start = max([int(k) for k in cache] + [now - 31 * 86400 * 1000]) + 1
+    start = max([int(k) for k in cache] + [now - RATIO_HISTORY_MS]) + 1
+    step = RATIO_PAGE * 5 * 60 * 1000
     while start < now - 5 * 60 * 1000:
-        url = f"{BINANCE}?symbol={symbol}USDT&period=5m&limit=500&startTime={start}"
+        end = min(start + step - 1, now)
+        url = f"{BINANCE}?symbol={symbol}USDT&period=5m&limit={RATIO_PAGE}&startTime={start}&endTime={end}"
         with urllib.request.urlopen(url, timeout=30) as r:
             rows = json.load(r)
-        if not rows:
-            break
         for x in rows:
             cache[str(int(x["timestamp"]))] = float(x["longShortRatio"])
-        start = int(rows[-1]["timestamp"]) + 1
-        if len(rows) < 500:
-            break
+        start = end + 1
     cutoff = now - 40 * 86400 * 1000
     return {k: v for k, v in cache.items() if int(k) >= cutoff}
 
@@ -172,9 +184,10 @@ def run(symbols):
         "equity": float(os.environ.get("PAPER_EQUITY", "1000")), "positions": {}, "pending": {}, "last_bar": {},
         "ratio_cache": {}}
     risk_pct = float(os.environ.get("CROWD_RISK_PCT", "0.25"))
+    shift = int(float(os.environ.get("CROWD_RATIO_STAMP_SHIFT_MIN", RATIO_STAMP_SHIFT_MS / 60000)) * 60000)
     ex = make_exchange(keys=False)
     ex.load_markets()
-    msgs = []
+    msgs, failed = [], 0
     for base in symbols:
         sym = f"{base}/USDT:USDT"
         try:
@@ -182,28 +195,47 @@ def run(symbols):
             rows = ex.fetch_ohlcv(sym, "4h", limit=400)
         except Exception as e:
             msgs.append(f"{base} data error: {e}")
+            failed += 1
             continue
         now_ms = int(time.time() * 1000)
-        closed = [r for r in rows if r[0] + BAR_MS <= now_ms]
-        forming = [r for r in rows if r[0] + BAR_MS > now_ms]
-        t = np.array([r[0] for r in closed], dtype=np.int64)
-        o, h, l, c = (np.array([r[i] for r in closed], float) for i in (1, 2, 3, 4))
-        cache = st["ratio_cache"][base]
-        ts_sorted = np.array(sorted(int(k) for k in cache), dtype=np.int64)
-        vals = np.array([cache[str(k)] for k in ts_sorted], float)
-        x = np.array([ratio_at(ts_sorted, vals, ti + BAR_MS) for ti in t])
-        sig, stop, tgt = signals(o, h, l, c, x)
-        last = st["last_bar"].get(base, int(t[-2]) if len(t) > 1 else 0)
-        forming_open = (forming[0][0], forming[0][1]) if forming else None
-        process_symbol(st, base, t, o, h, l, c, sig, stop, tgt, last, forming_open, risk_pct, msgs)
-        pnow = roll_pct(np.log(np.where(x > 0, x, np.nan)))[-1] if len(x) else float("nan")
-        msgs.append(f"{base}: crowd pct {pnow:.2f}" if np.isfinite(pnow) else f"{base}: crowd pct n/a")
+        try:
+            closed = [r for r in rows if r[0] + BAR_MS <= now_ms]
+            forming = [r for r in rows if r[0] + BAR_MS > now_ms]
+            t = np.array([r[0] for r in closed], dtype=np.int64)
+            o, h, l, c = (np.array([r[i] for r in closed], float) for i in (1, 2, 3, 4))
+            cache = st["ratio_cache"][base]
+            keys = sorted(int(k) for k in cache)
+            ts_sorted = np.array(keys, dtype=np.int64) - shift      # window-start stamps, as in the backtest
+            vals = np.array([cache[str(k)] for k in keys], float)
+            x = np.array([ratio_at(ts_sorted, vals, ti + BAR_MS) for ti in t])
+            sig, stop, tgt = signals(o, h, l, c, x)
+            last = st["last_bar"].get(base, int(t[-2]) if len(t) > 1 else 0)
+            forming_open = (forming[0][0], forming[0][1]) if forming else None
+            process_symbol(st, base, t, o, h, l, c, sig, stop, tgt, last, forming_open, risk_pct, msgs)
+            pnow = roll_pct(np.log(np.where(x > 0, x, np.nan)))[-1] if len(x) else float("nan")
+            msgs.append(f"{base}: crowd pct {pnow:.2f}" if np.isfinite(pnow) else f"{base}: crowd pct n/a")
+            # data-quality warnings (signals are not changed): stale snapshot / short history
+            if len(ts_sorted) and len(t):
+                age_min = (t[-1] + BAR_MS - LAG_MS - ts_sorted[np.searchsorted(ts_sorted, t[-1] + BAR_MS - LAG_MS, side="right") - 1]) / 60000
+                span_d = (ts_sorted[-1] - ts_sorted[0]) / 86400000
+                if age_min > 30:
+                    msgs.append(f"{base}: WARNING ratio snapshot is {age_min:.0f} min old (gap in Binance data)")
+                if span_d < 29:
+                    msgs.append(f"{base}: WARNING ratio history {span_d:.1f}d < 30d - percentile window incomplete")
+                behind_min = (now_ms - keys[-1]) / 60000   # end-stamped feed: 0..5 min; start-stamped: 5..10 min
+                if shift and 5.5 <= behind_min < 10:
+                    msgs.append(f"{base}: WARNING newest ratio stamp is {behind_min:.1f} min old - if this repeats on every run, "
+                                f"Binance stamps window STARTS again: set CROWD_RATIO_STAMP_SHIFT_MIN=0")
+        except Exception as e:   # one symbol must not stop the others or the state save
+            msgs.append(f"{base} error: {type(e).__name__}: {e}")
+            failed += 1
     json.dump(st, open(st_path + ".tmp", "w"), default=float)
     os.replace(st_path + ".tmp", st_path)
     msgs.insert(0, f"[crowd paper] equity {st['equity']:.2f}, open {len(st['positions'])}")
     text = "\n".join(msgs)
     log(text)
     telegram("Crowd 4h bot\n" + text)
+    return failed
 
 
 def main():
@@ -211,7 +243,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--symbols", nargs="+", default=SYMBOLS)
     a = ap.parse_args()
-    run(a.symbols)
+    failed = run(a.symbols)
+    if failed:   # no data for a symbol (HTTP 400/451, exchange down): non-zero exit, visible to cron/the scheduler
+        sys.exit(3)
 
 
 if __name__ == "__main__":

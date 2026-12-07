@@ -1,0 +1,481 @@
+Revised version of results/replay_bot_patches.diff (review 2026-12-07, results/review_live_tools.md, section 3).
+Identical to the original except one hunk in the reconcile branch of tsmom_bot.run(): fetch_ticker no longer
+aborts the run, and the state is saved right after each journalled exchange stop (no duplicate journal row).
+Found by replaying the bots against a simulated exchange (trading/live/replay.py); every hunk has a
+test in trading/live/test_replay.py that fails on the current files and passes on the patched copy:
+    cd trading && python3 -m live.test_replay
+Apply from the repository root:   patch -p1 < trading/results/review_live_tools_bot_patches.diff
+Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия кода ботов".
+
+--- a/trading/live/tsmom_bot.py
++++ b/trading/live/tsmom_bot.py
+@@ -23,6 +23,7 @@
+ import json
+ import math
+ import os
++import re
+ import sys
+ import time
+ import urllib.parse
+@@ -48,6 +49,7 @@
+             line = line.strip()
+             if line and not line.startswith("#") and "=" in line:
+                 k, v = line.split("=", 1)
++                v = re.split(r"\s+#", v, maxsplit=1)[0]   # NAME=value   # inline comment (as in .env.example)
+                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+ 
+ 
+@@ -147,6 +149,15 @@
+         self.st["paper_cash"] += pnl
+         return fill, pnl
+ 
++    def recover(self, symbol, side, qty, price, stop):
++        return None
++
++    def stop_state(self, pos):
++        return None
++
++    def ensure_stop(self, pos):
++        return None
++
+     def stopped(self, pos, sig):
+         """Paper stop check on the closed candle's high/low since entry."""
+         if pos["side"] == "long" and sig["low"] <= pos["stop"]:
+@@ -186,12 +197,75 @@
+         o = self.ex.create_order(symbol, "market", "buy" if side == "long" else "sell", qty, None, self._params())
+         entry = float(o.get("average") or 0)
+         if not entry:
+-            time.sleep(1)
+-            o = self.ex.fetch_order(o["id"], symbol)
+-            entry = float(o.get("average") or price)
+-        so = self.ex.create_order(symbol, "market", "sell" if side == "long" else "buy", qty, None,
+-                                  self._params({"stopLossPrice": stop, "reduceOnly": True}))
+-        return {"entry": entry, "stop_order": so["id"]}
++            try:   # the position is already open here: nothing below may raise before the stop is placed
++                time.sleep(1)
++                entry = float(self.ex.fetch_order(o["id"], symbol).get("average") or 0)
++            except Exception as e:
++                log(f"{symbol} fetch_order warning: {e}")
++        return self._protect(symbol, side, qty, entry or price, stop)
++
++    def _place_stop(self, symbol, side, qty, stop, tries=3):
++        """STOP_MARKET reduce-only. Returns (order id, None) or (None, last error)."""
++        err = None
++        for k in range(tries):
++            try:
++                so = self.ex.create_order(symbol, "market", "sell" if side == "long" else "buy", qty, None,
++                                          self._params({"stopLossPrice": stop, "reduceOnly": True}))
++                return so["id"], None
++            except Exception as e:
++                err = e
++                time.sleep(2 * (k + 1))
++        return None, err
++
++    def _protect(self, symbol, side, qty, entry, stop):
++        """Place the stop for a position that is already open. If the exchange keeps refusing the stop,
++        close the position at market; if even that fails, report it as naked (the caller keeps it in the
++        state, alerts, and ensure_stop() retries on every run)."""
++        sid, err = self._place_stop(symbol, side, qty, stop)
++        res = {"entry": entry, "stop_order": sid}
++        if sid is None:
++            try:
++                self.ex.create_order(symbol, "market", "sell" if side == "long" else "buy", qty, None,
++                                     self._params({"reduceOnly": True}))
++                res["aborted"] = f"stop order failed ({err}); position closed at market"
++            except Exception as e:
++                res["naked"] = f"stop order failed ({err}); emergency close failed ({e})"
++        return res
++
++    def recover(self, symbol, side, qty, price, stop):
++        """The entry order raised (timeout?). If the position exists anyway, protect and adopt it."""
++        time.sleep(2)
++        p = self.exchange_positions().get(symbol)
++        if not p:
++            return None
++        res = self._protect(symbol, side, p["qty"], p["entry"] or price, stop)
++        res["qty"] = p["qty"]
++        return res
++
++    def stop_state(self, pos):
++        """{'status': 'open'|'closed'|'canceled', 'average': fill or None} of the stop order, None if unknown."""
++        if not pos.get("stop_order"):
++            return None
++        try:
++            o = self.ex.fetch_order(pos["stop_order"], pos["symbol"])
++        except Exception:
++            return None
++        status = str(o.get("status") or "").lower()
++        if status not in ("open", "closed", "canceled", "cancelled", "expired", "rejected"):
++            return None
++        return {"status": "canceled" if status in ("cancelled", "expired", "rejected") else status,
++                "average": float(o.get("average") or 0) or None}
++
++    def ensure_stop(self, pos):
++        """Re-place the stop of an open position when it is missing or was cancelled. Message or None."""
++        s = self.stop_state(pos)
++        if pos.get("stop_order") and (s is None or s["status"] != "canceled"):
++            return None
++        sid, err = self._place_stop(pos["symbol"], pos["side"], pos["qty"], pos["stop"], tries=1)
++        pos["stop_order"] = sid
++        if sid:
++            return f"ALERT {pos['symbol']}: stop order was missing - placed again at {pos['stop']}"
++        return f"ALERT {pos['symbol']}: NAKED POSITION, stop order cannot be placed ({err}) - act manually"
+ 
+     def close(self, pos, price):
+         sym = pos["symbol"]
+@@ -202,12 +276,22 @@
+                 log(f"{sym} cancel stop warning: {e}")
+         o = self.ex.create_order(sym, "market", "sell" if pos["side"] == "long" else "buy", pos["qty"], None,
+                                  self._params({"reduceOnly": True}))
+-        fill = float(o.get("average") or 0) or price
++        fill = float(o.get("average") or 0)
++        if not fill:   # BingX answers without avgPrice: ask for the real fill, as open() does
++            try:
++                time.sleep(1)
++                fill = float(self.ex.fetch_order(o["id"], sym).get("average") or 0)
++            except Exception as e:
++                log(f"{sym} fetch_order warning: {e}")
++        fill = fill or price
+         d = 1 if pos["side"] == "long" else -1
+         return fill, d * (fill - pos["entry"]) * pos["qty"]
+ 
+     def stopped(self, pos, sig):
+-        return False  # live: the exchange stop decides; detected via reconciliation
++        if pos.get("stop_order"):
++            return False  # live: the exchange stop decides; detected via reconciliation
++        # no stop order on the exchange (placement failed): act on the closed candle like the paper broker
++        return sig["low"] <= pos["stop"] if pos["side"] == "long" else sig["high"] >= pos["stop"]
+ 
+ 
+ # ------------------------------------------------------------------ main loop
+@@ -233,23 +317,59 @@
+     halted = os.path.exists(os.path.join(STATE_DIR, "STOP")) or equity < st["peak"] * (1 - dd_halt_pct / 100)
+     msgs = [f"[{mode}] equity {equity:.2f} USDT, peak {st['peak']:.2f}" + (" | NEW ENTRIES HALTED" if halted else "")]
+ 
++    if mode == "live":
++        try:
++            pm = ex.fetch_position_mode()
++            if pm.get("hedged") is not None and bool(pm["hedged"]) != bool(hedged):
++                msgs.append(f"WARNING position mode on the exchange is {'hedge' if pm['hedged'] else 'one-way'} but "
++                            f"HEDGE_MODE={int(bool(hedged))}: orders will be rejected - fix live/.env")
++        except Exception:
++            pass
++
+     # 1) reconcile with exchange (live): positions closed by the exchange stop
+     live_pos = broker.exchange_positions()
++    blocked = set()   # symbols whose exchange state contradicts the bot's state: no orders this run
+     if live_pos is not None:
+         for sym, pos in list(st["positions"].items()):
+             if sym not in live_pos:
+-                last = float(ex.fetch_ticker(sym)["last"])
++                so = broker.stop_state(pos)
++                if so and so["status"] == "open":
++                    # an empty/partial positions reply must not be booked as a stop-out (and re-entered)
++                    blocked.add(sym)
++                    msgs.append(f"WARNING {sym}: no position on the exchange but its stop order is still open - "
++                                f"state kept, nothing done; check the account (cancel the stop if you closed it)")
++                    continue
++                try:
++                    last = float(ex.fetch_ticker(sym)["last"])
++                except Exception as e:   # the price is informative only: a ticker error must not abort the run
++                    last = None
++                    msgs.append(f"{sym} ticker error: {e}")
+                 d = 1 if pos["side"] == "long" else -1
+-                pnl = d * (pos["stop"] - pos["entry"]) * pos["qty"]
+-                R = d * (pos["stop"] - pos["entry"]) / abs(pos["entry"] - pos["stop"])
+-                record_trade(mode, {**pos, "exit_time": now_utc().isoformat(), "exit": pos["stop"],
+-                                    "reason": "stop(exchange)", "pnl_est": round(pnl, 4), "R_est": round(R, 3),
++                if so and so["status"] == "closed":
++                    exit_px, reason = so["average"] or pos["stop"], "stop(exchange)"
++                elif so:   # stop order cancelled and no position: closed by hand, liquidated, ...
++                    exit_px, reason = last or pos["stop"], "closed_outside_bot"
++                else:      # stop order state unknown: assume it fired at its price (old behaviour)
++                    exit_px, reason = pos["stop"], "stop(exchange)"
++                pnl = d * (exit_px - pos["entry"]) * pos["qty"]
++                R = d * (exit_px - pos["entry"]) / abs(pos["entry"] - pos["stop"])
++                record_trade(mode, {**pos, "exit_time": now_utc().isoformat(), "exit": exit_px,
++                                    "reason": reason, "pnl_est": round(pnl, 4), "R_est": round(R, 3),
+                                     "last_price_seen": last})
+-                msgs.append(f"{sym} closed by exchange stop ~{pos['stop']} (R~{R:.2f})")
++                msgs.append(f"{sym} closed by exchange stop ~{exit_px:.6g} (R~{R:.2f})" if reason == "stop(exchange)"
++                            else f"WARNING {sym}: position closed outside the bot ~{exit_px:.6g} (R~{R:.2f})")
+                 del st["positions"][sym]
++                save_state(mode, st)   # the journal row is written: persist now, or a later crash books it twice
++            else:
++                note = broker.ensure_stop(pos)
++                if note:
++                    msgs.append(note)
+         for sym in live_pos:
+             if sym not in st["positions"]:
+-                msgs.append(f"WARNING {sym}: position on exchange not managed by the bot - left untouched")
++                blocked.add(sym)   # never trade on top of a position the bot does not track
++                msgs.append(f"WARNING {sym}: position on exchange not managed by the bot - left untouched, "
++                            f"no entries in this symbol")
++        save_state(mode, st)
+ 
+     open_risk = sum(abs(p["entry"] - p["stop"]) * p["qty"] for p in st["positions"].values())
+ 
+@@ -258,17 +378,27 @@
+         if sym not in ex.markets:
+             msgs.append(f"{sym} not listed - skipped")
+             continue
++        if sym in blocked:
++            continue
+         try:
+-            sig = signal_from_candles(closed_daily(ex, sym))
++            candles = closed_daily(ex, sym)
++            sig = signal_from_candles(candles)
++            if not sig or st["last_bar"].get(sym) == sig["bar"]:
++                continue  # no signal yet, or this closed candle was already processed
++            price = float(ex.fetch_ticker(sym)["last"])
+         except Exception as e:
+             msgs.append(f"{sym} data error: {e}")
+             continue
+-        if not sig:
+-            continue
+-        if st["last_bar"].get(sym) == sig["bar"]:
+-            continue  # this closed candle was already processed
++        prev_bar = st["last_bar"].get(sym)
++        if prev_bar is not None and sig["bar"] - prev_bar > 86400000:
++            # runs were missed: the candle-based stop check must see every candle since the last processed one
++            missed = [r for r in candles if r[0] > prev_bar]
++            sig["high"], sig["low"] = max(r[2] for r in missed), min(r[3] for r in missed)
++        late_h = (now_utc().timestamp() * 1000 - sig["bar"]) / 3600000 - 24
++        if late_h > 3 and not any(m.startswith("WARNING late run") for m in msgs):
++            msgs.append(f"WARNING late run: the daily candle closed {late_h:.1f}h ago (cron must run at 00:07 UTC - "
++                        f"check the server/cron time zone or downtime)")
+         pos = st["positions"].get(sym)
+-        price = float(ex.fetch_ticker(sym)["last"])
+ 
+         # 2) exits: paper stop on the closed candle, then signal exit / time exit
+         if pos:
+@@ -280,7 +410,11 @@
+             elif (sig["bar"] - pos["entry_bar"]) / 86400000 >= MAX_DAYS:
+                 reason, exit_ref = "max_days", price
+             if reason:
+-                fill, pnl = broker.close(pos, exit_ref)
++                try:
++                    fill, pnl = broker.close(pos, exit_ref)
++                except Exception as e:   # keep the position and last_bar: the next run tries again
++                    msgs.append(f"ERROR {sym}: exit ({reason}) failed: {type(e).__name__}: {e}")
++                    continue
+                 d = 1 if pos["side"] == "long" else -1
+                 R = d * (fill - pos["entry"]) / abs(pos["entry"] - pos["stop"])
+                 record_trade(mode, {**pos, "exit_time": now_utc().isoformat(), "exit": fill, "reason": reason,
+@@ -288,6 +422,7 @@
+                 msgs.append(f"EXIT {sym} {pos['side']} @ {fill:.6g} ({reason}) R={R:.2f} pnl={pnl:.2f}")
+                 open_risk -= abs(pos["entry"] - pos["stop"]) * pos["qty"]
+                 del st["positions"][sym]
++                save_state(mode, st)   # the exit is done and journalled: persist it before the entry can fail
+                 pos = None
+ 
+         # 3) entries
+@@ -300,7 +435,10 @@
+                     msgs.append(f"{sym} {side}: price already beyond stop - skipped")
+                 else:
+                     risk_usd = equity * risk_pct / 100
+-                    qty = float(ex.amount_to_precision(sym, risk_usd / abs(price - stop)))
++                    try:
++                        qty = float(ex.amount_to_precision(sym, risk_usd / abs(price - stop)))
++                    except ccxt.InvalidOrder:   # ccxt raises when the size rounds down to zero lots
++                        qty = 0.0
+                     mk = ex.markets[sym]
+                     min_qty = mk["limits"]["amount"]["min"] or 0
+                     min_cost = mk["limits"]["cost"]["min"] or 0
+@@ -310,11 +448,31 @@
+                         msgs.append(f"{sym} {side}: portfolio risk cap {max_open_risk_pct}% reached - skipped")
+                     else:
+                         stop = float(ex.price_to_precision(sym, stop))
+-                        res = broker.open(sym, side, qty, price, stop)
++                        try:
++                            res = broker.open(sym, side, qty, price, stop)
++                        except Exception as e:
++                            # unknown outcome (timeout?): look for the position before giving up
++                            try:
++                                res = broker.recover(sym, side, qty, price, stop)
++                            except Exception as e2:
++                                res = None
++                                msgs.append(f"ERROR {sym}: cannot verify the entry ({type(e2).__name__}: {e2})")
++                            if res is None:
++                                msgs.append(f"ERROR {sym} {side}: entry failed: {type(e).__name__}: {e}")
++                                continue   # last_bar not advanced: the next run tries again
++                        qty = res.get("qty", qty)
++                        if res.get("aborted"):
++                            msgs.append(f"ALERT {sym} {side}: {res['aborted']} - no position")
++                            st["last_bar"][sym] = sig["bar"]
++                            save_state(mode, st)
++                            continue
+                         st["positions"][sym] = {"symbol": sym, "side": side, "qty": qty, "entry": res["entry"],
+                                                 "stop": stop, "stop_order": res["stop_order"],
+                                                 "entry_time": now_utc().isoformat(), "entry_bar": sig["bar"],
+                                                 "z_entry": round(sig["z"], 3), "risk_usd": round(risk_usd, 4)}
++                        save_state(mode, st)
++                        if res.get("naked"):
++                            msgs.append(f"ALERT {sym}: NAKED POSITION - {res['naked']} - act manually")
+                         open_risk += abs(res["entry"] - stop) * qty
+                         msgs.append(f"ENTRY {sym} {side} qty={qty} @ {res['entry']:.6g} stop={stop} "
+                                     f"({100 * sig['stop_dist']:.1f}%) z={sig['z']:.2f} risk=${risk_usd:.2f}")
+@@ -327,6 +485,7 @@
+     text = "\n".join(m for m in msgs if m)
+     log(text)
+     telegram("TSMOM bot\n" + text)
++    return sum(1 for m in msgs if " data error: " in m or m.startswith("ERROR"))
+ 
+ 
+ def check():
+@@ -365,7 +524,14 @@
+         return check()
+     if a.mode == "live" and os.environ.get("LIVE_CONFIRM") != "YES":
+         sys.exit("live mode requires LIVE_CONFIRM=YES in live/.env")
+-    run(a.mode, a.symbols, a.risk, a.max_open_risk, a.dd_halt, a.leverage, a.hedged)
++    try:
++        errors = run(a.mode, a.symbols, a.risk, a.max_open_risk, a.dd_halt, a.leverage, a.hedged)
++    except Exception as e:   # the summary message is sent at the end of run(): without this a crash is silent
++        log(f"CRASH [{a.mode}] {type(e).__name__}: {e}")
++        telegram(f"TSMOM bot CRASHED [{a.mode}]\n{type(e).__name__}: {e}"[:1500])
++        raise
++    if errors:   # a symbol was not processed: non-zero exit so that cron/the scheduler retries (re-runs are idempotent)
++        sys.exit(3)
+ 
+ 
+ if __name__ == "__main__":
+--- a/trading/live/crowd_bot.py
++++ b/trading/live/crowd_bot.py
+@@ -18,6 +18,7 @@
+ import json
+ import math
+ import os
++import sys
+ import time
+ import urllib.request
+ 
+@@ -31,25 +32,36 @@
+ BAR_MS = 4 * 3600 * 1000
+ TAKER, MAKER, SLIP = 0.0005, 0.0002, 0.0002
+ BINANCE = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
++RATIO_HISTORY_MS = 30 * 86400 * 1000 - 15 * 60 * 1000   # the endpoint serves the last 30 days only
++RATIO_PAGE = 500
++# The frozen backtest applied LAG to archive stamps that marked the START of each 5-minute window
++# (data.binance.vision as downloaded in September 2026). The REST endpoint stamps the END of the window
++# (checked 2026-12-07 over 30 days: REST timestamp = start stamp + 5 min). REST stamps are therefore moved
++# back by 5 minutes before LAG is applied, so that the bot reads the same snapshot as the backtest.
++# CROWD_RATIO_STAMP_SHIFT_MIN=0 in live/.env restores the old reading (a snapshot 5 minutes older).
++RATIO_STAMP_SHIFT_MS = 5 * 60 * 1000
+ 
+ 
+ # ------------------------------------------------------------------ data
+ 
+ def fetch_ratio(symbol, cache):
+-    """5m global L/S account ratio for the last ~30 days, cached incrementally {ts_ms: ratio}."""
++    """5m global L/S account ratio for the last ~30 days, cached incrementally {ts_ms: ratio}.
++
++    The endpoint (observed 2026-12-07) answers HTTP 400 code -1130 when startTime is 30 days old or
++    older, and always returns the LATEST `limit` rows of the requested range. The history is therefore
++    paged with explicit startTime/endTime windows of at most RATIO_PAGE five-minute rows; an empty
++    window (gap in Binance data) does not stop the paging."""
+     now = int(time.time() * 1000)
+-    start = max([int(k) for k in cache] + [now - 31 * 86400 * 1000]) + 1
++    start = max([int(k) for k in cache] + [now - RATIO_HISTORY_MS]) + 1
++    step = RATIO_PAGE * 5 * 60 * 1000
+     while start < now - 5 * 60 * 1000:
+-        url = f"{BINANCE}?symbol={symbol}USDT&period=5m&limit=500&startTime={start}"
++        end = min(start + step - 1, now)
++        url = f"{BINANCE}?symbol={symbol}USDT&period=5m&limit={RATIO_PAGE}&startTime={start}&endTime={end}"
+         with urllib.request.urlopen(url, timeout=30) as r:
+             rows = json.load(r)
+-        if not rows:
+-            break
+         for x in rows:
+             cache[str(int(x["timestamp"]))] = float(x["longShortRatio"])
+-        start = int(rows[-1]["timestamp"]) + 1
+-        if len(rows) < 500:
+-            break
++        start = end + 1
+     cutoff = now - 40 * 86400 * 1000
+     return {k: v for k, v in cache.items() if int(k) >= cutoff}
+ 
+@@ -172,9 +184,10 @@
+         "equity": float(os.environ.get("PAPER_EQUITY", "1000")), "positions": {}, "pending": {}, "last_bar": {},
+         "ratio_cache": {}}
+     risk_pct = float(os.environ.get("CROWD_RISK_PCT", "0.25"))
++    shift = int(float(os.environ.get("CROWD_RATIO_STAMP_SHIFT_MIN", RATIO_STAMP_SHIFT_MS / 60000)) * 60000)
+     ex = make_exchange(keys=False)
+     ex.load_markets()
+-    msgs = []
++    msgs, failed = [], 0
+     for base in symbols:
+         sym = f"{base}/USDT:USDT"
+         try:
+@@ -182,28 +195,47 @@
+             rows = ex.fetch_ohlcv(sym, "4h", limit=400)
+         except Exception as e:
+             msgs.append(f"{base} data error: {e}")
++            failed += 1
+             continue
+         now_ms = int(time.time() * 1000)
+-        closed = [r for r in rows if r[0] + BAR_MS <= now_ms]
+-        forming = [r for r in rows if r[0] + BAR_MS > now_ms]
+-        t = np.array([r[0] for r in closed], dtype=np.int64)
+-        o, h, l, c = (np.array([r[i] for r in closed], float) for i in (1, 2, 3, 4))
+-        cache = st["ratio_cache"][base]
+-        ts_sorted = np.array(sorted(int(k) for k in cache), dtype=np.int64)
+-        vals = np.array([cache[str(k)] for k in ts_sorted], float)
+-        x = np.array([ratio_at(ts_sorted, vals, ti + BAR_MS) for ti in t])
+-        sig, stop, tgt = signals(o, h, l, c, x)
+-        last = st["last_bar"].get(base, int(t[-2]) if len(t) > 1 else 0)
+-        forming_open = (forming[0][0], forming[0][1]) if forming else None
+-        process_symbol(st, base, t, o, h, l, c, sig, stop, tgt, last, forming_open, risk_pct, msgs)
+-        pnow = roll_pct(np.log(np.where(x > 0, x, np.nan)))[-1] if len(x) else float("nan")
+-        msgs.append(f"{base}: crowd pct {pnow:.2f}" if np.isfinite(pnow) else f"{base}: crowd pct n/a")
++        try:
++            closed = [r for r in rows if r[0] + BAR_MS <= now_ms]
++            forming = [r for r in rows if r[0] + BAR_MS > now_ms]
++            t = np.array([r[0] for r in closed], dtype=np.int64)
++            o, h, l, c = (np.array([r[i] for r in closed], float) for i in (1, 2, 3, 4))
++            cache = st["ratio_cache"][base]
++            keys = sorted(int(k) for k in cache)
++            ts_sorted = np.array(keys, dtype=np.int64) - shift      # window-start stamps, as in the backtest
++            vals = np.array([cache[str(k)] for k in keys], float)
++            x = np.array([ratio_at(ts_sorted, vals, ti + BAR_MS) for ti in t])
++            sig, stop, tgt = signals(o, h, l, c, x)
++            last = st["last_bar"].get(base, int(t[-2]) if len(t) > 1 else 0)
++            forming_open = (forming[0][0], forming[0][1]) if forming else None
++            process_symbol(st, base, t, o, h, l, c, sig, stop, tgt, last, forming_open, risk_pct, msgs)
++            pnow = roll_pct(np.log(np.where(x > 0, x, np.nan)))[-1] if len(x) else float("nan")
++            msgs.append(f"{base}: crowd pct {pnow:.2f}" if np.isfinite(pnow) else f"{base}: crowd pct n/a")
++            # data-quality warnings (signals are not changed): stale snapshot / short history
++            if len(ts_sorted) and len(t):
++                age_min = (t[-1] + BAR_MS - LAG_MS - ts_sorted[np.searchsorted(ts_sorted, t[-1] + BAR_MS - LAG_MS, side="right") - 1]) / 60000
++                span_d = (ts_sorted[-1] - ts_sorted[0]) / 86400000
++                if age_min > 30:
++                    msgs.append(f"{base}: WARNING ratio snapshot is {age_min:.0f} min old (gap in Binance data)")
++                if span_d < 29:
++                    msgs.append(f"{base}: WARNING ratio history {span_d:.1f}d < 30d - percentile window incomplete")
++                behind_min = (now_ms - keys[-1]) / 60000   # end-stamped feed: 0..5 min; start-stamped: 5..10 min
++                if shift and 5.5 <= behind_min < 10:
++                    msgs.append(f"{base}: WARNING newest ratio stamp is {behind_min:.1f} min old - if this repeats on every run, "
++                                f"Binance stamps window STARTS again: set CROWD_RATIO_STAMP_SHIFT_MIN=0")
++        except Exception as e:   # one symbol must not stop the others or the state save
++            msgs.append(f"{base} error: {type(e).__name__}: {e}")
++            failed += 1
+     json.dump(st, open(st_path + ".tmp", "w"), default=float)
+     os.replace(st_path + ".tmp", st_path)
+     msgs.insert(0, f"[crowd paper] equity {st['equity']:.2f}, open {len(st['positions'])}")
+     text = "\n".join(msgs)
+     log(text)
+     telegram("Crowd 4h bot\n" + text)
++    return failed
+ 
+ 
+ def main():
+@@ -211,7 +243,9 @@
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--symbols", nargs="+", default=SYMBOLS)
+     a = ap.parse_args()
+-    run(a.symbols)
++    failed = run(a.symbols)
++    if failed:   # no data for a symbol (HTTP 400/451, exchange down): non-zero exit, visible to cron/the scheduler
++        sys.exit(3)
+ 
+ 
+ if __name__ == "__main__":

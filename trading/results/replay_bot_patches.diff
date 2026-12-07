@@ -1,8 +1,10 @@
-Proposed patches for trading/live/tsmom_bot.py and trading/live/crowd_bot.py (NOT applied).
+Revised version of results/replay_bot_patches.diff (review 2026-12-07, results/review_live_tools.md, section 3).
+Identical to the original except one hunk in the reconcile branch of tsmom_bot.run(): fetch_ticker no longer
+aborts the run, and the state is saved right after each journalled exchange stop (no duplicate journal row).
 Found by replaying the bots against a simulated exchange (trading/live/replay.py); every hunk has a
 test in trading/live/test_replay.py that fails on the current files and passes on the patched copy:
     cd trading && python3 -m live.test_replay
-Apply from the repository root:   patch -p1 < trading/results/replay_bot_patches.diff
+Apply from the repository root:   patch -p1 < trading/results/review_live_tools_bot_patches.diff
 Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия кода ботов".
 
 --- a/trading/live/tsmom_bot.py
@@ -146,7 +148,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
  
  # ------------------------------------------------------------------ main loop
-@@ -233,23 +317,54 @@
+@@ -233,23 +317,59 @@
      halted = os.path.exists(os.path.join(STATE_DIR, "STOP")) or equity < st["peak"] * (1 - dd_halt_pct / 100)
      msgs = [f"[{mode}] equity {equity:.2f} USDT, peak {st['peak']:.2f}" + (" | NEW ENTRIES HALTED" if halted else "")]
  
@@ -165,6 +167,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
      if live_pos is not None:
          for sym, pos in list(st["positions"].items()):
              if sym not in live_pos:
+-                last = float(ex.fetch_ticker(sym)["last"])
 +                so = broker.stop_state(pos)
 +                if so and so["status"] == "open":
 +                    # an empty/partial positions reply must not be booked as a stop-out (and re-entered)
@@ -172,7 +175,11 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
 +                    msgs.append(f"WARNING {sym}: no position on the exchange but its stop order is still open - "
 +                                f"state kept, nothing done; check the account (cancel the stop if you closed it)")
 +                    continue
-                 last = float(ex.fetch_ticker(sym)["last"])
++                try:
++                    last = float(ex.fetch_ticker(sym)["last"])
++                except Exception as e:   # the price is informative only: a ticker error must not abort the run
++                    last = None
++                    msgs.append(f"{sym} ticker error: {e}")
                  d = 1 if pos["side"] == "long" else -1
 -                pnl = d * (pos["stop"] - pos["entry"]) * pos["qty"]
 -                R = d * (pos["stop"] - pos["entry"]) / abs(pos["entry"] - pos["stop"])
@@ -181,7 +188,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
 +                if so and so["status"] == "closed":
 +                    exit_px, reason = so["average"] or pos["stop"], "stop(exchange)"
 +                elif so:   # stop order cancelled and no position: closed by hand, liquidated, ...
-+                    exit_px, reason = last, "closed_outside_bot"
++                    exit_px, reason = last or pos["stop"], "closed_outside_bot"
 +                else:      # stop order state unknown: assume it fired at its price (old behaviour)
 +                    exit_px, reason = pos["stop"], "stop(exchange)"
 +                pnl = d * (exit_px - pos["entry"]) * pos["qty"]
@@ -193,6 +200,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
 +                msgs.append(f"{sym} closed by exchange stop ~{exit_px:.6g} (R~{R:.2f})" if reason == "stop(exchange)"
 +                            else f"WARNING {sym}: position closed outside the bot ~{exit_px:.6g} (R~{R:.2f})")
                  del st["positions"][sym]
++                save_state(mode, st)   # the journal row is written: persist now, or a later crash books it twice
 +            else:
 +                note = broker.ensure_stop(pos)
 +                if note:
@@ -207,7 +215,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
      open_risk = sum(abs(p["entry"] - p["stop"]) * p["qty"] for p in st["positions"].values())
  
-@@ -258,17 +373,27 @@
+@@ -258,17 +378,27 @@
          if sym not in ex.markets:
              msgs.append(f"{sym} not listed - skipped")
              continue
@@ -241,7 +249,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
          # 2) exits: paper stop on the closed candle, then signal exit / time exit
          if pos:
-@@ -280,7 +405,11 @@
+@@ -280,7 +410,11 @@
              elif (sig["bar"] - pos["entry_bar"]) / 86400000 >= MAX_DAYS:
                  reason, exit_ref = "max_days", price
              if reason:
@@ -254,7 +262,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                  d = 1 if pos["side"] == "long" else -1
                  R = d * (fill - pos["entry"]) / abs(pos["entry"] - pos["stop"])
                  record_trade(mode, {**pos, "exit_time": now_utc().isoformat(), "exit": fill, "reason": reason,
-@@ -288,6 +417,7 @@
+@@ -288,6 +422,7 @@
                  msgs.append(f"EXIT {sym} {pos['side']} @ {fill:.6g} ({reason}) R={R:.2f} pnl={pnl:.2f}")
                  open_risk -= abs(pos["entry"] - pos["stop"]) * pos["qty"]
                  del st["positions"][sym]
@@ -262,7 +270,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                  pos = None
  
          # 3) entries
-@@ -300,7 +430,10 @@
+@@ -300,7 +435,10 @@
                      msgs.append(f"{sym} {side}: price already beyond stop - skipped")
                  else:
                      risk_usd = equity * risk_pct / 100
@@ -274,7 +282,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                      mk = ex.markets[sym]
                      min_qty = mk["limits"]["amount"]["min"] or 0
                      min_cost = mk["limits"]["cost"]["min"] or 0
-@@ -310,11 +443,31 @@
+@@ -310,11 +448,31 @@
                          msgs.append(f"{sym} {side}: portfolio risk cap {max_open_risk_pct}% reached - skipped")
                      else:
                          stop = float(ex.price_to_precision(sym, stop))
@@ -307,7 +315,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                          open_risk += abs(res["entry"] - stop) * qty
                          msgs.append(f"ENTRY {sym} {side} qty={qty} @ {res['entry']:.6g} stop={stop} "
                                      f"({100 * sig['stop_dist']:.1f}%) z={sig['z']:.2f} risk=${risk_usd:.2f}")
-@@ -327,6 +480,7 @@
+@@ -327,6 +485,7 @@
      text = "\n".join(m for m in msgs if m)
      log(text)
      telegram("TSMOM bot\n" + text)
@@ -315,7 +323,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
  
  def check():
-@@ -365,7 +519,14 @@
+@@ -365,7 +524,14 @@
          return check()
      if a.mode == "live" and os.environ.get("LIVE_CONFIRM") != "YES":
          sys.exit("live mode requires LIVE_CONFIRM=YES in live/.env")
