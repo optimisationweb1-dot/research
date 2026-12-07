@@ -49,10 +49,12 @@ SECRET_NAME_PATTERNS = [
     "credentials*", "*credential*", "*secret*", "*.local", "*.local.*", "*.salt", "authorized_keys*",
     "known_hosts*", "*token*", "*apikey*", "*api_key*", "*api-key*", "*passw*", "*passphrase*", "*cookie*",
     "wallet.dat", "*.wallet", "keystore*", "*mnemonic*", "*seed_phrase*", "*seedphrase*", "*.bash_history", "*_history", "shadow",
-    "*privkey*", "*private_key*", "*private-key*", "*keyfile*",
+    "*privkey*", "*private_key*", "*private-key*", "*keyfile*", "salt", "*.salt.*",
 ]
+# zhao_raw: the private working copies of the old bot's journals and logs (deploy/ZHAO_AUDIT.md);
+# .zhao_fetch: the salt of the order-id hashes (deploy/zhao_fetch_history.py). Neither is for an unattended run.
 SECRET_DIR_PARTS = {".git", ".ssh", ".gnupg", ".aws", ".claude", ".config", ".docker", ".kube", ".azure",
-                    ".gcloud", ".password-store", "inbox_agent"}
+                    ".gcloud", ".password-store", "inbox_agent", "zhao_raw", ".zhao_fetch"}
 T_REL = "trading"
 STATE_REL = os.path.join("trading", "live", "state")
 OUTBOX_REL = os.path.join("trading", "live", "state", "outbox")
@@ -401,10 +403,14 @@ GIT_SUMMARY = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-stat
 GIT_STATUS_FLAGS = {"-s", "--short", "-b", "--branch", "--porcelain", "--porcelain=v1",
                     "--untracked-files=no", "--untracked-files=normal", "--untracked-files=all", "-uno", "-unormal",
                     "-uall", "--ignored", "--no-renames", "--ahead-behind", "--no-ahead-behind", "--long"}
-GIT_FETCH_FLAGS = {"--prune", "--quiet", "-q", "--tags", "--no-tags", "--dry-run"}
+GIT_FETCH_FLAGS = {"--prune", "--quiet", "-q", "--no-tags", "--dry-run"}
 GIT_BRANCH_FLAGS = {"-a", "-r", "-v", "-vv", "--list", "--show-current", "--all", "--remotes", "--no-color"}
 GIT_REVPARSE_FLAGS = {"--short", "--abbrev-ref", "--verify", "-q", "--quiet", "--is-inside-work-tree",
                       "--show-prefix", "--symbolic-full-name"}
+
+
+HEAD_REV_RE = re.compile(r"^HEAD(?:[~^][0-9]{0,3})*\Z")
+INBOX_PATH_RE = re.compile(r"(?:^|/)deploy/inbox(?:/|\Z)")
 
 
 def git_rev(c, tok):
@@ -414,6 +420,10 @@ def git_rev(c, tok):
         rev, path = m.group(1), m.group(2)
         if ".." in path.split("/"):
             raise Deny("parent-directory hop in a git path")
+        if INBOX_PATH_RE.search(os.path.normpath(path).replace(os.sep, "/")) and not HEAD_REV_RE.match(rev):
+            # a task on the remote branch can be written by anybody who can push; the tasks of an unattended run
+            # are the files of this checkout (they came with an update that a person approved)
+            raise Deny("task files are read from this checkout only (deploy/inbox/...), not from another branch")
         why = parts_problem(path.replace("/", os.sep))
         if why:
             raise Deny("%s in a git path" % why)
@@ -439,7 +449,7 @@ def git_pathspec(c, tok):
 def git_show_like(c, sub, args):
     """log / show / diff: read the object database only."""
     revs, summary, after_dd, n_paths = 0, False, False, 0
-    commits, quiet, paths = 0, False, []
+    commits, quiet, paths, rev_toks = 0, False, [], []
     i = 0
     while i < len(args):
         a = args[i]
@@ -468,6 +478,7 @@ def git_show_like(c, sub, args):
             raise Deny("git %s option not allowed: %s" % (sub, a.split("=")[0][:40]))
         git_rev(c, a)
         revs += 1
+        rev_toks.append(a)
         if not REVPATH_RE.match(a):
             commits += 1
     if revs > 4 or n_paths > 8:
@@ -483,7 +494,9 @@ def git_show_like(c, sub, args):
             raise Deny("git %s prints file content here: add --stat / --name-only / -s for a summary, or name "
                        "the files after -- (for one file of a commit use git show REV:path)" % sub)
         for a in paths:
-            c.path(a, "git path", must_exist=True, kind="file")
+            rel = c.path(a, "git path", must_exist=True, kind="file")
+            if INBOX_PATH_RE.search(rel.replace(os.sep, "/")) and any(not HEAD_REV_RE.match(r) for r in rev_toks):
+                raise Deny("task files are read from this checkout only, not from another branch")
     if sub == "diff":
         # never the content of the working tree or of the index: local edits may hold what git never saw
         if any(a in ("-p", "--patch") or a.startswith(("-U", "--unified")) for a in args):
@@ -512,8 +525,12 @@ def cmd_git(c, args):
         pos = [a for a in rest if not a.startswith("-")]
         if any(f not in GIT_FETCH_FLAGS for f in flags):
             raise Deny("git fetch option not allowed")
-        if pos[:1] not in ([], ["origin"]) or len(pos) > 2:
-            raise Deny("git fetch is allowed only from origin")
+        if pos[:1] != ["origin"] or len(pos) > 2:
+            raise Deny("git fetch is allowed only as: git fetch --no-tags origin [branch]")
+        if "--no-tags" not in flags:
+            # a tag called origin/<branch> would be fetched too, and git resolves the name origin/<branch> to the
+            # TAG before the remote branch: every later "git show origin/<branch>:..." would read the wrong commit
+            raise Deny("git fetch needs --no-tags here: git fetch --no-tags origin [branch]")
         for b in pos[1:]:
             if not BRANCH_RE.match(b) or ".." in b or b.startswith("refs/") or parts_problem(b.replace("/", os.sep)):
                 raise Deny("git fetch takes a plain branch name only")
@@ -735,7 +752,7 @@ def self_test():
           ("Bash", {"command": "python3 deploy/sync_reports.py --inbox"}),
           ("Bash", {"command": "python3 deploy/sync_reports.py --scan-only live/state/outbox && python3 deploy/sync_reports.py"}),
           ("Bash", {"command": "python3 deploy/tick.py --list"}), ("Bash", {"command": ".venv/bin/python -m live.status"}),
-          ("Bash", {"command": "git log --oneline -n 5"}), ("Bash", {"command": "git fetch origin"}),
+          ("Bash", {"command": "git log --oneline -n 5"}), ("Bash", {"command": "git fetch --no-tags origin"}),
           ("Bash", {"command": "git show origin/server-sync:server_reports/status/latest.md"}),
           ("Bash", {"command": "git branch -a"}), ("Bash", {"command": "git rev-parse --short HEAD"}),
           ("Bash", {"command": "git diff --stat HEAD origin/claude/serene-cori-jokmev"}),
@@ -754,6 +771,7 @@ def self_test():
            ("Bash", {"command": "git diff --no-index deploy/jobs.conf live/.env"}),
            ("Bash", {"command": "git diff HEAD"}), ("Bash", {"command": "git -c core.pager=x log"}),
            ("Bash", {"command": "git fetch --upload-pack=x origin"}), ("Bash", {"command": "git push origin HEAD"}),
+           ("Bash", {"command": "git fetch origin"}), ("Bash", {"command": "git fetch --tags origin"}),
            ("Bash", {"command": "python3 deploy/sync_reports.py --pull"}),
            ("Bash", {"command": "python3 deploy/tick.py --run tsmom_paper"}),
            ("Bash", {"command": "python3 deploy/tick.py --list --root live/state/outbox"}),

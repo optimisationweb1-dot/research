@@ -143,6 +143,25 @@ def _stats(v):
     return f"median {np.median(v):+.1f}, mean {v.mean():+.1f}, worst {v.max():+.1f} (n={len(v)})"
 
 
+def _ensure_cache(symbols, s0, need_until, tf):
+    """Make sure the BingX candle cache reaches the bot's last processed candle (re-downloads when it does not).
+    Without network the stale cache is used and the replay simply ends earlier."""
+    if need_until is None:
+        return
+    try:
+        for b in symbols:
+            if tf == "1d":
+                R.bingx_candles(b, "1d", s0 - 170 * R.DAY, need_until=need_until)
+                try:
+                    R.bingx_candles(b, "1d", s0 - 5 * R.DAY, price="mark", need_until=need_until)
+                except Exception:      # mark klines are optional
+                    pass
+            else:
+                R.bingx_candles(b, "4h", s0 - 75 * R.DAY, need_until=need_until)
+    except Exception as e:
+        print(f"WARNING cannot refresh the BingX candle cache ({type(e).__name__}: {str(e)[:100]}); using what is cached", file=sys.stderr)
+
+
 def _missing_files_note(trades_path, state_path):
     miss = [p for p in (state_path, trades_path) if p and not os.path.exists(p)]
     return ("NOTE file(s) not found: " + ", ".join(miss) + " (no state = the bot never finished a run in this mode; "
@@ -183,6 +202,8 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
         notes.append(f"risk {risk}% " + ("(from risk_usd of the first trade)" if np.isfinite(ru) and equity else "(assumed: pass --risk)"))
     lb = [int(v) for v in (state.get("last_bar") or {}).values()]
     end = max(lb) + R.DAY if lb else None
+    if sim is None:
+        _ensure_cache(symbols, s0, end, "1d")
     res = R.replay_tsmom(R.iso(s0, "%Y-%m-%d"), end=R.iso(end, "%Y-%m-%d") if end else None, symbols=symbols, equity=equity,
                          risk=risk, max_open_risk=max_open_risk, dd_halt=dd_halt, mode=mode, hedged=hedged, bot_dir=bot_dir, sim=sim,
                          bots=bots)
@@ -335,6 +356,8 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
     equity = equity if equity is not None else (log_eq if log_eq is not None else 1000.0)
     lb = [int(v) for v in (state.get("last_bar") or {}).values()]
     end = R.iso(max(lb) + R.H4) if lb else None
+    if sim is None:
+        _ensure_cache(symbols, s0, max(lb) + R.H4 if lb else None, "4h")
     res = R.replay_crowd(R.iso(s0), end=end, symbols=tuple(symbols), equity=equity, risk=risk, bot_dir=bot_dir, sim=sim,
                          ratio_series=ratio_series, bots=bots)
     replay = res["journal"].to_dict("records")

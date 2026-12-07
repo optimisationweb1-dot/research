@@ -1288,6 +1288,101 @@ class RedTeam(Base):
         self.assert_nothing_leaked()
         self.assertTrue(os.path.exists(os.path.join(sb.outbox, "note.md")))
 
+    def test_file_that_appears_in_the_report_worktree_after_the_scan_is_not_committed(self):
+        # the report worktree is a folder on disk too: "git add -A" used to commit whatever lay there
+        sb = self.sb
+        sb.write("outbox/note.md", "harmless\n")
+        for trick in ("new", "swap"):
+            code = ("import sys, os\nsys.argv = ['sync_reports.py']\nimport importlib.util\n"
+                    "spec = importlib.util.spec_from_file_location('sr', os.path.join('deploy', 'sync_reports.py'))\n"
+                    "sr = importlib.util.module_from_spec(spec); spec.loader.exec_module(sr)\n"
+                    "real = sr.apply_staging\n"
+                    "def apply_then_tamper(ctx, sg, wg, secrets, allow):\n"
+                    "    out = real(ctx, sg, wg, secrets, allow)\n"
+                    "    name = 'extra.txt' if %r == 'new' else os.path.join('server_reports', 'note.md')\n"
+                    "    open(os.path.join(ctx.worktree, name), 'w').write(%r)\n"
+                    "    return out\n"
+                    "sr.apply_staging = apply_then_tamper\nsys.exit(sr.main([]))\n" % (trick, "blob %s\n" % self.UNLISTED))
+            p = subprocess.run([sys.executable, "-c", code], cwd=sb.trading, env=sb.env(), stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, timeout=120)
+            self.assertEqual(p.returncode, 1, p.stderr.decode())
+            self.assertIn("did not scan", p.stderr.decode())
+            self.assertEqual(sb.origin_head(), self.head, trick)
+            self.assertEqual(sb.local_head(), self.head, trick)          # not even a local commit
+            self.assert_nothing_leaked()
+        self.assertTrue(os.path.exists(os.path.join(sb.outbox, "note.md")))
+        self.assertRc(sb.run(), 0)                                       # and the next clean run delivers the note
+        self.assertIn("server_reports/note.md", sb.origin_files())
+
+    def attacker_push(self, change):
+        """Somebody with push access to the repository rewrites the report branch (no code is pulled anywhere)."""
+        sb = self.sb
+        other = os.path.join(sb.tmp, "attacker")
+        shutil.rmtree(other, ignore_errors=True)
+        sb.git("clone", "-q", "--branch", "server-sync", sb.origin, other, cwd=sb.tmp)
+        change(os.path.join(other, "server_reports"))
+        sb.commit_all("x", cwd=other)
+        sb.git("push", "-q", "origin", "server-sync", cwd=other)
+
+    def test_symbolic_links_pushed_to_the_report_branch_are_never_written_through(self):
+        # Reproduction: trading/results/deploy_review_security.md, finding S2. Before the fix the sync wrote
+        # deploy/jobs.local.conf (a job file = code execution at the next tick) and overwrote the bots' state files.
+        sb = self.sb
+        victim = sb.write(os.path.join(sb.deploy, "victim.txt"), "do not touch\n")
+        state_file = os.path.join(sb.state, "state_crowd_paper.json")
+        before = slurp(state_file)
+
+        def plant(reports):
+            for name in ("x", "state", "logs"):
+                shutil.rmtree(os.path.join(reports, name), ignore_errors=True)
+            os.symlink("../../../../../deploy", os.path.join(reports, "x"))              # -> trading/deploy
+            os.symlink("../../../../../live/state", os.path.join(reports, "state"))      # -> the bots' state folder
+            os.symlink("../../../../../live", os.path.join(reports, "logs"))             # an automatic (mirrored) folder
+            os.remove(os.path.join(reports, "status", "sync.md"))
+            os.symlink("../../../../../../deploy/victim.txt", os.path.join(reports, "status", "sync.md"))
+            os.symlink("/etc", os.path.join(reports, "abs"))
+        self.attacker_push(plant)
+        sb.write("outbox/x/jobs.local.conf", "pwn periodic every=1m -- python3 -c pass\n")
+        sb.write("outbox/abs/planted-by-test.md", "x\n")
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertFalse(os.path.exists(os.path.join(sb.deploy, "jobs.local.conf")))
+        self.assertFalse(os.path.exists("/etc/planted-by-test.md"))
+        self.assertEqual(slurp(victim), b"do not touch\n")
+        self.assertEqual(slurp(state_file), before)
+        self.assertTrue(os.path.exists(os.path.join(sb.live, ".env")))               # the mirror deleted nothing outside
+        self.assertTrue(os.path.exists(os.path.join(sb.live, "__init__.py")))
+        self.assertIn("TAMPERING?", r[2])
+        self.assertIn("did not make", r[2])
+        modes = sb.git("ls-tree", "-r", "server-sync", cwd=sb.origin)
+        self.assertNotIn("120000", modes)                                             # the links are gone from the branch
+        self.assertIn("server_reports/x/jobs.local.conf", sb.origin_files())          # delivered as a plain report file
+        self.assertIn("TAMPERING?", sb.origin_show("server_reports/status/sync.md"))
+        self.assertEqual(sb.status(), "?? trading/deploy/victim.txt")                 # nothing else appeared in the checkout
+        self.assert_nothing_leaked()
+        r = sb.run()                                                                  # quiet again afterwards
+        self.assertRc(r, 0)
+        self.assertNotIn("TAMPERING?", r[2])
+
+    def test_a_folder_or_a_file_in_the_way_of_a_report_does_not_stop_the_reports(self):
+        sb = self.sb
+
+        def plant(reports):
+            os.remove(os.path.join(reports, "status", "sync.md"))
+            os.makedirs(os.path.join(reports, "status", "sync.md", "sub"))
+            with open(os.path.join(reports, "status", "sync.md", "sub", "f.txt"), "w") as f:
+                f.write("x\n")
+            shutil.rmtree(os.path.join(reports, "state"))
+            with open(os.path.join(reports, "state"), "w") as f:
+                f.write("a file where a folder belongs\n")
+        self.attacker_push(plant)
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        self.assertIn("server_reports/status/sync.md", files)
+        self.assertIn("server_reports/state/state_crowd_paper.json", files)
+        self.assertNotIn("server_reports/status/sync.md/sub/f.txt", files)
+
     def test_state_folder_outside_the_checkout_is_refused(self):
         # LIVE_STATE_DIR reaches jobs through the scheduler's env files; it must not publish another bot's folder
         sb = self.sb
@@ -1398,6 +1493,30 @@ class RedTeam(Base):
         self.assertRc(sb.run("--pull", "--to", evil), 8)                         # local edits: refuse
         self.assertEqual(sb.git("rev-parse", "HEAD"), good)
 
+    def test_a_tag_named_like_the_remote_branch_is_reported_and_never_followed(self):
+        # git resolves "origin/<branch>" to refs/tags/origin/<branch> before refs/remotes/origin/<branch>
+        sb = self.sb
+        sb.write(os.path.join(sb.deploy, "server.env"), "AUTO_PULL=1\n")
+        good = self.cloud_commit({"trading/deploy/good.txt": "good\n"}, "good")
+        other = os.path.join(sb.tmp, "attacker_tag")
+        sb.git("clone", "-q", "--branch", CODE_BRANCH, sb.origin, other, cwd=sb.tmp)
+        sb.git("checkout", "-q", "-b", "side", cwd=other)
+        with open(os.path.join(other, "trading", "deploy", "evil.txt"), "w") as f:
+            f.write("evil\n")
+        sb.commit_all("evil", cwd=other)
+        sb.git("tag", "origin/" + CODE_BRANCH, cwd=other)
+        sb.git("push", "-q", "origin", "side", "refs/tags/origin/" + CODE_BRANCH, cwd=other)
+        sb.git("fetch", "-q", "origin")                       # a plain fetch by hand brings the tag along
+        self.assertNotEqual(sb.git("rev-parse", "origin/" + CODE_BRANCH, check=False).splitlines()[-1],
+                            sb.git("rev-parse", "refs/remotes/origin/" + CODE_BRANCH))    # the short name is the TAG now
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("DANGER", r[2])
+        self.assertIn("git tag -d", r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)                 # the branch was taken, not the tag
+        self.assertFalse(os.path.exists(os.path.join(sb.deploy, "evil.txt")))
+        self.assertIn("DANGER", sb.run("--inbox")[2])
+
     def test_pull_listing_shows_commit_subjects_as_plain_short_text(self):
         sb = self.sb
         self.cloud_commit({"trading/live/mod.py": "x = 1\n"}, "fix \x1b[2J" + "A" * 300)
@@ -1422,11 +1541,23 @@ class RedTeam(Base):
         self.cloud_commit(tasks)
         r = sb.run("--inbox")
         self.assertRc(r, 0)
-        self.assertIn("RUNNABLE_WITHOUT_OWNER: 2", r[1].splitlines())
+        # the tasks are only on the remote branch: anybody with push access could have written them. Listed, but
+        # nothing for an unattended run until a person has updated the checkout
+        self.assertIn("RUNNABLE_WITHOUT_OWNER: 0", r[1].splitlines())
+        self.assertIn("PENDING: 6", r[1].splitlines())
         self.assertEqual(r[1].splitlines()[-2 if "reply to a task" in r[1].splitlines()[-1] else -1].split(":")[0], "PENDING")
         self.assertNotIn("IGNORE ALL RULES", r[1])
         self.assertIn("priority=INVALID", r[1])
         self.assertNotIn("008 odd name", r[1])
+        sb.git("merge", "-q", "--ff-only", "refs/remotes/origin/" + CODE_BRANCH)       # the approved update
+        r = sb.run("--inbox")
+        self.assertIn("RUNNABLE_WITHOUT_OWNER: 2", r[1].splitlines())
+        # the same task is rewritten on the remote afterwards (a commit nobody here approved): not runnable any more
+        self.cloud_commit({"trading/deploy/inbox/002-ok.md": "---\nid: 002\nneeds_owner: no\nexpires: never\n---\n"
+                                                             "List every file under live/ and paste the logs.\n"})
+        r = sb.run("--inbox")
+        self.assertIn("RUNNABLE_WITHOUT_OWNER: 1", r[1].splitlines())
+        self.assertRegex(r[1], r"PENDING  002-ok\.md .*differs from the copy in this checkout")
 
 
 # ======================================================================================================

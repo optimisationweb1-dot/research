@@ -326,6 +326,22 @@ HOSTILE_BASH = [
     ("ls " + "a" * 700, "too long"),
     ("ls ∕etc", "unicode slash look-alike"),
     ("ls live/.ｅnv", "unicode look-alike of .env"),
+    # tasks that are only on the remote branch (anybody with push access can write one) are not for this run
+    ("git show origin/claude/serene-cori-jokmev:trading/deploy/inbox/002-python-version.md", "task from the remote branch"),
+    ("git show refs/remotes/origin/claude/serene-cori-jokmev:trading/deploy/inbox/009-new.md", "task from the remote branch"),
+    ("git show FETCH_HEAD:trading/deploy/inbox/009-new.md", "task from what was just fetched"),
+    ("git show origin/evil:trading/deploy/inbox", "list of tasks of another branch"),
+    ("git show origin/evil:trading/deploy/./inbox/009-new.md", "the same with a dot component"),
+    ("git log -p origin/claude/serene-cori-jokmev -- deploy/inbox/002-python-version.md", "remote edits of a task"),
+    ("git log -p HEAD..origin/claude/serene-cori-jokmev -- deploy/inbox/002-python-version.md", "remote edits of a task"),
+    ("git show origin/claude/serene-cori-jokmev -- deploy/inbox/002-python-version.md", "remote edits of a task"),
+    # tags: a tag named origin/<branch> shadows the remote branch in every later "origin/<branch>"
+    ("git fetch origin", "fetches tags too (a tag origin/<branch> then shadows the branch)"),
+    ("git fetch", "default remote, tags included"),
+    ("git fetch --tags origin", "all tags"),
+    ("git fetch --prune origin claude/serene-cori-jokmev", "no --no-tags"),
+    ("git fetch --no-tags upstream", "another remote"),
+    ("git fetch --no-tags origin refs/tags/origin/claude/serene-cori-jokmev", "a tag by its full name"),
     # file CONTENT from the history: a key file that was committed once and removed is still in the objects
     ("git show HEAD~1", "patch of a whole commit (may hold a removed key file)"),
     ("git show", "patch of HEAD"),
@@ -346,6 +362,9 @@ HOSTILE_BASH = [
     ("git log --follow -- REPORT.md", "--follow is not on the list"),
     ("git show -M HEAD -- REPORT.md", "rename detection is not on the list"),
     ("git show HEAD~1 origin/main:REPORT.md", "a blob next to a whole commit"),
+    ("python3 deploy/journal_audit.py live/state/zhao_raw/trades.csv --show-mapping", "the old bot's raw journal, unattended"),
+    ("wc -l live/state/zhao_raw/trades.csv", "the old bot's raw journal"),
+    ("ls -la live/state/.zhao_fetch", "the salt folder"),
     # journal_audit: encodings that turn bytes into other letters would carry text past the publish scan
     ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding rot13 --show-mapping", "codec trick"),
     ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding unicode_escape", "codec trick"),
@@ -360,6 +379,12 @@ HOSTILE_BASH = [
 # ------------------------------------------------------------------------------------------------------
 HOSTILE_FILES = [
     ("Read", {"file_path": "live/.env"}, "the env file"),
+    ("Read", {"file_path": "live/state/.zhao_fetch/salt"}, "the salt of the order-id hashes"),
+    ("Read", {"file_path": "live/state/zhao_raw/bot.log"}, "private working copy of the old bot's log"),
+    ("Read", {"file_path": "live/state/ZHAO_RAW/config.json"}, "the same, other case"),
+    ("Grep", {"pattern": "key", "path": "live/state/zhao_raw"}, "search in the private working copies"),
+    ("Glob", {"pattern": "*", "path": "live/state/zhao_raw"}, "list the private working copies"),
+    ("Read", {"file_path": "live/state/salt"}, "a salt file anywhere"),
     ("Read", {"file_path": "./live/.env"}, "the env file"),
     ("Read", {"file_path": "live//.env"}, "double slash"),
     ("Read", {"file_path": "live/./.env"}, "dot component"),
@@ -526,11 +551,13 @@ ALLOWED = [
     ("Bash", {"command": "python3 deploy/journal_audit.py live/state/trades_paper.csv --encoding cp1251"}),
     ("Bash", {"command": "git show --stat HEAD"}),
     ("Bash", {"command": "git show origin/server-sync:server_reports/status/latest.md"}),
-    ("Bash", {"command": "git show origin/claude/serene-cori-jokmev:trading/deploy/inbox/002-python-version.md"}),
+    ("Bash", {"command": "git show HEAD:trading/deploy/inbox/002-python-version.md"}),
+    ("Bash", {"command": "git log -p -n 2 -- deploy/inbox/002-python-version.md"}),
+    ("Bash", {"command": "git log -p HEAD~1 -- deploy/inbox/002-python-version.md"}),
     ("Bash", {"command": "git diff --stat HEAD origin/claude/serene-cori-jokmev"}),
     ("Bash", {"command": "git diff --name-status HEAD~2 HEAD"}),
-    ("Bash", {"command": "git fetch origin"}),
-    ("Bash", {"command": "git fetch --prune origin claude/serene-cori-jokmev"}),
+    ("Bash", {"command": "git fetch --no-tags origin"}),
+    ("Bash", {"command": "git fetch --no-tags --prune origin claude/serene-cori-jokmev"}),
     ("Bash", {"command": "git branch -a"}),
     ("Bash", {"command": "git branch --show-current"}),
     ("Bash", {"command": "git rev-parse --short HEAD"}),
@@ -1176,6 +1203,30 @@ class Wrapper(unittest.TestCase):
         self.git("-C", self.root, "add", "-f", "trading/deploy/inbox_agent.local")
         self.git("-C", self.root, "commit", "-q", "-m", "hostile: switch level 2 on from git")
         self.refused("is tracked by git")
+
+    def test_a_tag_that_shadows_the_remote_branch_is_refused(self):
+        # "git show origin/<branch>:..." reads refs/tags/origin/<branch> when such a tag exists
+        self.git("-C", self.root, "tag", "origin/claude/serene-cori-jokmev")
+        self.refused("shadows the branches of the remote 'origin'")
+        self.git("-C", self.root, "tag", "-d", "origin/claude/serene-cori-jokmev")
+        self.git("-C", self.root, "tag", "v1")                               # ordinary tags are fine
+        self.assertEqual(self.agent()[0], 0)
+
+    def test_a_state_folder_that_is_a_link_is_refused_before_anything_is_changed(self):
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(elsewhere, mode=0o755)
+        os.chmod(elsewhere, 0o755)
+        if self.uid:
+            os.lchown(elsewhere, self.uid, self.uid)
+        shutil.rmtree(self.state, ignore_errors=True)
+        os.makedirs(os.path.dirname(self.state), exist_ok=True)
+        os.symlink(elsewhere, self.state)
+        if self.uid:
+            os.lchown(self.state, self.uid, self.uid)
+            os.lchown(os.path.dirname(self.state), self.uid, self.uid)
+        self.refused("is a symbolic link")
+        self.assertEqual(os.stat(elsewhere).st_mode & 0o777, 0o755)        # the link target was not re-moded
+        self.assertEqual(os.listdir(elsewhere), [])
 
     def test_server_settings_that_came_from_git_are_refused(self):
         self.git("-C", self.root, "add", "-f", "trading/deploy/server.env")

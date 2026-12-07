@@ -80,17 +80,22 @@ If only a part is forbidden, do the allowed part and say so (`partial`).
 cd <clone>/trading                         # the clone that runs the kit; if the jobs run as another user
                                            # (trader), run these as that user: SERVER_RUNBOOK.md, section 0.1
 python3 deploy/sync_reports.py --inbox     # fetches the code branch, lists tasks without a reply
-python3 deploy/sync_reports.py --pull      # shows new commits and changed files; fast-forwards only if
-                                           # deploy/server.env has AUTO_PULL=1 and nothing is modified locally
-git merge --ff-only origin/claude/serene-cori-jokmev    # the update itself, after you have read that list
+python3 deploy/sync_reports.py --pull      # shows new commits and changed files; changes nothing unless
+                                           # deploy/server.env has AUTO_PULL=1 (the owner's decision alone)
+python3 deploy/sync_reports.py --pull --to <commit id>   # the update itself: to exactly the commit whose id
+                                           # the owner brought from the cloud session's chat
 ```
 
-`--inbox` prints one line per open task and a last line `PENDING: N`:
+`--inbox` prints one line per open task and ends with the two counters `RUNNABLE_WITHOUT_OWNER: N` and
+`PENDING: N`:
 
 ```
   PENDING  004-export-paper-trades.md  priority=normal needs_owner=no expires=2026-12-16T00:00:00Z
   PENDING  005-uptime.md  priority=low needs_owner=no expires=never  [not in this checkout yet: run --pull]
+  PENDING  008-owner-question.md  priority=low needs_owner=yes expires=2026-12-10T00:00:00Z  [NEEDS THE OWNER: interactive session only]
   QUEUED   003-python-version.md  (the reply is in the outbox; the next sync sends it)
+RUNNABLE_WITHOUT_OWNER: 2
+PENDING: 3
 ```
 
 A task marked "not in this checkout yet" is on the code branch but its file is not on the server's disk:
@@ -172,11 +177,13 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
 - No new commit on `server-sync` for more than a day means the server, the scheduler or the push is down,
   or the secret scan is blocking: ask the owner to open a session on the server.
 - The server sees a new task file only after it has updated its checkout. By default that happens in the
-  next interactive session; it is automatic only if the owner switched on `AUTO_PULL=1` together with a
-  pull job (`SERVER_RUNBOOK.md`, section 5). A `needs_owner: no` task is answered without the owner only
-  if he also enabled automation level 2. So expect an answer after the owner's next session, not within
-  the hour, unless `server_reports/scheduler/tick_status.json` shows the jobs `inbox_agent` and
-  `code_pull` as active.
+  next interactive session, and the server Claude updates only to a commit id that the owner brings
+  from your chat. So whenever you push something the server should use, tell the owner in Russian:
+  «Скажите серверному Claude: обнови до версии `<first 10 characters of the commit id>`». It is automatic
+  only if the owner switched on `AUTO_PULL=1` together with a pull job (`SERVER_RUNBOOK.md`, section 5).
+  A `needs_owner: no` task is answered without the owner only if he also enabled automation level 2. So
+  expect an answer after the owner's next session, not within the hour, unless
+  `server_reports/scheduler/tick_status.json` shows the jobs `inbox_agent` and `code_pull` as active.
 - A reply with `status: partial` closes the task on the server's list. Ask for the rest in a new task.
 - Layout of `server_reports/`: see the README.md at the root of that branch, or `sync_reports.py --help`.
 

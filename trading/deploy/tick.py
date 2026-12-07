@@ -65,6 +65,7 @@ import re
 import shlex
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import threading
@@ -1079,10 +1080,14 @@ def _run_locked(ctx, job, slot, foreground, stop, lock_fd):
     except OSError as e:                  # running without a log is better than not running
         ctx.log("error: cannot open %s (%s); the output of %s is discarded" % (log_path, e.strerror, name))
         logf = open(os.devnull, "ab", buffering=0)
-    try:
-        os.fchmod(logf.fileno(), 0o600)
-    except OSError:
-        pass
+    else:
+        # Only a regular file that was opened as the job log gets its mode tightened. Never the fallback above:
+        # run as root, fchmod on it would make /dev/null unusable for every other user of the server.
+        try:
+            if stat.S_ISREG(os.fstat(logf.fileno()).st_mode):
+                os.fchmod(logf.fileno(), 0o600)
+        except OSError:
+            pass
 
     def note(text):
         try:

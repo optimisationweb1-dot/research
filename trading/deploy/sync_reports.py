@@ -2131,6 +2131,11 @@ def ensure_worktree(ctx):
             if wg.ok("merge-base", "--is-ancestor", local, remote):
                 wg.must("reset", "-q", "--hard", remote)
                 vsay("fast-forwarded the local report branch to %s" % remote[:10])
+                # Only this clone is supposed to write the report branch. (A fresh clone, or a second server
+                # with the same repository, also gets here; anything else means somebody has push access.)
+                ctx.foreign_commits = True
+                warn("the report branch on '%s' has commit(s) that this clone did not make. If no other server "
+                     "uses this repository, somebody else can push to it: tell the owner." % ctx.remote)
             elif wg.ok("merge-base", "--is-ancestor", remote, local):
                 vsay("local report branch is ahead of the remote (unpushed commits)")
             else:
@@ -2138,6 +2143,55 @@ def ensure_worktree(ctx):
                 ctx.notes.append("local report history differed from the remote one and was re-based on the remote "
                                  "(nothing is lost: the reports are rebuilt from the server state)")
     return wg
+
+
+def purge_links(wt):
+    """Remove everything in the report worktree that is not a plain file or folder. This script never creates
+    such entries, so they can only have come from the remote report branch (somebody else pushed to it): a
+    symbolic link there would make this script write its files, or look for files to delete, OUTSIDE the
+    worktree. Returns the number of entries removed (their removal is part of the next report commit)."""
+    removed = 0
+    for r, dirs, files in os.walk(wt):
+        if r == wt:
+            dirs[:] = [d for d in dirs if d != ".git"]
+        for name in list(dirs) + list(files):
+            p = os.path.join(r, name)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            if stat.S_ISDIR(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_nlink == 1):
+                continue
+            os.remove(p)
+            removed += 1
+            if name in dirs:
+                dirs.remove(name)
+    return removed
+
+
+def real_folder(base, parts):
+    """base/<parts...> as REAL folders, created when missing. A link or a file in the way is removed first."""
+    cur = base
+    for part in parts:
+        if part in ("", ".", ".."):
+            raise SyncError(EXIT_INTERNAL, "unexpected path component in a report name")
+        cur = os.path.join(cur, part)
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            os.mkdir(cur)
+            continue
+        if not stat.S_ISDIR(st.st_mode):
+            os.remove(cur)
+            os.mkdir(cur)
+    return cur
+
+
+def git_blob_id(data, fmt):
+    h = hashlib.sha256() if fmt == "sha256" else hashlib.sha1()
+    h.update(b"blob %d\0" % len(data))
+    h.update(data)
+    return h.hexdigest()
 
 
 def tree_files(root):
@@ -2151,9 +2205,10 @@ def tree_files(root):
 
 def same_content(path, data):
     try:
-        if os.path.getsize(path) != len(data):
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode) or st.st_size != len(data):
             return False
-        with open(path, "rb") as f:
+        with os.fdopen(os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as f:
             return f.read() == data
     except (IOError, OSError):
         return False
@@ -2242,8 +2297,19 @@ def sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow):
 def apply_staging(ctx, sg, wg, secrets, allow):
     """Copy staging -> worktree/server_reports with the per-push budget; mirror the automatic folders.
     Returns (sent items, deferred items)."""
-    root = os.path.join(ctx.worktree, REPORT_ROOT)
-    os.makedirs(root, exist_ok=True)
+    purged = purge_links(ctx.worktree)
+    if purged:
+        note = ("TAMPERING? %d symbolic link(s) or special file(s) were found in the report branch and removed. This "
+                "script never creates them: somebody else pushed to the report branch. Tell the owner" % purged)
+        if note not in ctx.notes:
+            ctx.notes.append(note)
+        warn(note)
+    if getattr(ctx, "foreign_commits", False):
+        note = ("the report branch on the remote had commit(s) that this clone did not make (normal right after a "
+                "new clone or with a second server; otherwise somebody else can push to the repository)")
+        if note not in ctx.notes:
+            ctx.notes.append(note)
+    root = real_folder(ctx.worktree, [REPORT_ROOT])
     branch_bytes = branch_disk_bytes(wg)
     if branch_bytes is not None:
         vsay("the report branch uses %s of git storage" % human(branch_bytes))
@@ -2268,14 +2334,24 @@ def apply_staging(ctx, sg, wg, secrets, allow):
     report = report.encode("utf-8")
     if not same_content(os.path.join(root, "status", "sync.md"), report):
         blobs["status/sync.md"] = report
+    fmt = wg.out("rev-parse", "--show-object-format") or "sha1"
+    ctx.expected_blobs = {}              # path in the branch -> git blob id of the bytes that passed the scan
     for rel, data in blobs.items():
-        dst = os.path.join(root, *rel.split("/"))
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        parts = rel.split("/")
+        folder = real_folder(root, parts[:-1])           # never through a link that came with the branch
+        dst = os.path.join(folder, parts[-1])
         tmp = dst + ".sync-tmp"
-        with open(tmp, "wb") as f:
+        for p in (tmp, dst):
+            if os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p)                         # a folder where a report file belongs
+            elif os.path.lexists(p):
+                os.remove(p)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.chmod(tmp, 0o644)
         os.replace(tmp, dst)
+        ctx.expected_blobs[REPORT_ROOT + "/" + rel] = git_blob_id(data, fmt)
     # mirror: drop files of the automatic folders that the server no longer has
     keep = set(it.rel for it in sent) | set(["status/sync.md"])
     stale = set(it.rel for it in deferred) | set(s[0] for s in sg.skipped)
@@ -2305,6 +2381,31 @@ def commit_worktree(ctx, wg):
     status = wg.out("status", "--porcelain")
     if not status:
         return ""
+    # The commit must hold exactly the bytes that passed the secret scan. The worktree is a folder on disk:
+    # whatever else appeared or changed there since the scan (another program, a swapped file) is refused here.
+    expected = getattr(ctx, "expected_blobs", {})
+    rc, raw, err = wg("diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev", "HEAD")
+    if rc != 0:
+        raise SyncError(EXIT_INTERNAL, "cannot list the staged report changes: %s" % redact_url(err.strip()[-300:]))
+    tokens = raw.split("\0")
+    foreign = 0
+    i = 0
+    while i + 1 < len(tokens):
+        meta, path = tokens[i].split(), tokens[i + 1]
+        i += 2
+        if len(meta) != 5 or not meta[0].startswith(":"):
+            foreign += 1
+            continue
+        if meta[4].startswith("D"):
+            continue                                     # a removal publishes nothing
+        if meta[1] != "100644" or expected.get(path) != meta[3]:
+            foreign += 1
+    if foreign:
+        wg("reset", "-q", "--hard", "HEAD")
+        wg("clean", "-q", "-fd")
+        raise SyncError(EXIT_INTERNAL, "the report worktree holds %d change(s) that this run did not scan. Nothing was "
+                                       "committed or pushed. Is something else writing to live/state/_sync/worktree?"
+                        % foreign)
     lines = [l for l in status.splitlines() if l.strip()]
     added = sum(1 for l in lines if l[:2].strip() in ("A", "??"))
     deleted = sum(1 for l in lines if l[:2].strip() == "D")
@@ -2571,6 +2672,24 @@ def mode_scan_only(args):
     return EXIT_OK
 
 
+def shadow_tags(ctx):
+    """Tags named <remote>/<something>. Git resolves the short name origin/<branch> to such a TAG before the
+    remote branch, so 'git merge --ff-only origin/<branch>' would take the tagged commit. Nobody here creates
+    such tags; whoever can push to the repository can (also when the code branch itself is protected)."""
+    out = ctx.git.out("for-each-ref", "--format=%(refname)", "refs/tags/%s/" % ctx.remote)
+    return [l.strip()[len("refs/tags/"):] for l in out.splitlines() if l.strip()]
+
+
+def warn_shadow_tags(ctx):
+    tags = shadow_tags(ctx)
+    if tags:
+        warn("DANGER: %d git tag(s) are named like branches of the remote '%s' (first: %s). In commands such as "
+             "'git merge --ff-only %s/<branch>' git would take the TAG, not the branch. Do not update by hand; tell "
+             "the owner. To look: git tag -l '%s/*'   to delete one: git tag -d NAME"
+             % (len(tags), ctx.remote, re.sub(r"[^A-Za-z0-9._/-]", "?", tags[0])[:80], ctx.remote, ctx.remote))
+    return tags
+
+
 def fetch_code_branch(ctx, branch):
     """Fetch the code branch. Returns (ok, ref) where ref is the best available ref of the remote branch."""
     g = ctx.git
@@ -2622,6 +2741,7 @@ def mode_inbox(args):
     g = ctx.git
     branch, detached = ctx.code_branch()
     fetched, ref = fetch_code_branch(ctx, branch)
+    warn_shadow_tags(ctx)
     inbox_dir = ctx.repo_path("deploy", "inbox")
     tasks = {}                                               # name -> (text, in_checkout)
     if ref:
@@ -2680,12 +2800,24 @@ def mode_inbox(args):
             flags.append("NEEDS THE OWNER: interactive session only")
         if not local:
             flags.append("not in this checkout yet: run --pull")
+        else:
+            # What an unattended run may take is decided by the file in THIS checkout (it arrived with an update
+            # that a person approved), never by a newer or different version on the remote branch.
+            try:
+                with open(os.path.join(ctx.deploy, "inbox", name), "r", encoding="utf-8", errors="replace") as f:
+                    local_text = f.read()
+            except (IOError, OSError):
+                local_text = None
+            if local_text is None or local_text != text:
+                local = False
+                flags.append("differs from the copy in this checkout: update first (--pull)")
         if num in queued:
             print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it)" % name)
             continue
         pending += 1
         expires = meta.get("expires", "").strip()
-        if (meta.get("needs_owner", "").strip().lower() == "no" and re.match(r"^[0-9]{3,6}-[a-z0-9-]{1,80}\.md\Z", name)
+        if (local and meta.get("needs_owner", "").strip().lower() == "no"
+                and re.match(r"^[0-9]{3,6}-[a-z0-9-]{1,80}\.md\Z", name)
                 and (expires.lower() == "never" or (exp is not None and exp >= ctx.now))):
             runnable += 1
         print("  PENDING  %s  priority=%s needs_owner=%s expires=%s%s" % (
@@ -2696,6 +2828,8 @@ def mode_inbox(args):
         print("  (no task files %s/NNN-*.md)" % inbox_dir)
     # for deploy/inbox_agent.sh: tasks an unattended run may look at. A task without a valid "expires"
     # (a UTC time in the future, or the word never) or with any needs_owner value other than "no" is not counted.
+    # Neither is a task that is only on the remote branch, or differs there: whoever can push to the repository
+    # must not be able to put a question to the unattended run without an update that a person approved.
     print("RUNNABLE_WITHOUT_OWNER: %d" % runnable)
     print("PENDING: %d" % pending)
     if pending:
@@ -2769,6 +2903,7 @@ def mode_pull(args):
     fetched, ref = fetch_code_branch(ctx, branch)
     if not fetched:
         raise SyncError(EXIT_NETWORK, "could not fetch the code branch %s from '%s'. Nothing changed." % (branch, ctx.remote))
+    warn_shadow_tags(ctx)
     head = g.out("rev-parse", "HEAD")
     behind = int(g.out("rev-list", "--count", "HEAD..%s" % ref) or 0)
     ahead = int(g.out("rev-list", "--count", "%s..HEAD" % ref) or 0)
@@ -2784,7 +2919,7 @@ def mode_pull(args):
     base = g.out("merge-base", "HEAD", ref) or head
     say("changed files:")
     for line in g.out("diff", "--name-status", base, ref).splitlines()[:200]:
-        print("  " + line)
+        print("  " + re.sub(r"[^\x21-\x7e\t]", "?", line)[:200])       # file names are text from git too
     names = [n for n in g.out("diff", "--name-only", "--no-renames", base, ref).splitlines() if n.strip()]
     risky = pull_risks(names, ctx.prefix)
     outside = [n for n in names if ctx.prefix and not n.startswith(ctx.prefix + "/")]
@@ -2804,7 +2939,7 @@ def mode_pull(args):
         raise SyncError(EXIT_PULL_REFUSED, "AUTO_PULL is on, but this update changes %d file(s) that need a person "
                                            "(listed above as REVIEW FIRST): instructions or settings for Claude Code, "
                                            "git modules, or names of server-only files. Nothing was pulled. Read the "
-                                           "diff, then update by hand:  git merge --ff-only %s/%s"
+                                           "diff, then update by hand:  git merge --ff-only refs/remotes/%s/%s"
                         % (len(risky), ctx.remote, branch))
     if not auto:
         say("AUTO_PULL=1 is not set in deploy/server.env, so nothing was pulled. An update RUNS the new code here. "

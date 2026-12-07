@@ -283,30 +283,40 @@ def _crowd_world(n_sym=2):
     return bases, cs, series
 
 
-def test_crowd_tick_loop_equals_one_batch_pass(tb, cb):
-    """The paper book advanced tick by tick through crowd_bot.run() (state file, pending entries, forming
-    candle) must equal one pass of crowd_bot.process_symbol over the same bars."""
-    bases, cs, series = _crowd_world()
-    sim = R.SimExchange(cs, MARKETS)
-    res = R.replay_crowd("2026-10-01", symbols=tuple(bases), sim=sim, ratio_series=series, bots=(None, cb))
-    j = res["journal"]
-    closed = j[j["status"] == "closed"]
-    assert len(closed) >= 10, len(closed)
-    end = R.ms(res["end"])
+def _crowd_batch_reference(cb, cs, series, bases, end, stamp_shift):
+    """One pass of crowd_bot.process_symbol per symbol over all bars closed by `end`, with the ratio read
+    from stamps moved back by `stamp_shift` ms. Returns {base: [trade rows sorted by entry time]}."""
+    out = {}
     for b in bases:
         rows = cs[(R.usym(b), "4h")]
         rows = rows[rows[:, 0] + H4 <= end + R.RUN_OFFSET]
         t = rows[:, 0].astype(np.int64)
         o, h, l, c = (rows[:, i] for i in (1, 2, 3, 4))
         ts, val = series[b]
-        x = np.array([cb.ratio_at(ts, val, ti + H4) for ti in t])
+        x = np.array([cb.ratio_at(ts - stamp_shift, val, ti + H4) for ti in t])
         sig, stop, tgt = cb.signals(o, h, l, c, x)
         st = {"equity": 1000.0, "positions": {}, "pending": {}, "last_bar": {}}
         trades = []
         first = START - 2 * H4                                       # the first run handles the last closed bar only
         cb.process_symbol(st, b, t, o, h, l, c, sig, stop, tgt, first, None, 0.25, [], trades)
+        out[b] = sorted(trades, key=lambda r: r["t_entry"])
+    return out
+
+
+def test_crowd_tick_loop_equals_one_batch_pass(tb, cb):
+    """The paper book advanced tick by tick through crowd_bot.run() (state file, pending entries, forming
+    candle) must equal one pass of crowd_bot.process_symbol over the same bars (same stamp convention as
+    the bot under test uses: RATIO_STAMP_SHIFT_MS exists only in the patched bot)."""
+    bases, cs, series = _crowd_world()
+    sim = R.SimExchange(cs, MARKETS)
+    res = R.replay_crowd("2026-10-01", symbols=tuple(bases), sim=sim, ratio_series=series, bots=(None, cb))
+    j = res["journal"]
+    closed = j[j["status"] == "closed"]
+    assert len(closed) >= 10, len(closed)
+    ref_all = _crowd_batch_reference(cb, cs, series, bases, R.ms(res["end"]), getattr(cb, "RATIO_STAMP_SHIFT_MS", 0))
+    for b in bases:
         mine = closed[closed["symbol"] == b].sort_values("entry_time")
-        ref = sorted(trades, key=lambda r: r["t_entry"])
+        ref = ref_all[b]
         assert len(mine) == len(ref), (b, len(mine), len(ref))
         for (_, a), e in zip(mine.iterrows(), ref):
             assert a["entry_time"] == R.iso(e["t_entry"]) and a["reason"] == e["reason"], (b, a["entry_time"], e)
@@ -695,6 +705,22 @@ def bug_data_errors_end_with_exit_code_zero(tb, cb):
         w.close()
 
 
+def bug_crowd_reads_a_snapshot_older_than_the_backtest_did(tb, cb):
+    """S11: the backtest lagged window-START stamps by 6 minutes (snapshot of [close-10, close-5)). The REST
+    endpoint stamps the window END, so the same lag on REST stamps reads the snapshot before that one.
+    The bot fed with REST-like stamps must take the trades of the frozen rule."""
+    bases, cs, series = _crowd_world()                        # series: REST-like, stamp = end of the window
+    sim = R.SimExchange(cs, MARKETS)
+    res = R.replay_crowd("2026-10-01", symbols=tuple(bases), sim=sim, ratio_series=series, bots=(None, cb))
+    j = res["journal"]
+    closed = j[j["status"] == "closed"]
+    frozen = _crowd_batch_reference(cb, cs, series, bases, R.ms(res["end"]), 5 * MIN)
+    want = {(b, R.iso(e["t_entry"]), e["reason"]) for b in bases for e in frozen[b]}
+    got = set(zip(closed["symbol"], closed["entry_time"], closed["reason"]))
+    assert len(want) >= 10
+    assert got == want, f"{len(want - got)} trades of the frozen rule missing, {len(got - want)} extra (of {len(want)})"
+
+
 def _crowd_harness(cb, sim, series, model="observed"):
     src = R.RatioSource(sim, 0, 0, series=series, model=model)
     fake = types.SimpleNamespace(request=types.SimpleNamespace(urlopen=src.urlopen), parse=urllib.parse, error=urllib.error)
@@ -774,7 +800,7 @@ BUG_TESTS = [bug_env_example_values_keep_their_inline_comments, bug_stop_order_r
              bug_crash_sends_no_telegram, bug_late_run_is_silent, bug_hedge_mode_mismatch_is_silent,
              bug_crowd_one_bad_symbol_loses_the_whole_run, bug_paper_stop_is_not_checked_on_missed_days,
              bug_kill_between_exit_and_entry_books_a_phantom_stop, bug_data_errors_end_with_exit_code_zero,
-             bug_market_exit_is_journalled_at_the_ticker_price]
+             bug_crowd_reads_a_snapshot_older_than_the_backtest_did, bug_market_exit_is_journalled_at_the_ticker_price]
 
 
 def _run(fn, tb, cb):

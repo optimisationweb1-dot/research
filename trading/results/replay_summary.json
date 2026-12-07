@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-12-07 07:08",
+ "generated_utc": "2026-12-07 08:11",
  "start": "2026-10-01",
  "equity": 1000.0,
  "risk_pct": 0.25,
@@ -614,7 +614,7 @@
   }
  },
  "crowd": {
-  "intended": {
+  "as_coded": {
    "start": "2026-10-01 00:00",
    "end": "2026-12-06 00:00",
    "closed": 152,
@@ -709,6 +709,107 @@
     }
    }
   },
+  "frozen_rule": {
+   "start": "2026-10-01 00:00",
+   "end": "2026-12-06 00:00",
+   "closed": 153,
+   "open": 3,
+   "pnl_closed_usd": 7.46,
+   "pnl_open_usd": -0.61,
+   "wallet_end": 1007.42,
+   "equity_end_mtm": 1006.89,
+   "pnl_total_usd": 6.89,
+   "max_dd_pct_mtm": 4.06,
+   "crash_days": 0,
+   "stats_closed": {
+    "n": 153,
+    "avg_R": 0.021,
+    "sum_R": 3.23,
+    "win_pct": 45.1,
+    "t_naive": 0.23,
+    "t_day": 0.19,
+    "t_week": 0.22,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "stats_all_incl_open": {
+    "n": 156,
+    "avg_R": 0.019,
+    "sum_R": 2.99,
+    "win_pct": 44.9,
+    "t_naive": 0.21,
+    "t_day": 0.18,
+    "t_week": 0.21,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "by_reason": {
+    "stop": 65,
+    "time": 61,
+    "target": 27,
+    "OPEN (marked to market)": 3
+   },
+   "by_side": {
+    "long": {
+     "n": 57,
+     "avg_R": -0.586,
+     "pnl_usd": -82.55
+    },
+    "short": {
+     "n": 99,
+     "avg_R": 0.368,
+     "pnl_usd": 89.4
+    }
+   },
+   "by_symbol": {
+    "ADA": {
+     "n": 14,
+     "pnl_usd": 4.53
+    },
+    "AVAX": {
+     "n": 13,
+     "pnl_usd": -12.18
+    },
+    "BNB": {
+     "n": 19,
+     "pnl_usd": 2.45
+    },
+    "BTC": {
+     "n": 19,
+     "pnl_usd": 0.2
+    },
+    "DOGE": {
+     "n": 12,
+     "pnl_usd": 2.17
+    },
+    "ETH": {
+     "n": 15,
+     "pnl_usd": 3.54
+    },
+    "LINK": {
+     "n": 9,
+     "pnl_usd": 8.47
+    },
+    "LTC": {
+     "n": 22,
+     "pnl_usd": -28.42
+    },
+    "SOL": {
+     "n": 19,
+     "pnl_usd": 17.35
+    },
+    "XRP": {
+     "n": 14,
+     "pnl_usd": 8.75
+    }
+   },
+   "vs_as_coded": {
+    "same_trades": 140,
+    "only_reference": 15,
+    "only_variant": 16,
+    "max_abs_dR_same": 0.0
+   }
+  },
   "as_shipped_vs_observed_api": {
    "start": "2026-10-01 00:00",
    "end": "2026-12-06 00:00",
@@ -750,6 +851,49 @@
   "patched_vs_observed_api": {
    "start": "2026-10-01 00:00",
    "end": "2026-12-06 00:00",
+   "closed": 153,
+   "open": 3,
+   "pnl_closed_usd": 7.46,
+   "pnl_open_usd": -0.61,
+   "wallet_end": 1007.42,
+   "equity_end_mtm": 1006.89,
+   "pnl_total_usd": 6.89,
+   "max_dd_pct_mtm": 4.06,
+   "crash_days": 0,
+   "stats_closed": {
+    "n": 153,
+    "avg_R": 0.021,
+    "sum_R": 3.23,
+    "win_pct": 45.1,
+    "t_naive": 0.23,
+    "t_day": 0.19,
+    "t_week": 0.22,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "stats_all_incl_open": {
+    "n": 156,
+    "avg_R": 0.019,
+    "sum_R": 2.99,
+    "win_pct": 44.9,
+    "t_naive": 0.21,
+    "t_day": 0.18,
+    "t_week": 0.21,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "vs_frozen_rule": {
+    "same_trades": 156,
+    "only_reference": 0,
+    "only_variant": 0,
+    "max_abs_dR_same": 0.0
+   },
+   "requests": 4140,
+   "warnings": 0
+  },
+  "patched_shift0_vs_observed_api": {
+   "start": "2026-10-01 00:00",
+   "end": "2026-12-06 00:00",
    "closed": 152,
    "open": 3,
    "pnl_closed_usd": -6.45,
@@ -781,11 +925,13 @@
     "n_days": 53,
     "n_weeks": 10
    },
-   "same_trades": 155,
-   "only_baseline": 0,
-   "only_variant": 0,
-   "requests": 4140,
-   "warnings": 0
+   "vs_as_coded": {
+    "same_trades": 155,
+    "only_reference": 0,
+    "only_variant": 0,
+    "max_abs_dR_same": 0.0
+   },
+   "requests": 4140
   },
   "archive_stamps": {
    "start": "2026-10-01 00:00",
@@ -821,9 +967,12 @@
     "n_days": 55,
     "n_weeks": 10
    },
-   "same_trades": 141,
-   "only_baseline": 14,
-   "only_variant": 16
+   "vs_as_coded": {
+    "same_trades": 141,
+    "only_reference": 14,
+    "only_variant": 16,
+    "max_abs_dR_same": 0.0
+   }
   },
   "no_api_rounding": {
    "start": "2026-10-01 00:00",
@@ -859,47 +1008,12 @@
     "n_days": 53,
     "n_weeks": 10
    },
-   "same_trades": 155,
-   "only_baseline": 0,
-   "only_variant": 0
-  },
-  "archive_stamps_no_rounding": {
-   "start": "2026-10-01 00:00",
-   "end": "2026-12-06 00:00",
-   "closed": 155,
-   "open": 3,
-   "pnl_closed_usd": 16.94,
-   "pnl_open_usd": -0.62,
-   "wallet_end": 1016.9,
-   "equity_end_mtm": 1016.37,
-   "pnl_total_usd": 16.37,
-   "max_dd_pct_mtm": 3.99,
-   "crash_days": 0,
-   "stats_closed": {
-    "n": 155,
-    "avg_R": 0.045,
-    "sum_R": 7.0,
-    "win_pct": 47.1,
-    "t_naive": 0.49,
-    "t_day": 0.41,
-    "t_week": 0.48,
-    "n_days": 55,
-    "n_weeks": 10
-   },
-   "stats_all_incl_open": {
-    "n": 158,
-    "avg_R": 0.043,
-    "sum_R": 6.76,
-    "win_pct": 46.8,
-    "t_naive": 0.47,
-    "t_day": 0.4,
-    "t_week": 0.47,
-    "n_days": 55,
-    "n_weeks": 10
-   },
-   "same_trades": 140,
-   "only_baseline": 15,
-   "only_variant": 18
+   "vs_as_coded": {
+    "same_trades": 155,
+    "only_reference": 0,
+    "only_variant": 0,
+    "max_abs_dR_same": 0.0
+   }
   }
  },
  "xcheck": {
@@ -1164,7 +1278,7 @@
   },
   "crowd": {
    "common_window_end": "2026-12-05 20:00",
-   "engine_binance": {
+   "engine_binance_archive_as_downloaded": {
     "n": 156,
     "avg_R": 0.038,
     "sum_R": 5.99,
@@ -1175,7 +1289,82 @@
     "n_days": 55,
     "n_weeks": 10
    },
-   "replay_binance_candles_archive_ratio": {
+   "machinery_check": {
+    "same": 156,
+    "only_first": 0,
+    "only_second": 2,
+    "dR_same": {
+     "n": 153,
+     "mean": -0.0,
+     "max_abs": 0.0,
+     "n_abs_over_0.5": 0
+    },
+    "what": "bt.engine vs replay, both on Binance bars + the archive as downloaded now (first = engine, second = replay)"
+   },
+   "engine_binance_frozen_convention": {
+    "n": 154,
+    "avg_R": 0.017,
+    "sum_R": 2.54,
+    "win_pct": 44.8,
+    "t_naive": 0.18,
+    "t_day": 0.15,
+    "t_week": 0.18,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "frozen_steps": {
+    "engine(harmonized archive) -> replay(Binance bars, start stamps)": {
+     "same": 154,
+     "only_first": 0,
+     "only_second": 2,
+     "dR_same": {
+      "n": 151,
+      "mean": -0.0,
+      "max_abs": 0.0,
+      "n_abs_over_0.5": 0
+     }
+    },
+    "-> replay(BingX bars, start stamps, API rounding) = frozen_rule": {
+     "same": 155,
+     "only_first": 1,
+     "only_second": 1
+    },
+    "engine(harmonized archive) vs frozen_rule": {
+     "same": 153,
+     "only_first": 1,
+     "only_second": 3,
+     "dR_same": {
+      "n": 150,
+      "mean": 0.0013,
+      "max_abs": 0.0432,
+      "n_abs_over_0.5": 0
+     }
+    },
+    "engine(harmonized archive) vs as_coded": {
+     "same": 137,
+     "only_first": 17,
+     "only_second": 18,
+     "dR_same": {
+      "n": 134,
+      "mean": 0.0014,
+      "max_abs": 0.0432,
+      "n_abs_over_0.5": 0
+     }
+    }
+   },
+   "as_coded_steps": {
+    "replay(Binance bars, start stamps) -> replay(Binance bars, REST stamps + rounding)": {
+     "same": 139,
+     "only_first": 17,
+     "only_second": 16
+    },
+    "-> replay(BingX bars, REST stamps + rounding) = as_coded": {
+     "same": 155,
+     "only_first": 0,
+     "only_second": 0
+    }
+   },
+   "replay_binance_bars_archive_stamps": {
     "n": 158,
     "avg_R": 0.041,
     "sum_R": 6.43,
@@ -1186,7 +1375,18 @@
     "n_days": 55,
     "n_weeks": 10
    },
-   "replay_binance_candles_api_ratio": {
+   "replay_binance_bars_start_stamps": {
+    "n": 156,
+    "avg_R": 0.019,
+    "sum_R": 2.98,
+    "win_pct": 45.5,
+    "t_naive": 0.21,
+    "t_day": 0.18,
+    "t_week": 0.21,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "replay_binance_bars_rest_stamps": {
     "n": 155,
     "avg_R": -0.018,
     "sum_R": -2.86,
@@ -1197,7 +1397,18 @@
     "n_days": 53,
     "n_weeks": 10
    },
-   "replay_bingx_candles_api_ratio": {
+   "replay_frozen_rule": {
+    "n": 156,
+    "avg_R": 0.019,
+    "sum_R": 2.99,
+    "win_pct": 44.9,
+    "t_naive": 0.21,
+    "t_day": 0.18,
+    "t_week": 0.21,
+    "n_days": 54,
+    "n_weeks": 10
+   },
+   "replay_as_coded": {
     "n": 155,
     "avg_R": -0.016,
     "sum_R": -2.55,
@@ -1207,36 +1418,6 @@
     "t_week": -0.18,
     "n_days": 53,
     "n_weeks": 10
-   },
-   "steps": {
-    "engine -> replay(binance candles, archive ratio)": {
-     "same": 156,
-     "engine_only": 0,
-     "replay_only": 2
-    },
-    "-> replay(binance candles, API-like ratio)": {
-     "same": 140,
-     "dropped": 18,
-     "added": 15
-    },
-    "-> replay(BingX candles, API-like ratio) = baseline": {
-     "same": 155,
-     "dropped": 0,
-     "added": 0
-    },
-    "engine vs baseline": {
-     "same": 138,
-     "engine_only": 18,
-     "replay_only": 17
-    }
-   },
-   "max_abs_dR_engine_vs_step1": 0.0,
-   "n_dR_over_0.01": 0,
-   "same_trades_engine_vs_baseline_dR": {
-    "n": 135,
-    "mean": 0.0014,
-    "max_abs": 0.043,
-    "n_abs_over_0.5": 0
    }
   }
  },

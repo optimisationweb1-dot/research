@@ -34,9 +34,11 @@ APPROXIMATIONS (every place where the replay cannot be exact)
   A7 one run per tick          = the 00:37 retry of the cron line is not simulated (it is a no-op after a
                                  successful 00:07 run and crashes the same way after a crashed one).
   A8 crowd ratio (RATIO)       = archive column count_long_short_ratio, re-stamped to the REST API's
-                                 convention and rounded like the API (4-decimal account shares); see
-                                 ratio_api_like(). Days whose archive stamp convention is unknown
-                                 fall back to the documented switch dates.
+                                 convention (stamp = END of the 5-minute window) and rounded like the
+                                 API (4-decimal account shares); see ratio_api_like(). Days whose
+                                 archive stamp convention is unknown fall back to the documented switch
+                                 dates. --stamps start gives window-START stamps instead: the convention
+                                 of the archive the backtest was frozen on (September 2026).
   A9 exchange behaviour        = SimExchange accepts every well-formed order. Rejections, partial fills,
                                  outages, ADL and liquidations are not simulated (fault injection exists
                                  for the tests only).
@@ -823,17 +825,49 @@ def _tsmom_journal(trades, state, sim, mode, equity0, end_ms, label):
 # =========================================================================== crowd ratio (RATIO, A8)
 
 # data.binance.vision `metrics` stamps: 'T' = row stamped T covers [T, T+5m) and is published by the REST
-# API with timestamp T+5m; 'E' = archive stamp == REST timestamp. Verified 2026-12-07 on BTC/ETH/DOGE,
-# 2026-11-07..12-05, against /futures/data/globalLongShortAccountRatio (see results/replay_2026Q4.md).
+# API with timestamp T+5m; 'E' = archive stamp == REST timestamp. Verified 2026-12-07 on the 10 crowd
+# symbols, 2026-11-07..12-05, against /futures/data/globalLongShortAccountRatio served by the host
+# www.binance.com (fapi.binance.com is geo-blocked in the sandbox); see results/replay_2026Q4.md.
+# The table below is the state of trading/data/metrics as downloaded on 2026-12-07 ~05:00 UTC; Binance keeps
+# rewriting 'T' days as 'E', so it is only the last resort (see stamp_flags).
 STAMP_RUNS_FALLBACK = [("2024-01-01", "2025-09-16", "E"), ("2025-09-17", "2025-09-30", "T"),
                        ("2025-10-01", "2026-02-04", "E"), ("2026-02-05", "2026-11-15", "T"),
                        ("2026-11-16", "2099-12-31", "E")]
 
 
+VISION_METRICS = "https://data.binance.vision/data/futures/um/daily/metrics"
+REGEN_FROM = "2026-11-16"        # daily metrics files written from this day on are end-stamped ('E'), and so are the
+ORIG_T_FROM = "2024-03-04"       # older files Binance has been regenerating since then; originals from 2024-03-04 are 'T'
+
+
+def _vision_metrics_day(sym, day):
+    """(DataFrame | None, Last-Modified 'YYYY-MM-DD' | None) of one daily metrics file on data.binance.vision."""
+    import urllib.error
+    import urllib.request
+    import zipfile
+    from email.utils import parsedate_to_datetime
+    url = f"{VISION_METRICS}/{sym}/{sym}-metrics-{day}.zip"
+    for k in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                raw, lm = r.read(), r.headers.get("Last-Modified")
+            z = zipfile.ZipFile(io.BytesIO(raw))
+            df = pd.read_csv(z.open(z.namelist()[0]))
+            return df, (parsedate_to_datetime(lm).astimezone(timezone.utc).strftime("%Y-%m-%d") if lm else None)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None, None
+        except Exception:
+            pass
+        _time.sleep(1.0 + k)
+    return None, None
+
+
 def _metrics_frame(base, lo_ms, hi_ms):
     """Archive rows (ts, count_long_short_ratio) for [lo, hi). Uses trading/data/metrics/<SYM>.parquet when
     it reaches back to `lo`, otherwise downloads the daily files from data.binance.vision into the replay
-    cache (data/bingx/metrics/, gitignored)."""
+    cache (data/bingx/metrics/, gitignored) together with each file's HTTP Last-Modified date, which tells
+    the stamp convention of the downloaded copy (see stamp_flags)."""
     sym = base + "USDT"
     main = os.path.join(TRADING, "data", "metrics", f"{sym}.parquet")
     alt = os.path.join(CACHE, "metrics", f"{sym}.parquet")
@@ -841,16 +875,18 @@ def _metrics_frame(base, lo_ms, hi_ms):
         if os.path.exists(path):
             df = pd.read_parquet(path, columns=["ts", "count_long_short_ratio"])
             t = _to_ms(df["ts"])
-            if len(t) and t.min() <= lo_ms + DAY:
+            fresh = path == main or (len(t) and t.max() >= min(hi_ms, int(_time.time() * 1000) - 3 * DAY) - DAY)
+            if len(t) and t.min() <= lo_ms + DAY and fresh:
                 m = (t >= lo_ms) & (t < hi_ms)
                 return pd.DataFrame({"ts": t[m], "ratio": df["count_long_short_ratio"].to_numpy(float)[m]})
-    from bt.data import _metrics_day           # read-only reuse of the project's downloader
-    parts = []
+    parts, lastmod = [], {}
     d = pd.Timestamp(lo_ms, unit="ms").floor("D")
     while d.value // 10 ** 6 < hi_ms:
-        p = _metrics_day(sym, d.strftime("%Y-%m-%d"))
+        ds = d.strftime("%Y-%m-%d")
+        p, lm = _vision_metrics_day(sym, ds)
         if p is not None:
             parts.append(p)
+            lastmod[ds] = lm
         d += pd.Timedelta(days=1)
     if not parts:
         raise FileNotFoundError(f"no metrics archive for {sym}")
@@ -860,28 +896,50 @@ def _metrics_frame(base, lo_ms, hi_ms):
     df["count_long_short_ratio"] = pd.to_numeric(df["count_long_short_ratio"], errors="coerce")
     os.makedirs(os.path.dirname(alt), exist_ok=True)
     df.to_parquet(alt, index=False)
+    json.dump({"downloaded_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "last_modified": lastmod},
+              open(alt.replace(".parquet", "_lastmod.json"), "w"))
     t = _to_ms(df["ts"])
     m = (t >= lo_ms) & (t < hi_ms)
     return pd.DataFrame({"ts": t[m], "ratio": df["count_long_short_ratio"].to_numpy(float)[m]})
 
 
 def stamp_flags(base, days):
-    """{day_ms: 'T'|'E'} for the given UTC days. Detected from the archive itself when the 5m klines are
-    cached (strategies.forward_metrics_harmonize.day_flags), otherwise from STAMP_RUNS_FALLBACK."""
-    flags = {}
-    try:
-        from strategies.forward_metrics_harmonize import day_flags
-        f, _, _ = day_flags(base + "USDT")
-        for d, v in zip(_to_ms(f.index), f.to_numpy()):
-            flags[int(d)] = v
-    except Exception:
-        pass
+    """{day_ms: 'T'|'E'} for the given UTC days: 'T' = archive row stamped at the START of its 5-minute
+    window, 'E' = at the END (the REST API's stamp). Binance rewrites old files from 'T' to 'E', so the
+    answer depends on WHEN the copy was downloaded. Sources, in this order:
+      1. the archive itself, when the 5m klines are cached next to it (trading/data: taker ratio vs kline
+         taker volumes, strategies.forward_metrics_harmonize.day_flags);
+      2. the Last-Modified date recorded when the replay downloaded the file (replay cache): the file of a
+         day >= REGEN_FROM, and an older day's file REWRITTEN on/after REGEN_FROM, is 'E'; an untouched
+         file is 'T' from ORIG_T_FROM on and 'E' before (checked 2026-12-07 against source 1: 2026-11-11..19
+         all agree; 2026-02-05..11 were rewritten on 12-07 and the fresh copy is shifted by exactly +5 min);
+      3. STAMP_RUNS_FALLBACK (the state of the archive on 2026-12-07)."""
+    flags, lastmod = {}, {}
+    main = os.path.join(TRADING, "data", "metrics", f"{base}USDT.parquet")
+    if os.path.exists(main):
+        try:
+            from strategies.forward_metrics_harmonize import day_flags
+            f, _, _ = day_flags(base + "USDT")
+            for d, v in zip(_to_ms(f.index), f.to_numpy()):
+                flags[int(d)] = v
+        except Exception:
+            pass
+    else:
+        side = os.path.join(CACHE, "metrics", f"{base}USDT_lastmod.json")
+        if os.path.exists(side):
+            lastmod = json.load(open(side)).get("last_modified", {})
     out = {}
     for d in days:
         v = flags.get(int(d), "?")
         if v not in ("T", "E"):
             ds = iso(d, "%Y-%m-%d")
-            v = next((c for a, b, c in STAMP_RUNS_FALLBACK if a <= ds <= b), "E")
+            lm = lastmod.get(ds)
+            if lm:
+                # an original file is written the day after its date; a regenerated one much later
+                regenerated = lm >= REGEN_FROM and lm > iso(int(d) + 3 * DAY, "%Y-%m-%d")
+                v = "E" if (ds >= REGEN_FROM or regenerated or ds < ORIG_T_FROM) else "T"
+            else:
+                v = next((c for a, b, c in STAMP_RUNS_FALLBACK if a <= ds <= b), "E")
         out[int(d)] = v
     return out
 
@@ -901,8 +959,10 @@ _RATIO_CACHE = {}
 
 def ratio_api_like(base, lo_ms, hi_ms, stamps="api", rounding=True):
     """(ts_ms sorted, ratio) as the REST endpoint would have served it.
-    stamps='api'     -> archive stamps moved to the REST convention (+5 min on 'T' days)
-    stamps='archive' -> raw archive stamps (what the backtest engine sees)
+    stamps='api'     -> archive stamps moved to the REST convention: END of the window (+5 min on 'T' days)
+    stamps='start'   -> START of the window on every day (= 'api' - 5 min): the convention of the archive
+                        as downloaded in September 2026, on which the backtest was frozen
+    stamps='archive' -> raw archive stamps as downloaded now (mixed: what bt.engine sees on trading/data)
     stamps='+5'/'-5' -> raw stamps shifted by a constant (sensitivity)"""
     key = (base, lo_ms, hi_ms, stamps, rounding)
     if key in _RATIO_CACHE:
@@ -910,11 +970,11 @@ def ratio_api_like(base, lo_ms, hi_ms, stamps="api", rounding=True):
     df = _metrics_frame(base, lo_ms - DAY, hi_ms + DAY)
     ts = df["ts"].to_numpy(np.int64)
     val = df["ratio"].to_numpy(float)
-    if stamps == "api":
+    if stamps in ("api", "start"):
         days = ts // DAY * DAY
         fl = stamp_flags(base, np.unique(days))
         shift = np.array([5 * MIN if fl[int(d)] == "T" else 0 for d in days], dtype=np.int64)
-        ts = ts + shift
+        ts = ts + shift - (5 * MIN if stamps == "start" else 0)
     elif stamps in ("+5", "-5"):
         ts = ts + int(stamps) * MIN
     order = np.argsort(ts, kind="stable")
@@ -1002,7 +1062,7 @@ class _Resp(io.BytesIO):
 
 def replay_crowd(start, end=None, symbols=tuple(MAIN10), equity=1000.0, risk=0.25, ratio="ideal", stamps="api",
                  rounding=True, api_model="observed", bot_dir=None, state_dir=None, sim=None, skip_runs=(),
-                 keep_state=False, label="", history_days=31, ratio_series=None, bots=None):
+                 keep_state=False, label="", history_days=31, ratio_series=None, bots=None, env=None):
     """Run live.crowd_bot.run() every 4 hours at :07 UTC from `start` to the last closed 4h candle for
     which the ratio archive exists. Returns dict(journal, curve, events, state_dir, sim, messages)."""
     _, cb = bots or load_bots(bot_dir)
@@ -1015,6 +1075,8 @@ def replay_crowd(start, end=None, symbols=tuple(MAIN10), equity=1000.0, risk=0.2
     src = RatioSource(sim, lo, last_open + H4, stamps=stamps, rounding=rounding, model=api_model,
                       history_days=history_days, series=ratio_series)
     hi_data = min(int(src.series(b)[0][-1]) for b in symbols)
+    if stamps == "start" and ratio_series is None:
+        hi_data += 5 * MIN                                        # same last tick as with the REST (end) stamps
     e0 = min(last_open, (hi_data + 5 * MIN) // H4 * H4)           # last tick whose closing snapshot is archived
     if end:
         e0 = min(e0, ms(end) // H4 * H4)
@@ -1030,7 +1092,7 @@ def replay_crowd(start, end=None, symbols=tuple(MAIN10), equity=1000.0, risk=0.2
     skip = {ms(x) // H4 * H4 for x in skip_runs}
     events, curve, msgs_all, qty_book = [], [], [], {}
     st_path = os.path.join(state_dir, "state_crowd_paper.json")
-    with harness(cb, sim, state_dir, extra=extra, env={"PAPER_EQUITY": equity, "CROWD_RISK_PCT": risk}) as captured:
+    with harness(cb, sim, state_dir, extra=extra, env=dict({"PAPER_EQUITY": equity, "CROWD_RISK_PCT": risk}, **(env or {}))) as captured:
         tick = s0
         while tick <= e0:
             now = tick + RUN_OFFSET
@@ -1189,18 +1251,27 @@ def engine_tsmom(symbols, start, end_ms, source="binance", cold=True):
     return tr
 
 
-def engine_crowd(symbols, start, end_ms):
+HARM_ROOT = os.path.join(TRADING, "data", "forward", "harm_root")   # built by strategies.forward_metrics_harmonize
+
+
+def engine_crowd(symbols, start, end_ms, root=None):
     """Frozen backtest: strategies.funding_positioning.rcrowd_4h(src='level', pct=0.9) on Binance bars +
-    archive metrics (6 min lag), trades entered from `start`."""
+    archive metrics (6 min lag), trades entered from `start`. root=HARM_ROOT runs it on the copy of the
+    archive whose stamps were restored to the September 2026 convention (window start) - the data
+    convention of the frozen backtest; root=None uses trading/data as downloaded now (mixed stamps)."""
+    import bt.data as D
     import strategies.funding_positioning as fp
-    from bt.data import load
     from bt.engine import Costs, simulate
-    out = []
-    for b in symbols:
-        df = load(b + "USDT", "4h", start="2026-01-01", metrics=True)
-        df = df[df["close_time"] <= pd.Timestamp(end_ms, unit="ms", tz="UTC")]
-        sig = fp.rcrowd_4h(df, src="level", pct=0.9)
-        out.append(simulate(df, sig, Costs(), fp.rcrowd_4h.MAX_HOLD, None, b))
+    out, saved = [], D.ROOT
+    D.ROOT = root or saved
+    try:
+        for b in symbols:
+            df = D.load(b + "USDT", "4h", start="2026-01-01", metrics=True)
+            df = df[df["close_time"] <= pd.Timestamp(end_ms, unit="ms", tz="UTC")]
+            sig = fp.rcrowd_4h(df, src="level", pct=0.9)
+            out.append(simulate(df, sig, Costs(), fp.rcrowd_4h.MAX_HOLD, None, b))
+    finally:
+        D.ROOT = saved
     tr = pd.concat(out, ignore_index=True) if out else pd.DataFrame()
     if len(tr):
         tr = tr[tr["t_entry"] >= pd.Timestamp(ms(start), unit="ms", tz="UTC")].reset_index(drop=True)
@@ -1509,74 +1580,110 @@ def run_all(start="2026-10-01", equity=1000.0, risk=0.25, log=print):
     log("tsmom xcheck done")
 
     # ---------------------------------------------------------------- crowd (slow: 2 worker processes)
-    jobs = [("intended", {"label": "crowd"}), ("as_shipped_vs_observed_api", {"ratio": "api"}),
+    # as_coded      shipped bot logic, working ratio feed, REST stamps (end of window)        -> replay_crowd.csv
+    # frozen_rule   shipped bot logic on window-START stamps = the snapshot the backtest used -> replay_crowd_frozen.csv
+    jobs = [("as_coded", {"label": "crowd_as_coded"}), ("as_shipped_vs_observed_api", {"ratio": "api"}),
+            ("frozen_rule", {"stamps": "start", "label": "crowd_frozen_rule"}),
             ("archive_stamps", {"stamps": "archive"}), ("no_api_rounding", {"rounding": False}),
-            ("archive_stamps_no_rounding", {"stamps": "archive", "rounding": False}),
             ("binance_candles_archive_ratio", {"_binance": True, "stamps": "archive", "rounding": False}),
+            ("binance_candles_start_ratio", {"_binance": True, "stamps": "start", "rounding": False}),
             ("binance_candles_api_ratio", {"_binance": True})]
     if patched:
-        jobs.insert(2, ("patched_vs_observed_api", {"ratio": "api", "_patched": True}))
+        jobs.insert(3, ("patched_vs_observed_api", {"ratio": "api", "_patched": True}))
+        jobs.insert(4, ("patched_shift0_vs_observed_api", {"ratio": "api", "_patched": True, "env": {"CROWD_RATIO_STAMP_SHIFT_MIN": 0}}))
     jobs = [(n, dict(kw, start=start, equity=equity, risk=risk)) for n, kw in jobs]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=2) as pool:
         out = {r["name"]: r for r in pool.map(_crowd_job, jobs)}
-    res = out["intended"]
-    base_j = res["journal"]
-    _save(base_j, "replay_crowd.csv")
-    _save(res["curve"], "replay_crowd_equity.csv")
-    S["crowd"]["intended"] = res["summary"]
-    S["crowd"]["intended"]["by_reason"] = {k: int(v) for k, v in base_j["reason"].value_counts().items()}
-    S["crowd"]["intended"]["by_side"] = {k: {"n": int(len(g)), "avg_R": round(float(g["R"].mean()), 3), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)}
-                                         for k, g in base_j.groupby("side")}
-    S["crowd"]["intended"]["by_symbol"] = {k: {"n": int(len(g)), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)} for k, g in base_j.groupby("symbol")}
-    log(f"crowd intended: {res['summary']['closed']} closed, total {res['summary']['pnl_total_usd']:+.2f}")
     keyset = lambda j: set(zip(j["symbol"], j["side"], j["entry_time"]))           # noqa: E731
 
-    def _cmp(j):
-        a_, b_ = keyset(base_j), keyset(j)
-        return {"same_trades": len(a_ & b_), "only_baseline": len(a_ - b_), "only_variant": len(b_ - a_)}
+    def _detail(name):
+        j = out[name]["journal"]
+        d = dict(out[name]["summary"])
+        d["by_reason"] = {k: int(v) for k, v in j["reason"].value_counts().items()}
+        d["by_side"] = {k: {"n": int(len(g)), "avg_R": round(float(g["R"].mean()), 3), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)}
+                        for k, g in j.groupby("side")}
+        d["by_symbol"] = {k: {"n": int(len(g)), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)} for k, g in j.groupby("symbol")}
+        return d
+
+    def _cmp(j, ref):
+        a_, b_ = keyset(ref), keyset(j)
+        same = sorted(a_ & b_)
+        ra, rb = ref.set_index(["symbol", "side", "entry_time"])["R"], j.set_index(["symbol", "side", "entry_time"])["R"]
+        dmax = float(np.max(np.abs([ra[k] - rb[k] for k in same]))) if same else 0.0
+        return {"same_trades": len(same), "only_reference": len(a_ - b_), "only_variant": len(b_ - a_), "max_abs_dR_same": round(dmax, 4)}
+    base_j, frozen_j = out["as_coded"]["journal"], out["frozen_rule"]["journal"]
+    _save(base_j, "replay_crowd.csv")
+    _save(out["as_coded"]["curve"], "replay_crowd_equity.csv")
+    _save(frozen_j, "replay_crowd_frozen.csv")
+    _save(out["frozen_rule"]["curve"], "replay_crowd_frozen_equity.csv")
+    S["crowd"]["as_coded"] = _detail("as_coded")
+    S["crowd"]["frozen_rule"] = dict(_detail("frozen_rule"), vs_as_coded=_cmp(frozen_j, base_j))
+    for n_ in ("as_coded", "frozen_rule"):
+        log(f"crowd {n_}: {out[n_]['summary']['closed']} closed, total {out[n_]['summary']['pnl_total_usd']:+.2f}")
     sh = out["as_shipped_vs_observed_api"]
     S["crowd"]["as_shipped_vs_observed_api"] = dict(sh["summary"], runs=sh["n_msgs"], data_error_lines=int((sh["events"]["event"] == "data error").sum()),
                                                     example=(sh["events"]["detail"].iloc[0] if len(sh["events"]) else ""))
     if patched:
-        pr = out["patched_vs_observed_api"]
-        S["crowd"]["patched_vs_observed_api"] = dict(pr["summary"], **_cmp(pr["journal"]), requests=pr["requests"], warnings=pr["warnings"])
-    for vname in ("archive_stamps", "no_api_rounding", "archive_stamps_no_rounding"):
-        S["crowd"][vname] = dict(out[vname]["summary"], **_cmp(out[vname]["journal"]))
+        pr, p0 = out["patched_vs_observed_api"], out["patched_shift0_vs_observed_api"]
+        S["crowd"]["patched_vs_observed_api"] = dict(pr["summary"], vs_frozen_rule=_cmp(pr["journal"], frozen_j), requests=pr["requests"], warnings=pr["warnings"])
+        S["crowd"]["patched_shift0_vs_observed_api"] = dict(p0["summary"], vs_as_coded=_cmp(p0["journal"], base_j), requests=p0["requests"])
+    for vname in ("archive_stamps", "no_api_rounding"):
+        S["crowd"][vname] = dict(out[vname]["summary"], vs_as_coded=_cmp(out[vname]["journal"], base_j))
     log("crowd variants done")
 
-    # crowd cross-check with bt.engine (Binance bars + archive ratio), on the common window
+    # crowd cross-check with bt.engine on Binance bars, on the common window
     xc = {}
     try:
-        r_bn_raw, r_bn_api = out["binance_candles_archive_ratio"], out["binance_candles_api_ratio"]
-        xend = min(ms(res["end"]), ms(r_bn_raw["end"]), ms(r_bn_api["end"]))
-        eng = engine_crowd(MAIN10, start, xend + H4)
-        eng = eng[eng["t_entry"] <= pd.Timestamp(xend, unit="ms", tz="UTC")].reset_index(drop=True)
+        r_raw, r_start, r_api = out["binance_candles_archive_ratio"], out["binance_candles_start_ratio"], out["binance_candles_api_ratio"]
+        xend = min(ms(out[n_]["end"]) for n_ in ("as_coded", "frozen_rule", "binance_candles_archive_ratio",
+                                                 "binance_candles_start_ratio", "binance_candles_api_ratio"))
         cut = lambda j: j[j["entry_time"] <= iso(xend)]                              # noqa: E731
-        j1, j2, j3 = cut(r_bn_raw["journal"]), cut(r_bn_api["journal"]), cut(base_j)
+        ekey = lambda e: set(zip(e["symbol"], np.where(e["dir"] > 0, "long", "short"), [str(t)[:16] for t in e["t_entry"]]))   # noqa: E731
+
+        def _eng(root):
+            e = engine_crowd(MAIN10, start, xend + H4, root=root)
+            return e[e["t_entry"] <= pd.Timestamp(xend, unit="ms", tz="UTC")].reset_index(drop=True)
+
+        def _step(ka, kb):
+            return {"same": len(ka & kb), "only_first": len(ka - kb), "only_second": len(kb - ka)}
+
+        def _dR(e, j):
+            idx = {(s_, "long" if d > 0 else "short", str(t)[:16]): (R_, rs) for s_, d, t, R_, rs in zip(e["symbol"], e["dir"], e["t_entry"], e["R"], e["reason"])}
+            v = [r["R"] - idx[(r["symbol"], r["side"], r["entry_time"])][0] for _, r in j[j["status"] == "closed"].iterrows()
+                 if (r["symbol"], r["side"], r["entry_time"]) in idx and idx[(r["symbol"], r["side"], r["entry_time"])][1] != "end"]
+            return {"n": len(v), "mean": round(float(np.mean(v)), 4), "max_abs": round(float(np.max(np.abs(v))), 4),
+                    "n_abs_over_0.5": int(np.sum(np.abs(v) > 0.5))} if v else None
+        j_raw, j_start, j_api, j_fr, j_ac = cut(r_raw["journal"]), cut(r_start["journal"]), cut(r_api["journal"]), cut(frozen_j), cut(base_j)
+        k_raw, k_start, k_api, k_fr, k_ac = keyset(j_raw), keyset(j_start), keyset(j_api), keyset(j_fr), keyset(j_ac)
+        eng_raw = _eng(None)
+        ke_raw = ekey(eng_raw)
         xc["common_window_end"] = iso(xend)
-        xc["engine_binance"] = engine_stats(eng)
-        for lab, j in (("replay_binance_candles_archive_ratio", j1), ("replay_binance_candles_api_ratio", j2), ("replay_bingx_candles_api_ratio", j3)):
+        xc["engine_binance_archive_as_downloaded"] = engine_stats(eng_raw)
+        xc["machinery_check"] = dict(_step(ke_raw, k_raw), dR_same=_dR(eng_raw, j_raw),
+                                     what="bt.engine vs replay, both on Binance bars + the archive as downloaded now (first = engine, second = replay)")
+        have_harm = os.path.isdir(os.path.join(HARM_ROOT, "metrics"))
+        if have_harm:
+            eng_fr = _eng(HARM_ROOT)
+            ke_fr = ekey(eng_fr)
+            xc["engine_binance_frozen_convention"] = engine_stats(eng_fr)
+            xc["frozen_steps"] = {"engine(harmonized archive) -> replay(Binance bars, start stamps)": dict(_step(ke_fr, k_start), dR_same=_dR(eng_fr, j_start)),
+                                  "-> replay(BingX bars, start stamps, API rounding) = frozen_rule": _step(k_start, k_fr),
+                                  "engine(harmonized archive) vs frozen_rule": dict(_step(ke_fr, k_fr), dR_same=_dR(eng_fr, j_fr)),
+                                  "engine(harmonized archive) vs as_coded": dict(_step(ke_fr, k_ac), dR_same=_dR(eng_fr, j_ac))}
+        else:
+            ke_fr = set()
+            xc["frozen_steps"] = {"error": "data/forward/harm_root missing: run python3 -m strategies.forward_metrics_harmonize"}
+        xc["as_coded_steps"] = {"replay(Binance bars, start stamps) -> replay(Binance bars, REST stamps + rounding)": _step(k_start, k_api),
+                                "-> replay(BingX bars, REST stamps + rounding) = as_coded": _step(k_api, k_ac)}
+        for lab, j in (("replay_binance_bars_archive_stamps", j_raw), ("replay_binance_bars_start_stamps", j_start),
+                       ("replay_binance_bars_rest_stamps", j_api), ("replay_frozen_rule", j_fr), ("replay_as_coded", j_ac)):
             xc[lab] = tstats(j["R"], j["entry_time"])
-        ke = set(zip(eng["symbol"], np.where(eng["dir"] > 0, "long", "short"), [str(t)[:16] for t in eng["t_entry"]]))
-        k1, k2, k3 = keyset(j1), keyset(j2), keyset(j3)
-        xc["steps"] = {"engine -> replay(binance candles, archive ratio)": {"same": len(ke & k1), "engine_only": len(ke - k1), "replay_only": len(k1 - ke)},
-                       "-> replay(binance candles, API-like ratio)": {"same": len(k1 & k2), "dropped": len(k1 - k2), "added": len(k2 - k1)},
-                       "-> replay(BingX candles, API-like ratio) = baseline": {"same": len(k2 & k3), "dropped": len(k2 - k3), "added": len(k3 - k2)},
-                       "engine vs baseline": {"same": len(ke & k3), "engine_only": len(ke - k3), "replay_only": len(k3 - ke)}}
-        e_idx = {(s_, "long" if d > 0 else "short", str(t)[:16]): (R_, rs) for s_, d, t, R_, rs in zip(eng["symbol"], eng["dir"], eng["t_entry"], eng["R"], eng["reason"])}
-        dR = [abs(r["R"] - e_idx[(r["symbol"], r["side"], r["entry_time"])][0]) for _, r in j1[j1["status"] == "closed"].iterrows()
-              if (r["symbol"], r["side"], r["entry_time"]) in e_idx and e_idx[(r["symbol"], r["side"], r["entry_time"])][1] != "end"]
-        xc["max_abs_dR_engine_vs_step1"] = round(float(np.max(dR)), 4) if dR else None
-        xc["n_dR_over_0.01"] = int(np.sum(np.array(dR) > 0.01)) if dR else 0
-        dR3 = [r["R"] - e_idx[(r["symbol"], r["side"], r["entry_time"])][0] for _, r in j3[j3["status"] == "closed"].iterrows()
-               if (r["symbol"], r["side"], r["entry_time"]) in e_idx and e_idx[(r["symbol"], r["side"], r["entry_time"])][1] != "end"]
-        xc["same_trades_engine_vs_baseline_dR"] = {"n": len(dR3), "mean": round(float(np.mean(dR3)), 4), "max_abs": round(float(np.max(np.abs(dR3))), 3),
-                                                   "n_abs_over_0.5": int(np.sum(np.abs(dR3) > 0.5))} if dR3 else None
         xr = []
-        for k in sorted(ke | k1 | k2 | k3, key=lambda z: (z[2], z[0])):
-            xr.append({"symbol": k[0], "side": k[1], "entry_time": k[2], "in_engine_binance": k in ke, "in_replay_binance_archive": k in k1,
-                       "in_replay_binance_api": k in k2, "in_replay_baseline": k in k3})
+        for k in sorted(ke_fr | ke_raw | k_start | k_fr | k_ac, key=lambda z: (z[2], z[0])):
+            xr.append({"symbol": k[0], "side": k[1], "entry_time": k[2], "in_engine_frozen_convention": (k in ke_fr) if have_harm else "",
+                       "in_engine_archive_as_downloaded": k in ke_raw, "in_replay_binance_bars_start_stamps": k in k_start,
+                       "in_replay_frozen_rule": k in k_fr, "in_replay_as_coded": k in k_ac})
         _save(pd.DataFrame(xr), "replay_crowd_xcheck.csv")
     except FileNotFoundError as e:
         xc["error"] = f"Binance archive cache missing: {e}"
@@ -1655,7 +1762,9 @@ def main(argv=None):
     c.add_argument("--symbols", nargs="+", default=MAIN10)
     c.add_argument("--ratio", choices=["ideal", "api"], default="ideal",
                    help="ideal: archive-backed cache as the bot was meant to have it; api: the bot's own fetch_ratio against the emulated endpoint")
-    c.add_argument("--stamps", choices=["api", "archive", "+5", "-5"], default="api")
+    c.add_argument("--stamps", choices=["api", "start", "archive", "+5", "-5"], default="api",
+                   help="api: REST stamps = end of the 5-min window (what the shipped bot reads); start: window-start stamps = "
+                        "the snapshot the frozen backtest used (what the patched bot reads from REST)")
     s = sub.add_parser("sweep", help="TSMOM launch-day sensitivity")
     s.add_argument("--from", dest="d0", default="2026-10-01")
     s.add_argument("--to", dest="d1", default="2026-10-14")

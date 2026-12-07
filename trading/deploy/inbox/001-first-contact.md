@@ -47,8 +47,12 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
 
 - The urgent check comes first: is the bot running now, and with real funds? If yes, tell the owner
   before anything else and let him decide. You do not stop, restart or reconfigure it yourself.
-- Using the bot's exchange key to download its history is allowed only if the owner says yes in this
-  session, and only read-only endpoints. Otherwise work from its database, journal and logs.
+- Exchange history is the best source, and each way to get it needs the owner's yes in this session:
+  his own CSV export, or a separate read-only key with `trading/deploy/zhao_fetch_history.py`
+  (`SERVER_RUNBOOK.md`, section 2, step 3; for him: `trading/deploy/READONLY_KEYS.md`). The bot's own
+  trading key is the last choice, read-only calls only. Without any of them work from the bot's
+  database, journal and logs. If you send both an exchange-history audit and a journal audit, use two
+  outbox folders (`zhao/` and `zhao_journal/`): the second run would overwrite the first.
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
   use `.csv.gz` if it is larger than 5 MB), `zhao/equity.csv` if recoverable. Sanitize: no keys, no
   account identifiers, order ids hashed, no raw log lines.

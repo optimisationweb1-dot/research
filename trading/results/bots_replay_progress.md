@@ -20,6 +20,15 @@ If the scratch is gone: `patch -p1` the diff onto a copy of live/{tsmom,crowd}_b
 - [x] 4. Review pass of both bots; 3 findings added to the diff + tests: S8 paper stop not checked on missed days,
         S9 no state save between exit and entry, S10 exit code 0 on data errors
 - [x] 4b. reconcile.py: risk inferred from risk_usd, notes for stale state / symbols left behind / missing files, net-R line
-- [ ] 5. Re-run `python3 -m live.replay all` with the final diff (log: scratchpad/run_all2.log)
+- [x] 4c. S11 found + patched + tested: REST stamps = END of the 5-min window, the frozen backtest lagged START stamps
+        -> shipped crowd bot reads a snapshot 5 min older than the backtest (crowd_bot.py:57-60). replay.py got
+        --stamps start, run_all now writes replay_crowd.csv (as coded) AND replay_crowd_frozen.csv (frozen rule)
+        and cross-checks the frozen rule against bt.engine on data/forward/harm_root. Tests: 12 replay x2 + 19 bug = ALL OK
+- [ ] 5. Re-run `python3 -m live.replay all` with the final diff (started 3rd time, log: scratchpad/run_all3.log, ~20 min)
 - [ ] 6. Write results/replay_2026Q4.md
 - [ ] 7. Final check of REPLAY.md against the deploy kit paths, file sizes, structured output
+- [x] 5. `python3 -m live.replay all` finished 08:21 UTC with the final diff (466 diff lines): results/replay_*.csv|json rewritten.
+        New files: replay_crowd_frozen.csv, replay_crowd_frozen_equity.csv. Key numbers: TSMOM BTC+ETH +11.21, 20 symbols +21.09,
+        crowd as coded -7.01 (152 closed + 3 open), crowd frozen rule +6.89 (153 + 3), as shipped 0 trades (HTTP 400 x 3970)
+- [x] 5b. replay.py: kline-free stamp detection for the server (Last-Modified of each archive file, sidecar json), cache freshness;
+        reconcile.py refreshes the BingX cache when it does not reach the bot's last bar; REPLAY.md rewritten for the deploy kit

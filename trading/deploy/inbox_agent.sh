@@ -64,6 +64,17 @@ fi
 found="$(find "$root" \( -name .git -o -name .venv -o -name node_modules -o -path "$trading/live/state" \) -prune -o \
          \( -name .claude -o -name .mcp.json -o -name CLAUDE.local.md \) -print 2>/dev/null | head -n 1)"
 if [ -n "$found" ]; then say "found $found; refusing (project hooks, agents or MCP servers would run unattended)"; exit 1; fi
+# git looks a name like origin/<branch> up among the TAGS before the remote branches. A tag with such a name
+# (anybody who can push to the repository can create one, also when the code branch itself is protected) would
+# make "git show origin/<branch>:..." read another commit than the branch.
+for r in $(git -C "$trading" remote 2>/dev/null); do
+  case "$r" in *[!A-Za-z0-9._-]*) continue ;; esac
+  if [ -n "$(git -C "$trading" for-each-ref --count=1 "refs/tags/$r/" 2>/dev/null)" ]; then
+    say "a git TAG whose name starts with '$r/' exists; it shadows the branches of the remote '$r'. Refusing."
+    say "A person should look at it (git tag -l '$r/*') and delete it (git tag -d NAME); tell the owner: nobody here creates such tags."
+    exit 1
+  fi
+done
 "$PY" -I deploy/headless/guard.py --self-test >/dev/null 2>&1 || { say "guard self-test failed; not running"; exit 1; }
 
 # --- settings: deploy/server.env only -------------------------------------------------------------------
@@ -111,9 +122,13 @@ for raw in text.splitlines():
 PY
 )
 
-state="live/state/inbox_agent"; mkdir -p -- "$state" || exit 1
+state="live/state/inbox_agent"
+for d in live live/state "$state"; do      # never through a link: a link here would redirect the settings, the counter and the lock
+  if [ -L "$d" ]; then say "$d is a symbolic link; refusing"; exit 1; fi
+done
+mkdir -p -- "$state" || exit 1
+if [ -L "$state" ] || [ ! -d "$state" ] || [ ! -O "$state" ]; then say "$state is a link or belongs to another user; refusing"; exit 1; fi
 chmod 700 -- "$state" 2>/dev/null || true
-if [ -L "$state" ] || [ ! -O "$state" ]; then say "$state is a link or belongs to another user; refusing"; exit 1; fi
 if [ -e "$state/DISABLED" ]; then
   say "level 2 latched itself OFF: $(head -c 300 -- "$state/DISABLED" 2>/dev/null | tr -d '\000-\037')"
   say "a person has to look at it and then remove $state/DISABLED"

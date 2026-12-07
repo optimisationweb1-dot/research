@@ -328,6 +328,9 @@ class RedTeamTest(Box):
             self.assertEqual(self.ctx(self.T0 + 60).load_config().jobs, [], bad)
 
     def test_logs_are_not_written_through_a_symbolic_link(self):
+        self.devnull_mode = stat.S_IMODE(os.stat(os.devnull).st_mode)
+        if os.geteuid() == 0:                                  # put it back whatever happens: other programs need it
+            self.addCleanup(os.chmod, os.devnull, self.devnull_mode)
         victim = self.write("victim.txt", "precious\n")
         logs = os.path.join(self.root, "live", "state", "logs")
         os.makedirs(logs)
@@ -338,6 +341,9 @@ class RedTeamTest(Box):
         self.wait_idle(c, "j")
         self.assertEqual(open(victim).read(), "precious\n")
         self.assertEqual(self.lines("out.txt")[:1] != [], True)               # the job itself still ran
+        # the job ran with its output discarded: the mode of the device it was sent to must not change
+        # (as root, the old code made /dev/null unreadable for every other user of the server)
+        self.assertEqual(stat.S_IMODE(os.stat(os.devnull).st_mode), self.devnull_mode)
         os.remove(os.path.join(logs, "tick.log"))
         os.symlink(victim, os.path.join(logs, "tick.log"))
         c2 = self.ctx(self.T0 + 600)
@@ -1495,6 +1501,21 @@ class InstallTest(unittest.TestCase):
         rc, out = self.install("--cron")
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.cron_text().count(self.BEGIN), 1)
+
+    def test_a_path_with_a_line_break_cannot_add_crontab_lines(self):
+        # a crontab is line based: quoting cannot hide a line break inside the path of the clone
+        self.fake_venv()
+        evil = os.path.join(self.tmp, "x\n* * * * * touch /tmp/pwned-by-crontab #", "trading")
+        shutil.copytree(self.trading, evil, symlinks=True)
+        with open(self.crontab, "w") as f:
+            f.write("0 3 * * * /usr/local/bin/backup.sh\n")
+        r = subprocess.run(["bash", os.path.join(evil, "deploy", "install.sh"), "--cron"],
+                           env=dict(self.env, TMPDIR=self.scratch), cwd="/", stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        out = r.stdout.decode("utf-8", "replace")
+        self.assertNotEqual(r.returncode, 0, out)
+        self.assertIn("contains a line break", out)
+        self.assertEqual(self.cron_text(), "0 3 * * * /usr/local/bin/backup.sh\n")
 
     def test_damaged_block_and_broken_config_are_refused(self):
         self.fake_venv()
