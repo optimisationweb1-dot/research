@@ -24,6 +24,14 @@ every other document that names one; check 4 (verify-commit HEAD with deploy/clo
 clone in the runbook and in the prompt; the cloud session's rule R1 (an id only for commits it can account for, the
 exact Russian sentence for the owner) is in deploy/inbox/README.md, its owner sentence in OWNER_GUIDE.md, and the
 prompt says the cloud promises it.
+
+Since round 3, second pass (trading/results/kit_round3_fix_r2.md, prompt v6) also: the cloud's check in
+deploy/inbox/README.md takes the last id only from the owner's chat and the key from its own text (the key of
+deploy/cloud_signers written out, never the clone's file), and its grep line names the fingerprint; D9 starts with
+"Сервер сейчас на версии" and no document asks for the first 10 characters; prompt rule 10 names the full id of the
+update message; OWNER_GUIDE tells the owner to forward the server's full id; a failed check 4 runs nothing from the
+clone (prompt and runbook) and D11 exists in the runbook and OWNER_GUIDE; PROMPT_FINGERPRINT in
+deploy/sync_reports.py is the key of deploy/cloud_signers.
 """
 from __future__ import print_function
 
@@ -76,7 +84,7 @@ FOREIGN = set("""--format --date --no-optional-locks --disabled-password --gecos
     --no-session-persistence --output-format --keep --secret --label --generate-hashes --require-hashes
     --test-telegram --check --serve --daily --mode --live --compact --state --out --only --no-secondary --all-coins
     --prices --days --effect --no-net --upgrade --quiet --branch --calls_per_decision --max_position_size_usd
-    --porcelain --show-toplevel --count --api-key --end-of-options""".split())
+    --porcelain --show-toplevel --count --api-key --end-of-options --exclude-dir --force-with-lease""".split())
 FLAG_RE = re.compile(r"(?<![\w-])--[A-Za-z][A-Za-z0-9-]*")
 
 
@@ -118,7 +126,7 @@ def spans(text):
 FORBIDDEN = [
     ("root option (prompt rule 11)", r"ALLOW_ROOT|sudo -iu|sudo -u trader|case B2|B2:|запускать всё под root|Под root — проще"),
     ("short commit id (prompt rule 10)", r"first 10 characters|its first 10|10 или больше|must start with the id|"
-                                         r"starts with the id|<first 10"),
+                                         r"starts with the id|<first 10|первые 10 знаков|первых 10 знаков"),
     ("update without the full id (prompt section 8)", r"--pull --to <(?!full|полн)"),
     ("user name command in the inventory (prompt phase 0)", r"`id -un`"),
 ]
@@ -182,6 +190,30 @@ CHECK4_RE = re.compile(r'git -c gpg\.ssh\.program=ssh-keygen -c gpg\.ssh\.allowe
 R1_SENTENCE = "В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся."
 R1_OWNER = "Номер защищает, только пока облачный Claude не принял в ветку чужие коммиты"
 SIGNERS = "deploy/cloud_signers"
+CODE = "deploy/sync_reports.py"
+# round 3, second pass (recheck3_attack B1, recheck3_operator M1/L4)
+R1_LAST_ID = "comes ONLY from the owner's chat"
+CLONE_KEY_FILE = 'allowedSignersFile="$PWD/trading/deploy/cloud_signers"'
+D9_VERSION = "Сервер сейчас на версии"
+PROMPT_FULL_ID = "the full id you tell the owner in every update message"
+OWNER_FORWARD = "полный номер, на котором сейчас сервер"
+CHECK4_FAIL = "run nothing from the clone"
+
+
+def key_blobs(text):
+    """The base64 texts of the public keys of an allowed-signers text."""
+    out = []
+    for line in text.splitlines():
+        toks = line.split()
+        if toks and not toks[0].startswith("#"):
+            out += [toks[i + 1] for i, t in enumerate(toks[:-1]) if t.startswith(("ssh-", "ecdsa-", "sk-"))][:1]
+    return out
+
+
+def check4_paragraphs(text):
+    """(line number, the 12 lines from a 'Check 4, the signature' line on)."""
+    lines = text.splitlines()
+    return [(n, "\n".join(lines[n - 1:n + 11])) for n, l in enumerate(lines, 1) if "Check 4, the signature" in l]
 
 
 def key_fingerprints(text):
@@ -244,11 +276,46 @@ def cross_problems(texts):
         out.append(("deploy/OWNER_GUIDE.md", 0, "the owner sentence of R1 is missing (section 8, risk 1)"))
     if R1_SENTENCE not in flat(prompt) or "inbox/README.md`," not in prompt:
         out.append(("deploy/SERVER_PROMPT.md", 0, "the prompt does not tell the server Claude what the cloud promises (R1)"))
+    # round 3, second pass: B1 (the cloud's check holds with a shared key), M1/L4 (a failed check 4 runs nothing)
+    inbox = texts.get("deploy/inbox/README.md", "")
+    if CLONE_KEY_FILE in inbox:
+        out.append(("deploy/inbox/README.md", 0, "the cloud's check reads the key from the clone's file (a merged commit "
+                                                 "can change it)"))
+    blobs = key_blobs(signers)
+    if not blobs or blobs[0] not in inbox:
+        out.append(("deploy/inbox/README.md", 0, "the cloud's check does not write out the pinned key of deploy/cloud_signers"))
+    if fp and ("grep -v ' G %s$'" % fp) not in inbox:
+        out.append(("deploy/inbox/README.md", 0, "the cloud's check has no grep line with the pinned fingerprint"))
+    if R1_LAST_ID not in flat(inbox):
+        out.append(("deploy/inbox/README.md", 0, "the cloud's check does not take the last id only from the owner's chat"))
+    runbook = texts.get("deploy/SERVER_RUNBOOK.md", "")
+    d9 = [l for l in runbook.splitlines() if l.startswith("| D9 |")]
+    if not d9 or D9_VERSION not in d9[0]:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "D9 does not tell the owner the server's full version (%s)" % D9_VERSION))
+    for doc in ("deploy/SERVER_RUNBOOK.md", "deploy/OWNER_GUIDE.md"):
+        if not any(l.startswith("| D11 |") for l in texts.get(doc, "").splitlines()):
+            out.append((doc, 0, "D11 (a failed check 4) is missing"))
+    if PROMPT_FULL_ID not in flat(prompt):
+        out.append(("deploy/SERVER_PROMPT.md", 0, "rule 10 does not name the full id of the update message"))
+    if OWNER_FORWARD not in flat(texts.get("deploy/OWNER_GUIDE.md", "")):
+        out.append(("deploy/OWNER_GUIDE.md", 0, "the owner is not told to forward the server's full id to the cloud"))
+    for doc in ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md"):
+        paras = check4_paragraphs(texts.get(doc, ""))
+        if not paras:
+            out.append((doc, 0, "no 'Check 4, the signature' paragraph"))
+        for n, para in paras:
+            if CHECK4_FAIL not in flat(para) or "phases 0 and 1 only" in flat(para):
+                out.append((doc, n, "a failed check 4 must run nothing from the clone (not phases 0 and 1)"))
+    code = texts.get(CODE, "")
+    m = re.search(r'^PROMPT_FINGERPRINT = "([^"]*)"', code, re.M)
+    if fp and (not m or m.group(1) != fp):
+        out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
     return out
 
 
 CONTROL = """DRAFT x
 echo "ALLOW_ROOT=1" >> deploy/server.env
+«Обновил до `<первые 10 знаков>…`»
 `python3 deploy/sync_reports.py --pull --to <commit id>`
 the id (full id or its first 10 characters)
 `git clone https://github.com/optimisationweb1-dot/research.git ~/research-trading`
@@ -262,7 +329,7 @@ git rev-parse HEAD
 
 def read_texts():
     texts = {}
-    for doc in DOCS + [SIGNERS]:
+    for doc in DOCS + [SIGNERS, CODE]:
         path = os.path.join(TRADING, doc)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -297,7 +364,29 @@ def control():
         ("R1 owner", "owner sentence of R1", planted("deploy/OWNER_GUIDE.md",
                                                      lambda t: t.replace("Номер защищает, только", "Номер защищает"))),
         ("R1 prompt", "what the cloud promises", planted("deploy/SERVER_PROMPT.md",
-                                                         lambda t: t.replace("Сервер не обновляйте", "Не обновляйте"))),
+                                                         lambda t: re.sub(r"Сервер\s+не\s+обновляйте", "Не обновляйте", t))),
+        ("B1 clone key", "reads the key from the clone's file", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("allowedSignersFile=/tmp/cloud_signers.pinned", CLONE_KEY_FILE))),
+        ("B1 key text", "does not write out the pinned key", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("AAAAC3NzaC1lZDI1NTE5", "AAAAC3NzaC1lZDI1NTE6"))),
+        ("B1 grep", "no grep line with the pinned fingerprint", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("grep -v ' G SHA256:", "grep -v ' SHA256:"))),
+        ("B1 last id", "last id only from the owner", planted(
+            "deploy/inbox/README.md", lambda t: t.replace(R1_LAST_ID, "comes from the report branch"))),
+        ("B1 D9", "D9 does not tell the owner", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(D9_VERSION, "Версия"))),
+        ("B1 prompt", "rule 10 does not name the full id", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t.replace(PROMPT_FULL_ID, "the id"))),
+        ("B1 owner", "forward the server's full id", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: t.replace(OWNER_FORWARD, "номер"))),
+        ("M1 check 4", "must run nothing from the clone", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t.replace(CHECK4_FAIL, "do phases 0 and 1 only, then stop", 1))),
+        ("L4 D11", "D11 (a failed check 4) is missing", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: t.replace("| D11 |", "| D12 |"))),
+        ("D9 short id", "short commit id", consistency_problems("deploy/OWNER_GUIDE.md",
+                                                               "x\n«Обновил до `<первые 10 знаков>…`»\n")),
+        ("code fingerprint", "PROMPT_FINGERPRINT is not the key", planted(
+            CODE, lambda t: re.sub(r'^PROMPT_FINGERPRINT = "[^"]*"', 'PROMPT_FINGERPRINT = "%s"' % other_fp, t, flags=re.M))),
     ]
     for _name, kind, problems in plants:
         kinds.append(kind)

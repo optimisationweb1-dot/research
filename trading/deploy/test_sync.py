@@ -2520,13 +2520,13 @@ class Round3Pull(Base):
         for c in (c1, c2):
             line = [l for l in r[1].splitlines() if l.strip().startswith(c[:7] + " ")]
             self.assertEqual(len(line), 1, r[1])
-            self.assertIn("[signed by the cloud key %s]" % fp, line[0])
-        self.assertIn("signatures: 2 of 2 new commit(s) signed by the cloud key", r[1])
+            self.assertIn("[signed by a pinned key %s (not the prompt's key)]" % fp, line[0])
+        self.assertIn("signatures: 2 of 2 new commit(s) signed by a pinned key", r[1])
         self.assertNotIn("REVIEW FIRST:", r[1] + r[2])
         r = sb.run("--pull", "--to", c1)
         self.assertRc(r, 0)
         self.assertIn("PULLED to %s as asked" % c1[:10], r[1])
-        self.assertIn("this update: 1 commit(s), all signed by the cloud key", r[1])
+        self.assertIn("this update: 1 commit(s), all signed by a pinned key", r[1])
 
     def test_an_attacker_commit_under_the_cloud_release_stops_the_update(self):
         # recheck_attack R1 / S10: the attacker pushes first; the cloud's push is rejected, it rebases onto the remote
@@ -2545,11 +2545,11 @@ class Round3Pull(Base):
         relayed = sb.git("rev-parse", "HEAD", cwd=self.cloud)
         r = sb.run("--pull")
         self.assertRc(r, 0)
-        self.assertIn("REVIEW FIRST: commit %s is not signed by the cloud key (NOT signed)" % hostile, r[1])
+        self.assertIn("REVIEW FIRST: commit %s is not signed by a pinned key (NOT signed)" % hostile, r[1])
         self.assertNotIn("REVIEW FIRST: commit %s" % relayed, r[1])
-        self.assertIn("signatures: 1 of 2 new commit(s) signed by the cloud key", r[1])
+        self.assertIn("signatures: 1 of 2 new commit(s) signed by a pinned key", r[1])
         helper = os.path.join(sb.deploy, "helper.py")
-        self.stopped(sb.run("--pull", "--to", relayed), "is not signed by the cloud key")
+        self.stopped(sb.run("--pull", "--to", relayed), "is not signed by a pinned key")
         self.assertFalse(os.path.exists(helper))
         self.assertEqual(sb.git("rev-parse", "HEAD"), self.head)
         sb.write(os.path.join(sb.deploy, "server.env"), "AUTO_PULL=1\n")              # never advised; refused as well
@@ -2567,7 +2567,7 @@ class Round3Pull(Base):
         r = sb.run("--pull")
         self.assertRc(r, 0)
         self.assertIn("[signed by ANOTHER key %s]" % test_key("other")[2], r[1])
-        self.assertIn("REVIEW FIRST: commit %s is not signed by the cloud key" % other, r[1])
+        self.assertIn("REVIEW FIRST: commit %s is not signed by a pinned key" % other, r[1])
         self.stopped(sb.run("--pull", "--to", other))
         self.assertEqual(sb.git("rev-parse", "HEAD"), self.head)
 
@@ -2580,7 +2580,7 @@ class Round3Pull(Base):
         r = sb.run("--pull")
         self.assertRc(r, 0)
         for c in (a1, a2):
-            self.assertIn("REVIEW FIRST: commit %s is not signed by the cloud key" % c, r[1])
+            self.assertIn("REVIEW FIRST: commit %s is not signed by a pinned key" % c, r[1])
         self.assertIn("REVIEW FIRST: trading/deploy/cloud_signers  <- the pinned signing key", r[1])
         self.stopped(sb.run("--pull", "--to", a2))
         self.assertEqual(sb.git("rev-parse", "HEAD"), self.head)
@@ -2635,10 +2635,10 @@ class Round3Pull(Base):
         merge = sb.git("rev-parse", "HEAD", cwd=cl)
         sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cl)
         r = sb.run("--pull")
-        self.assertIn("REVIEW FIRST: commit %s is not signed by the cloud key (NOT signed)" % merge, r[1])
+        self.assertIn("REVIEW FIRST: commit %s is not signed by a pinned key (NOT signed)" % merge, r[1])
         for c in (side, main):
             self.assertNotIn("REVIEW FIRST: commit %s" % c, r[1])
-        self.assertIn("signatures: 2 of 3 new commit(s) signed by the cloud key", r[1])
+        self.assertIn("signatures: 2 of 3 new commit(s) signed by a pinned key", r[1])
         self.stopped(sb.run("--pull", "--to", merge))
         self.assertRc(sb.run("--pull", "--to", merge, "--reviewed"), 0)
         # a signed merge of signed commits: no stop
@@ -2814,6 +2814,245 @@ class Round3UserNameTravel(Base):
         self.assertNotIn(me, got)
         self.assertIn("(<user>)", got)
         self.assertIn("/var/spool/cron/crontabs/<user>.", got)
+
+    def test_the_name_cut_by_ps_is_written_as_user_too(self):
+        # recheck3_operator L2: `ps -eo pid,user,...` cuts a name longer than 8 characters to 7 plus "+" (simtrad+)
+        import pwd
+        sb = self.sb
+        me = pwd.getpwuid(os.getuid()).pw_name
+        if me == "root" or len(me) <= 8:
+            self.skipTest("the user name is not longer than 8 characters: ps does not cut it")
+        sb.basic_state()
+        sb.write("outbox/inv.md", "  PID USER     COMMAND\n 6302 %s+ python3\n" % me[:7])
+        self.assertRc(sb.run(), 0)
+        got = sb.origin_show("server_reports/inv.md")
+        self.assertNotIn(me[:7] + "+", got)
+        self.assertIn(" 6302 <user> python3", got)
+
+
+# ======================================================================================================
+# Round 3, second pass (trading/results/kit_round3_fix_r2.md): recheck3_attack N1-N4 and N6, the full id of the running
+# version on every --pull (B1), and recheck3_operator L2 (the user name as ps cuts it).
+
+class Round3R2Masks(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(SR.set_path_masks, None, "", "")
+        SR.set_path_masks(clone="/home/simtrader/research-trading", home="/home/simtrader",
+                          users=["simtrader", "trader", "zhaobot12"])
+
+    def test_the_ps_form_of_a_long_user_name_is_masked(self):
+        cases = {" 6302 simtrad+ sleep": " 6302 <user> sleep", "zhaobot+   812 python3": "<user>   812 python3",
+                 "simtrader and trader": "<user> and <user>"}
+        for text, want in cases.items():
+            self.assertEqual(SR.scrub_text(text)[0], want, text)
+        # a name of 8 characters or less is never cut by ps, so "trade+" is no form of "trader"; other words stay
+        for text in ("trade+ x", "c++ and g++", "simtrad+x", "asimtrad+ b"):
+            self.assertEqual(SR.scrub_text(text)[0], text, text)
+
+
+class Round3R2Units(unittest.TestCase):
+    """recheck3_attack N2 and N6 at the level of functions."""
+
+    def test_only_plain_lines_pin_a_key_and_any_other_line_pins_nothing(self):
+        if not CAN_SIGN:
+            self.skipTest("needs ssh-keygen to make the test keys")
+        cloud, other = test_key("cloud")[1], test_key("other")[1]
+        fp = test_key("cloud")[2]
+        good = ['* namespaces="git" %s' % cloud, '* %s' % cloud, '* namespaces="git" %s a comment' % cloud,
+                '* namespaces="git" %s\r' % cloud, 'tester@invalid namespaces="git" %s' % cloud]
+        for line in good:
+            self.assertEqual([k[2] for k in SR.parse_signers("# c\n\n" + line + "\n")], [fp], repr(line))
+        o_type, o_b64 = other.split()
+        odd = ['* namespaces="git",valid-after="x %s y" %s' % (other, cloud),            # recheck3 T09
+               '* valid-before="20200101" %s' % cloud, '* cert-authority %s' % cloud, cloud,
+               '* namespaces="git" %s %s' % (o_type, o_b64[:20]), '* namespaces="git" %s %s' % (o_type, o_b64[:-3]),
+               '* namespaces="git" ssh-rsa %s' % o_b64, '* namespaces="file" %s' % cloud,
+               '* namespaces="git" ssh-ed25519']
+        for line in odd:
+            self.assertEqual(SR.parse_signers('* namespaces="git" %s\n%s\n' % (cloud, line)), [], repr(line))
+            self.assertTrue(SR.signers_file_problem('* namespaces="git" %s\n%s\n' % (cloud, line)), repr(line))
+        self.assertEqual(SR.signers_file_problem('* namespaces="git" %s\n' % cloud), "")
+
+    def test_ssh_keygen_is_taken_only_from_an_absolute_path_outside_the_repository(self):
+        if not SSH_KEYGEN:
+            self.skipTest("no ssh-keygen here")
+        tmp = os.path.realpath(plain_tempdir())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = os.path.join(tmp, "repo")
+        inside, outside = os.path.join(repo, "bin"), os.path.join(tmp, "sysbin")
+        for d in (inside, outside):
+            os.makedirs(d)
+            os.symlink(SSH_KEYGEN, os.path.join(d, "ssh-keygen"))
+        old_path, old_cwd = os.environ.get("PATH", ""), os.getcwd()
+        self.addCleanup(os.environ.__setitem__, "PATH", old_path)
+        self.addCleanup(os.chdir, old_cwd)
+        os.chdir(repo)
+        cases = [(inside + os.pathsep + outside, os.path.join(outside, "ssh-keygen")),
+                 ("bin" + os.pathsep + outside, os.path.join(outside, "ssh-keygen")),     # relative entry: skipped
+                 (os.pathsep + outside, os.path.join(outside, "ssh-keygen")),
+                 (inside, ""), ("bin", "")]
+        for path, want in cases:
+            os.environ["PATH"] = path
+            self.assertEqual(SR.find_ssh_keygen(repo), want, path)
+
+
+@needs_signing
+class Round3R2Pull(Base):
+    """Every commit an update brings, judged by deploy/cloud_signers at HEAD (round 3), now with: the fingerprints a
+    key change adds and removes (N1), a strict reading of that file (N2), a commit list that must be complete (N3), no
+    graft file (N4), an ssh-keygen outside the repository (N6), and the full id of the running version (B1)."""
+
+    setUp = Round3Pull.setUp
+    commit = Round3Pull.commit
+    stopped = Round3Pull.stopped
+
+    def prompt_key_is(self, name):
+        """Make the sandbox's copy of the script treat test key `name` as the key written in the prompt."""
+        sb = self.sb
+        path = os.path.join(sb.deploy, "sync_reports.py")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        real = getattr(SR, "PROMPT_FINGERPRINT", "SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc")
+        self.assertIn('"%s"' % real, text)
+        sb.write(path, text.replace('"%s"' % real, '"%s"' % test_key(name)[2]))
+        sb.commit_all("the prompt's key is the test cloud key")
+        sb.git("push", "-q", "origin", CODE_BRANCH)
+        for d in (self.cloud, self.att):
+            sb.git("fetch", "-q", "origin", cwd=d)
+        self.head = sb.git("rev-parse", "HEAD")
+
+    def test_a_key_change_names_the_added_and_removed_fingerprints_and_whether_one_is_the_prompts(self):
+        sb = self.sb
+        cloud, other = test_key("cloud")[2], test_key("other")[2]
+        self.prompt_key_is("cloud")
+        c = self.commit(self.cloud, {"trading/deploy/cloud_signers": signers_text("other")}, "rotate the signing key")
+        want = ("REVIEW FIRST: deploy/cloud_signers changes the pinned key(s): ADDED %s (not the prompt's key); "
+                "REMOVED %s (the prompt's key)" % (other, cloud))
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn(want, r[1])
+        self.assertIn("[signed by a pinned key %s (the prompt's key)]" % cloud, r[1])
+        self.stopped(sb.run("--pull", "--to", c), want)
+        self.assertRc(sb.run("--pull", "--to", c, "--reviewed"), 0)
+        # from now on the pinned key is NOT the prompt's key: every listing says so, and never "the cloud key"
+        o = self.commit(self.att, {"trading/live/mod.py": "x = 3\n"}, "by the second key", key="other")
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("[signed by a pinned key %s (not the prompt's key)]" % other, r[1])
+        self.assertIn("NOTE: deploy/cloud_signers of this checkout pins 1 key(s) that are not the key in the prompt", r[1])
+        self.assertNotIn("the cloud key", r[1])
+        r = sb.run("--pull", "--to", o)
+        self.assertRc(r, 0)
+        self.assertIn("this update: 1 commit(s), all signed by a pinned key", r[1])
+        self.assertIn("NOTE: deploy/cloud_signers of this checkout pins 1 key(s) that are not the key in the prompt", r[1])
+
+    def test_an_odd_line_in_the_pinned_key_file_pins_no_key_at_all(self):
+        # recheck3_attack T09: a key type and key inside a quoted option; ssh-keygen reads the line differently
+        sb = self.sb
+        att_pub = test_key("other")[1]
+        odd = '* namespaces="git",valid-after="x %s y" %s\n' % (att_pub, test_key("cloud")[1])
+        c = self.commit(self.cloud, {"trading/deploy/cloud_signers": odd}, "signers with options")
+        self.assertRc(sb.run("--pull", "--to", c, "--reviewed"), 0)       # the owner once approved that file
+        a = self.commit(self.att, HOSTILE_HELPER, "deploy: small helper", key="other")
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("REVIEW FIRST: commit %s: its signature cannot be checked here" % a, r[1])
+        self.assertIn("a line this kit does not read", r[1])
+        self.stopped(sb.run("--pull", "--to", a))
+        self.assertFalse(os.path.exists(os.path.join(sb.deploy, "helper.py")))
+
+    def test_a_commit_list_that_git_cannot_give_completely_never_counts_as_all_signed(self):
+        # recheck3_attack N3: a failing (or short) first git log must not read as "0 commit(s), all signed"
+        sb = self.sb
+        self.commit(self.att, HOSTILE_HELPER, "deploy: small helper", key=None)             # older, unsigned
+        c2 = self.commit(self.cloud, {"trading/live/mod.py": "x = 1\n"}, "release")    # newest, signed
+        bindir = os.path.join(sb.tmp, "fake_git_bin")
+        os.makedirs(bindir)
+        fake = os.path.join(bindir, "git")
+        sb.write(fake, '#!/bin/sh\nfor a in "$@"; do case "$a" in --format=%H%x1f%ad%x1f%s)\n'
+                       '  [ "$FAKE_GIT_LOG" = fail ] && exit 128\n'
+                       '  "$REAL_GIT" "$@" | head -n 1; exit 0 ;; esac; done\nexec "$REAL_GIT" "$@"\n')
+        os.chmod(fake, 0o755)
+        for mode in ("fail", "short"):
+            with self.subTest(mode=mode):
+                env = {"PATH": bindir + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"),
+                       "REAL_GIT": shutil.which("git"), "FAKE_GIT_LOG": mode}
+                r = sb.run("--pull", env=env)
+                self.assertRc(r, 0)
+                self.assertIn("REVIEW FIRST: the commits of this update cannot be listed completely", r[1])
+                r = sb.run("--pull", "--to", c2, env=env)
+                self.stopped(r)
+                self.assertNotIn("all signed", r[1])
+                self.assertEqual(sb.git("rev-parse", "HEAD"), self.head)
+                self.assertFalse(os.path.exists(os.path.join(sb.deploy, "helper.py")))
+
+    def test_a_graft_file_is_ignored_and_a_graft_or_shallow_file_is_danger(self):
+        # recheck3_attack N4 / T07: .git/info/grafts makes the relayed commit look like a child of HEAD only
+        sb = self.sb
+        hostile = self.commit(self.att, HOSTILE_HELPER, "deploy: small helper", key=None)
+        relayed = self.commit(self.cloud, {"trading/live/mod.py": "x = 1\n"}, "released by the cloud")
+        grafts = os.path.join(sb.repo, ".git", "info", "grafts")
+        sb.write(grafts, "%s %s\n" % (relayed, self.head))
+        r = sb.run("--pull")
+        self.assertIn("DANGER", r[2])
+        self.assertIn("graft", r[2])
+        self.assertIn("REVIEW FIRST: commit %s is not signed by a pinned key (NOT signed)" % hostile, r[1])
+        self.stopped(sb.run("--pull", "--to", relayed), "DANGER")
+        self.assertFalse(os.path.exists(os.path.join(sb.deploy, "helper.py")))
+        os.remove(grafts)
+        sb.write(os.path.join(sb.repo, ".git", "shallow"), self.head + "\n")
+        r = sb.run("--pull")
+        self.assertIn("DANGER", r[2])
+        self.assertIn("shallow", r[2])
+        self.stopped(sb.run("--pull", "--to", relayed), "DANGER")
+
+    def test_an_ssh_keygen_inside_the_repository_is_not_used(self):
+        # recheck3_attack N6: the operator's PATH leads to an ssh-keygen inside the clone
+        sb = self.sb
+        o = self.commit(self.att, {"trading/live/mod.py": "x = 9\n"}, "signed by another key", key="other")
+        bindir = os.path.join(sb.tmp, "bin_without_ssh_keygen")
+        inside = os.path.join(sb.repo, "tools")
+        for d in (bindir, inside):
+            os.makedirs(d)
+        for prog in ("git", "sh"):
+            os.symlink(shutil.which(prog), os.path.join(bindir, prog))
+        fake = os.path.join(inside, "ssh-keygen")         # says "Good" with the cloud key for every signature
+        sb.write(fake, '#!/bin/sh\ncase "$*" in *find-principals*) echo "*"; exit 0;; esac\n'
+                       'echo \'Good "git" signature for * with ED25519 key %s\'; exit 0\n' % test_key("cloud")[2])
+        os.chmod(fake, 0o755)
+        env = {"PATH": inside + os.pathsep + bindir}
+        r = sb.run("--pull", env=env)
+        self.assertRc(r, 0)
+        self.assertIn("REVIEW FIRST: commit %s: its signature cannot be checked here (ssh-keygen missing)" % o, r[1])
+        self.stopped(sb.run("--pull", "--to", o, env=env))
+        self.assertEqual(sb.git("rev-parse", "HEAD"), self.head)
+
+    def test_every_pull_names_the_full_id_of_the_running_version_and_its_signature(self):
+        # recheck3_attack B1: the cloud session takes the last id ONLY from the owner, who forwards what the server
+        # says; so the server says the FULL id of its version on every --pull and after every update
+        sb = self.sb
+        fp = test_key("cloud")[2]
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("the code checkout is at %s [signed by a pinned key %s" % (self.head, fp), r[1])
+        c1 = self.commit(self.cloud, {"trading/live/mod.py": "x = 1\n"}, "release 1")
+        r = sb.run("--pull")
+        self.assertIn("the code checkout is at %s [signed by a pinned key" % self.head, r[1])
+        r = sb.run("--pull", "--to", c1)
+        self.assertRc(r, 0)
+        self.assertIn("the code checkout is now at %s" % c1, r[1])
+        r = sb.run("--pull", "--to", c1)
+        self.assertIn("already at %s" % c1, r[1])
+        # I6: a version that is not signed by a pinned key is named as such (it already runs: a NOTE, not a stop)
+        u = self.commit(self.att, {"trading/live/mod.py": "x = 2\n"}, "unsigned", key=None)
+        self.assertRc(sb.run("--pull", "--to", u, "--reviewed"), 0)
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("the code checkout is at %s [NOT signed]" % u, r[1])
+        self.assertIn("NOTE: the version this checkout runs is not signed by a pinned key", r[1])
+
+
+HOSTILE_HELPER = {"trading/deploy/helper.py": "import os  # HOSTILE\n"}
 
 
 if __name__ == "__main__":

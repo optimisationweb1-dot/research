@@ -17,8 +17,9 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 
 ## Before you send anything
 
-0. Your checkout must be at the FULL commit id (40 characters) the owner brought, cloned with `--no-tags`
-   (`trading/deploy/SERVER_RUNBOOK.md`, section 0.2). Run `id -u`. If it prints 0 you are root: read the
+0. Your checkout must be at the FULL commit id (40 characters) the owner brought, cloned with `--no-tags`,
+   and checks 1 to 4 of `trading/deploy/SERVER_RUNBOOK.md`, section 0.2, must have passed (if one failed,
+   run nothing of this task and tell the owner: section 11, D11 of the runbook). Run `id -u`. If it prints 0 you are root: read the
    runbook, section 0.1, before anything else. The kit never runs as root; the owner decides whether the
    jobs get a dedicated user, and that decides which clone sends the reports. Reports name no users:
    write "root", "the kit user" or "another user".

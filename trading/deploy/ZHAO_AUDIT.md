@@ -51,18 +51,22 @@ lines and logs. A secret must not appear on your screen, because your screen is 
 - Before you open any file of the bot, list the files that contain something key-shaped, names only:
   `grep -rlIiE "(key|secret|token|passphrase|password)[\"' ]*[:=][\"' ]*[A-Za-z0-9_/+=-]{16,}" <bot dir> 2>/dev/null`
   Add every hit and every `.env` to `deploy/secret_files.local` (paths only), so that the sync scan blocks
-  their values.
+  their values. Search the bot's folder, not your own clone: run over a home folder that holds the clone, the
+  search also lists the kit's own test files; then add `--exclude-dir=research-trading`.
 - Two masks. Both hide every run of 16 or more key-like characters (the same threshold as the search above):
   - MASK-ALL, for logs and for source files from that list:
     `sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g" <file>`
     (it also hides long paths and identifiers; that is the price);
-  - MASK-PATHS, for a `crontab -l` and for the `WorkingDirectory=`, `User=`, `Restart=` lines of a unit file
-    and the `image`, `restart`, `working_dir` lines of a compose file, where you need to see the folder: the
-    same without `/`, so that paths stay readable:
+  - MASK-PATHS, for the `WorkingDirectory=`, `User=`, `Restart=` lines of a unit file and the `image`,
+    `restart`, `working_dir` lines of a compose file, where you need to see the folder: the same without `/`,
+    so that paths stay readable:
     `sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"`
     A key that contains `/` is then shown in pieces shorter than 16 characters: when a line can carry a key
     (`KEY=...`, `--secret ...`, `Environment=`), use MASK-ALL and take the folder from
-    `readlink /proc/<pid>/cwd` instead. A folder name of 16 or more characters is hidden by this mask too.
+    `readlink /proc/<pid>/cwd` instead. A folder name of 16 or more characters is hidden by this mask too, and
+    so is the name `WorkingDirectory=` itself (17 characters): `[hidden]/opt/bot` is that line.
+  - `crontab -l` always goes through MASK-ALL (since 2026-12-07, round 3, second pass): whether a crontab line
+    carries a key you learn only once it is on the screen. The folder comes from `readlink /proc/<pid>/cwd`.
   - The start line itself (`ExecStart=` of a unit, `command:` / `entrypoint:` of a compose file) is where a bot
     gets `--api-key K`: always MASK-ALL on it (since 2026-12-07, round 3); the folder comes from
     `WorkingDirectory=` or `readlink /proc/<pid>/cwd`.
@@ -143,7 +147,7 @@ grep -hE "^(WorkingDirectory|User|Restart)=" /etc/systemd/system/<unit>.service 
   | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"             # folder, user, restart policy: MASK-PATHS
 grep -hE "^ExecStart=" /etc/systemd/system/<unit>.service \
   | sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g"           # the start line can carry --api-key: MASK-ALL
-crontab -l 2>/dev/null | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"; ls /etc/cron.d 2>/dev/null
+crontab -l 2>/dev/null | sed -E "s/[A-Za-z0-9_\/+=-]{16,}/[hidden]/g"; ls /etc/cron.d 2>/dev/null   # MASK-ALL
 tmux ls 2>/dev/null; screen -ls 2>/dev/null
 docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.CreatedAt}}' 2>/dev/null     # NOT docker inspect
 grep -nE "^[[:space:]]*(image|restart|working_dir):" <compose file> | sed -E "s/[A-Za-z0-9_+=-]{16,}/[hidden]/g"
@@ -154,8 +158,9 @@ pm2 jlist 2>/dev/null | python3 -c "import json,sys; [print(p['name'], p['pm2_en
 The process list shows the program name only, never its arguments (a key can be an argument). Which script
 runs, you learn from the folder (`readlink /proc/<pid>/cwd`, `ls` there) and from the start line of the unit,
 the crontab or the compose file. `ExecStart=` and compose `command:` / `entrypoint:` lines always go through
-MASK-ALL (section 1); the folder comes from `WorkingDirectory=` or `readlink /proc/<pid>/cwd`. A crontab line
-that could carry a key (`KEY=...`, `--secret ...`) gets MASK-ALL too.
+MASK-ALL (section 1); the folder comes from `WorkingDirectory=` or `readlink /proc/<pid>/cwd`. `crontab -l` gets
+MASK-ALL as well. The USER column of `ps` is a user name (a long one cut to 7 characters and `+`): never paste
+`ps` output into a report, describe it.
 
 Record: code folder, how it is started, is it running, since when, how many restarts, which user (as
 "root", "the kit user" or "another user": no user names in reports).

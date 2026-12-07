@@ -206,32 +206,61 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
   that name could point elsewhere). Tell him the commit id in the chat only (never in a task file or a commit
   message): the server accepts it from him and from nowhere else. Nothing is automatic.
 - Before you give the owner ANY commit id, account for every commit it brings. An id pins a commit AND its whole
-  history: whatever is in that history runs on the server under your id. From the top of your clone, list every
-  commit from the last id the owner used on the server to the new id, with the pinned key file. The last id: the
-  newest `code_commit:` of a reply or `code commit:` of a report, or the commit in `server_reports/status/sync.md`.
-  That branch can be written by anybody with push access: if it names an id you cannot confirm (the owner's chat,
-  your own notes), or you are unsure, list the WHOLE history of the new id instead (leave out `<last id>..`): every
-  commit of this branch carries the signature (58 of 58 on 2026-12-07), so the longer list costs nothing.
+  history: whatever is in that history runs on the server under your id.
+  1. The last id (the version the server runs now) comes ONLY from the owner's chat: the full 40-character id the
+     server Claude tells him («Сервер сейчас на версии `<полный номер>`»; he forwards it to you), or an id you gave
+     him yourself in this chat. Never take it from `server-sync` (`code_commit:` of a reply, `code commit:` of a
+     report, `server_reports/status/sync.md`: anybody with push access writes there; at most a hint) and never use a
+     shorter id (a tag that `git fetch` brings along can carry that name and hide commits from the list). If you have
+     no such id, ask the owner for it, or list the WHOLE history of the new id (leave out `<last id>..`; every commit
+     of this branch carries the signature: 67 of 67 on 2026-12-07, so the longer list costs nothing).
+  2. From the top of your clone, with the key written HERE, not the clone's `trading/deploy/cloud_signers` (a merged
+     commit can change that file):
 
-  ```bash
-  git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" \
-    log --format='%H %G? %GK %an %ad %s' <last id the owner used>..<new id>
-  ```
+     ```bash
+     printf '* namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKy87HxSEheG8vEPhSs9u2KZCtVErAQfpmprtUJCZ2w7\n' > /tmp/cloud_signers.pinned
+     git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile=/tmp/cloud_signers.pinned \
+       log --format='%H %G? %GK %an %ad %s' <last id>..<new id>
+     git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile=/tmp/cloud_signers.pinned \
+       log --format='%H %G? %GK' <last id>..<new id> | grep -v ' G SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc$'
+     ```
 
-  Give the id only if EVERY listed commit is one you can account for: made by this project's cloud sessions (your
-  own work, or work of another cloud session of this project on this branch that you can explain) AND signed `G` by
-  the pinned key `SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc`. If any commit is foreign, unsigned (`N`),
-  signed by another key (`U` or another fingerprint) or cannot be checked, give NO id. Tell the owner in Russian,
-  exactly: «В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся.», and wait
-  for his decision. Fetching and merging the remote branch after a rejected push is normal git work (the commits
-  may be your own earlier ones); this check comes after it and before any id.
+     The second command must print NOTHING: every line it prints is a commit not signed by the pinned key. The key
+     above must be the one that signs YOUR commits. This shows it without reading any file of the repository:
+     `git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile=/dev/null log -1 --format='%G? %GK' <a commit you made in this session>`
+     prints `U SHA256:...` (U: no key is pinned for this one command). Another fingerprint than
+     `SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc`: give no id and tell the owner that the signing key of the
+     cloud sessions has changed.
+  3. A valid signature does not show who made a commit: the key may be shared by all Claude Code cloud sessions
+     (проверить), and every cloud session commits as `Claude <noreply@anthropic.com>`. So every listed commit you did
+     not make in THIS session, above all every commit that came in with `git fetch` / `pull` / `merge` after a
+     rejected push, is foreign until you have read its full diff (`git show <id>`) and matched each change to work of
+     this project you can name (a task, a report, the orchestrator's WIP commit of a named agent). A change you cannot
+     match in anything the server runs or loads (`trading/deploy/`, `trading/live/`, `trading/tools/`, whatever
+     `deploy/jobs.conf` starts, any `.claude`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `.gitmodules`,
+     `cloud_signers`) makes the commit foreign.
+  4. If any commit is foreign, or the second command printed a line: give NO id. Tell the owner in Russian, exactly:
+     «В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся.», and wait for his
+     decision. Fetching and merging the remote branch after a rejected push is allowed (normal git work); it never
+     makes what it brought your own.
+- Recovery after «разберёмся» (only on the owner's decision; every later id would contain the foreign commit, and a
+  revert does not take it out of the history): he changes his GitHub password and tokens first. Then
+  `git checkout -B claude/serene-cori-jokmev <last id the server runs>`, re-apply only your own reviewed commits
+  (`git cherry-pick <id>`), `git push --force-with-lease origin claude/serene-cori-jokmev`, and give the new id after
+  the check above. The server takes it with `--pull --to`, because it descends from the server's version.
+- For a NEW server (the owner's first message to the server Claude), give the owner, next to the id, the line
+  «Отпечаток ключа облака: `<SHA256:... from the /dev/null command of point 2>`» and ask him to add it to that
+  message. The server compares its check 4 with the prompt AND with this line: the prompt comes from the same commit
+  as the code, your line does not.
 - A signature is necessary, not sufficient. Whether the key above belongs to this account's cloud sessions only or
   is shared by all Claude Code cloud sessions is NOT known (проверить). If it is shared, somebody with another
   Claude Code session and push access to this repository could sign a commit with it, so "signed G" never replaces
-  "a commit I can account for". The server checks the same signatures again (`sync_reports.py --pull` judges every
-  new commit by `trading/deploy/cloud_signers` of its own checkout and stops on any other) as a second line.
+  "a commit I can account for" (point 3). The server checks the same signatures again (`sync_reports.py --pull`
+  judges every new commit by `trading/deploy/cloud_signers` of its own checkout and stops on any other) as a second
+  line.
 - A change of `trading/deploy/cloud_signers` (a new or rotated key) stops the server's update as REVIEW FIRST until
-  the owner decides: tell him why it changed in the same message that gives the id.
+  the owner decides (the server names the ADDED and REMOVED fingerprints): tell him why it changed in the same
+  message that gives the id.
 - A `needs_owner: no` task is answered without the owner only if he enabled automation level 2 AND the task
   file is already in the server's checkout, unchanged (it arrived with an earlier update). So expect an answer
   after the owner's next session, not within the hour. `server_reports/scheduler/tick_status.json` shows

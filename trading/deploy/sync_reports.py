@@ -29,10 +29,11 @@ USAGE
     python3 deploy/sync_reports.py --no-push        commit locally, do not push (outbox stays)
     python3 deploy/sync_reports.py --scan-only PATH scan one file or folder as an outgoing file
     python3 deploy/sync_reports.py --inbox          list cloud tasks (deploy/inbox/NNN-*.md) without a reply
-    python3 deploy/sync_reports.py --pull           list new commits (each with its signature: signed by the
-                                                    cloud key of deploy/cloud_signers or not) and changed files
-                                                    of the code branch; changes nothing. Run this listing first,
-                                                    every time
+    python3 deploy/sync_reports.py --pull           print the FULL id of the running version, list new commits
+                                                    (each with its signature: signed by a key pinned in
+                                                    deploy/cloud_signers, marked "the prompt's key" or not)
+                                                    and changed files of the code branch; changes nothing. Run
+                                                    this listing first, every time
     python3 deploy/sync_reports.py --pull --to ID   fast-forward to exactly the commit ID that the owner
                                                     copied from the cloud session (the one way to update).
                                                     ID is the FULL id: 40 characters 0-9 and a-f. A shorter
@@ -61,7 +62,7 @@ EXIT CODES
     7   another sync_reports.py is running (lock held)
     8   --pull refused: local modifications, detached HEAD, a history that is not a fast-forward, an id
         that is not the full 40-character commit id, or DANGER / REVIEW FIRST without --reviewed (also a
-        commit without a verified signature of the cloud key, or no ssh-keygen to check it)
+        commit without a verified signature of a pinned key, or no ssh-keygen to check it)
 
 LAYOUT ON BRANCH 'server-sync'
     README.md                               what this branch is (created once)
@@ -380,8 +381,10 @@ def git_env():
     env.update({"LC_ALL": "C", "LANG": "C", "LANGUAGE": "C", "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"})
     # A replace ref (refs/replace/<id>) makes git show ANOTHER object's content under a commit id: never honour one.
     env["GIT_NO_REPLACE_OBJECTS"] = "1"
-    for k in ("GIT_REPLACE_REF_BASE", "GIT_GRAFT_FILE"):
-        env.pop(k, None)
+    env.pop("GIT_REPLACE_REF_BASE", None)
+    # A graft file (.git/info/grafts) gives a commit other parents than it has: never honour one either, so that the
+    # commit list of an update is the real history (recheck3_attack N4). danger_refs() reports such a file.
+    env["GIT_GRAFT_FILE"] = os.devnull
     # Every commit this script makes is a report commit. It carries the bot identity whatever git is configured
     # with: the owner's name and e-mail from ~/.gitconfig must not travel to the report branch as commit metadata.
     env.update({"GIT_AUTHOR_NAME": BOT_NAME, "GIT_AUTHOR_EMAIL": BOT_EMAIL,
@@ -1732,6 +1735,8 @@ def set_path_masks(ctx=None, clone=None, home=None, users=None):
     for u in sorted(set(users or ()), key=len, reverse=True):
         if u and len(u) >= 3 and u not in USER_MASK_SKIP:
             USER_MASKS.append(re.compile(r"(?<![A-Za-z0-9_.\-])" + re.escape(u) + PATH_END))
+            if len(u) > 8:        # `ps -eo user` cuts a longer name to 7 characters and "+" (recheck3_operator L2)
+                USER_MASKS.append(re.compile(r"(?<![A-Za-z0-9_.\-])" + re.escape(u[:7] + "+") + r"(?![A-Za-z0-9_.\-+])"))
     return PATH_MASKS
 
 
@@ -3137,6 +3142,15 @@ def danger_refs(ctx):
             out.append(("replace ref", name))
         elif HEXISH_REF_RE.match(name.rsplit("/", 1)[-1]):
             out.append(("%s named like a commit id" % ("tag" if name.startswith("refs/tags/") else "branch"), name))
+    # a graft file gives commits other parents, a shallow file cuts the history off: either can hide commits from the
+    # list of an update (this script ignores grafts, plain git does not). A clone made as the runbook says has neither.
+    common = ctx.git.out("rev-parse", "--git-common-dir")
+    if common:
+        common = common if os.path.isabs(common) else os.path.join(ctx.git.cwd, common)
+        for rel, kind in (("info/grafts", "graft file (gives commits other parents)"),
+                          ("shallow", "shallow file (cuts the history off)")):
+            if os.path.lexists(os.path.join(common, rel)):
+                out.append((kind, ".git/" + rel))
     return out
 
 
@@ -3144,11 +3158,12 @@ def warn_shadow_tags(ctx):
     found = danger_refs(ctx)
     if found:
         kind, name = found[0]
-        warn("DANGER: %d git ref(s) of this clone can make git take another commit than the one meant (first: %s, "
-             "%s). Git looks a short name like '%s/<branch>' or an abbreviated commit id up among such refs first, "
-             "and a replace ref shows another commit's content. Nobody here creates them; whoever can push to the "
-             "repository can. Do not update; stop and tell the owner. To look: git for-each-ref refs/tags "
-             "refs/replace   (one tag is removed with: git tag -d NAME)"
+        warn("DANGER: %d git ref(s) or file(s) of this clone can make git take another commit than the one meant, or "
+             "hide commits (first: %s, %s). Git looks a short name like '%s/<branch>' or an abbreviated commit id up "
+             "among such refs first, a replace ref shows another commit's content, a graft or shallow file changes "
+             "the history. Nobody here creates them; whoever can push to the repository can create the refs, and "
+             "whoever can write into .git the files. Do not update; stop and tell the owner. To look: git "
+             "for-each-ref refs/tags refs/replace   (one tag is removed with: git tag -d NAME)"
              % (len(found), re.sub(r"[^A-Za-z0-9._/-]", "?", name)[:90], kind, ctx.remote))
     return found
 
@@ -3363,16 +3378,34 @@ CLOUD_SIGNERS = "cloud_signers"
 SSH_KEY_TYPES = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
                  "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com")
 SIG_CANNOT_HINTS = {
-    "ssh-keygen missing": "ssh-keygen is missing on this server, so no commit signature can be checked. Tell the owner: it "
+    "ssh-keygen missing": "ssh-keygen is missing on this server (an ssh-keygen inside the repository or on a relative "
+                          "PATH entry is never used), so no commit signature can be checked. Tell the owner: it "
                           "is in the package openssh-client (Debian/Ubuntu: sudo apt-get install -y openssh-client); "
                           "installing it is his decision and his command, not yours",
     "git too old": "checking SSH commit signatures needs git 2.34 or newer. Tell the owner (a newer git is his decision "
                    "and his command, not yours)",
     "no pinned key": "deploy/cloud_signers is missing in this checkout or holds no key, so no commit can be checked. Tell "
                      "the owner and the cloud session",
+    "odd pinned key file": "deploy/cloud_signers of this checkout has a line this kit does not read (only '<principal> "
+                           "[namespaces=\"git\"] <key type> <key> [comment]' and # comments count), so it pins NO key and "
+                           "no commit can be checked. Tell the owner and the cloud session",
+    "git failed": "git could not list the commits of this update completely (git log failed or disagreed with git "
+                  "rev-list), so their signatures cannot be judged. Nothing is assumed. Tell the owner",
 }
+SIG_CANNOT_STATUS = {"ssh-keygen missing": "ssh-keygen missing", "git too old": "git older than 2.34",
+                     "no pinned key": "no key pinned in deploy/cloud_signers",
+                     "odd pinned key file": "deploy/cloud_signers has a line this kit does not read"}
 SIG_SHOW_MAX = 200
 SIG_REVIEW_MAX = 20
+# The fingerprint of the cloud key as SERVER_PROMPT.md, rule 10, writes it (results/kit_integrate_doccheck.py checks that
+# the two agree). The listing names it "the prompt's key"; any other pinned key is "not the prompt's key". It is only a
+# label for the operator, who compares with the prompt the owner gave him: a commit that changes this file changes the
+# label as well, so a change of deploy/cloud_signers or of this script is REVIEW FIRST / reviewed by a person anyway.
+PROMPT_FINGERPRINT = "SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc"
+
+
+def key_label(fp):
+    return "%s (%s)" % (fp, "the prompt's key" if fp == PROMPT_FINGERPRINT else "not the prompt's key")
 
 
 def ssh_key_fingerprint(kind, b64):
@@ -3381,28 +3414,73 @@ def ssh_key_fingerprint(kind, b64):
         blob = base64.b64decode(b64.encode("ascii"), validate=True)
     except (ValueError, UnicodeError):
         return ""
-    if len(blob) < 8:
+    fields, pos = [], 0
+    while pos < len(blob):                                    # a public key blob is length-prefixed strings, nothing else
+        if pos + 4 > len(blob):
+            return ""
+        n = struct.unpack(">I", blob[pos:pos + 4])[0]
+        if pos + 4 + n > len(blob):
+            return ""
+        fields.append(blob[pos + 4:pos + 4 + n])
+        pos += 4 + n
+    if len(fields) < 2 or fields[0].decode("ascii", "replace") != kind:   # the blob names its own type
         return ""
-    n = struct.unpack(">I", blob[:4])[0]
-    if blob[4:4 + n].decode("ascii", "replace") != kind:      # the blob names its own type: a mismatch is no key
+    if kind == "ssh-ed25519" and (len(fields) != 2 or len(fields[1]) != 32):
         return ""
     return "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode("ascii").rstrip("=")
 
 
-def parse_signers(text):
-    """[(key type, base64, fingerprint)] of the public keys of an allowed-signers text; '#' starts a comment line."""
-    keys = []
+SIGNER_LINE_RE = re.compile(r'^\S+(?:[ \t]+namespaces="git")?[ \t]+(%s)[ \t]+([A-Za-z0-9+/]+={0,2})(?:[ \t]+\S.*)?\Z'
+                            % "|".join(re.escape(t) for t in SSH_KEY_TYPES))
+
+
+def _signer_lines(text):
+    """([(key type, base64, fingerprint)], number of lines that are neither a comment nor a plain key line)."""
+    keys, odd = [], 0
     for line in (text or "").splitlines():
-        toks = line.strip().split()
-        if not toks or toks[0].startswith("#"):
+        line = line.strip()
+        if not line or line.startswith("#"):
             continue
-        for i, tok in enumerate(toks[:-1]):
-            if tok in SSH_KEY_TYPES:
-                fp = ssh_key_fingerprint(tok, toks[i + 1])
-                if fp and fp not in [k[2] for k in keys]:
-                    keys.append((tok, toks[i + 1], fp))
-                break
-    return keys
+        m = SIGNER_LINE_RE.match(line)
+        fp = ssh_key_fingerprint(m.group(1), m.group(2)) if m else ""
+        if not fp:
+            odd += 1
+        elif fp not in [k[2] for k in keys]:
+            keys.append((m.group(1), m.group(2), fp))
+    return keys, odd
+
+
+def parse_signers(text):
+    """[(key type, base64, fingerprint)] of the public keys of an allowed-signers text; '#' starts a comment line.
+    Only plain lines count: '<principal> [namespaces="git"] <key type> <base64 key> [comment]'. ANY other line (an
+    option, a key inside quotes, a broken key) makes the whole file pin NO key: fail closed (recheck3_attack N2: a key
+    inside a quoted option was taken, while ssh-keygen reads such a line differently)."""
+    keys, odd = _signer_lines(text)
+    return [] if odd else keys
+
+
+def signers_file_problem(text):
+    """"" or why an allowed-signers text pins no key although it has key lines."""
+    keys, odd = _signer_lines(text)
+    return ("%d line(s) this kit does not read" % odd) if odd else ""
+
+
+def find_ssh_keygen(top):
+    """Absolute path of ssh-keygen from the absolute PATH entries, outside the repository `top`, or "". A relative PATH
+    entry (also an empty one, which means the current folder) and a program inside the repository are skipped: a commit
+    could place one there (recheck3_attack N6)."""
+    top = os.path.realpath(top) if top else ""
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        if not d or not os.path.isabs(d):
+            continue
+        path = os.path.join(d, "ssh-keygen")
+        if not (os.path.isfile(path) and os.access(path, os.X_OK)):
+            continue
+        real = os.path.realpath(path)
+        if top and any(p == top or p.startswith(top + os.sep) for p in (os.path.normpath(path), real)):
+            continue
+        return path
+    return ""
 
 
 class SigRow(object):
@@ -3422,21 +3500,37 @@ class Signatures(object):
     def good(self):
         return sum(1 for r in self.rows if r.ok)
 
+    def all_good(self):
+        return self.cannot != "git failed" and self.good() == len(self.rows)
+
+    def summary(self):
+        """'all signed by a pinned key' / 'N of them signed by a pinned key' / why the list is not complete."""
+        if self.cannot == "git failed":
+            return "its commits cannot be listed completely (git failed)"
+        return ("all signed by a pinned key" if self.all_good() else "%d of them signed by a pinned key" % self.good())
+
     def problems(self):
         """Lines for REVIEW FIRST (without the prefix)."""
+        if self.cannot == "git failed":
+            return ["the commits of this update cannot be listed completely, so their signatures cannot be judged: "
+                    + SIG_CANNOT_HINTS["git failed"]]
         bad = [r for r in self.rows if not r.ok]
         out = []
         for r in bad[:SIG_REVIEW_MAX]:
             if r.status.startswith("cannot verify: "):
                 out.append("commit %s: its signature cannot be checked here (%s)" % (r.id, r.status[len("cannot verify: "):]))
             else:
-                out.append("commit %s is not signed by the cloud key (%s)" % (r.id, r.status))
+                out.append("commit %s is not signed by a pinned key (%s)" % (r.id, r.status))
         if len(bad) > SIG_REVIEW_MAX:
-            out.append("... and %d more commit(s) without a verified signature of the cloud key" % (len(bad) - SIG_REVIEW_MAX))
+            out.append("... and %d more commit(s) without a verified signature of a pinned key" % (len(bad) - SIG_REVIEW_MAX))
         if bad and self.cannot:
             out.append(SIG_CANNOT_HINTS[self.cannot] + ("" if self.cannot != "git too old" else
                                                         " (this server has git %s)" % self.git_version))
         return out
+
+    def foreign_pins(self):
+        """Pinned fingerprints that are not the key written in the prompt."""
+        return [fp for fp in self.pinned if fp != PROMPT_FINGERPRINT]
 
 
 def ctx_prefix(ctx):
@@ -3452,32 +3546,50 @@ def plain_text(text, limit):
     return re.sub(r"[^\x20-\x7e]", "?", text or "")[:limit]
 
 
+def pinned_keys(ctx, rev):
+    """(keys, problem) of deploy/cloud_signers as it is in commit `rev`: problem is "no pinned key" (no file, no key)
+    or "odd pinned key file" (a line this kit does not read: then no key counts), else ""."""
+    pinned_file = "/".join(x for x in (ctx_prefix(ctx), "deploy", CLOUD_SIGNERS) if x)
+    rc, text, _ = ctx.git("cat-file", "blob", "%s:%s" % (rev, pinned_file))
+    if rc != 0:
+        return [], "no pinned key"
+    if signers_file_problem(text):
+        return [], "odd pinned key file"
+    keys = parse_signers(text)
+    return keys, ("" if keys else "no pinned key")
+
+
 def commit_signatures(ctx, start, end):
-    """Signatures of start..end, judged by deploy/cloud_signers at HEAD. Never raises for a missing tool: a check
-    that cannot run gives "cannot verify" rows, which the callers turn into REVIEW FIRST."""
+    """Signatures of start..end (start None: of the one commit `end`), judged by deploy/cloud_signers at HEAD. Never
+    raises for a missing tool: a check that cannot run gives "cannot verify" rows, and a commit list that git cannot
+    give completely gives sig.cannot = "git failed"; the callers turn both into REVIEW FIRST."""
     g = ctx.git
     sig = Signatures()
-    rng = "%s..%s" % (start, end)
-    rc, out, _ = g("log", "--no-show-signature", "--format=%H%x1f%ad%x1f%s", "--date=short", rng, "--", timeout=300)
+    revs = ["%s..%s" % (start, end)] if start else ["-1", end]
+    rc, out, _ = g("log", "--no-show-signature", "--format=%H%x1f%ad%x1f%s", "--date=short", *(revs + ["--"]),
+                   timeout=300)
     commits = []
-    for line in (out.splitlines() if rc == 0 else []):
+    for line in (out.split("\n") if rc == 0 else []):        # "\n" only: a subject may hold other line breaks
         parts = line.split("\x1f", 2)
         if len(parts) == 3 and FULL_COMMIT_RE.match(parts[0]):
             commits.append(parts)
-    pinned_file = "/".join(x for x in (ctx_prefix(ctx), "deploy", CLOUD_SIGNERS) if x)
-    rc_s, text, _ = g("cat-file", "blob", "HEAD:" + pinned_file)
-    keys = parse_signers(text) if rc_s == 0 else []
+    count = g.out("rev-list", "--count", *revs)
+    listed = rc == 0 and count.isdigit() and int(count) == len(commits)     # N3: never "0 commits, all signed"
+    keys, problem = pinned_keys(ctx, "HEAD")
     sig.pinned = [k[2] for k in keys]
-    keygen = shutil.which("ssh-keygen")
+    keygen = find_ssh_keygen(g.out("rev-parse", "--show-toplevel") or getattr(ctx, "repo", "") or "")
     m = re.search(r"(\d+)\.(\d+)", g.out("--version"))
     ver = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
     sig.git_version = "%d.%d" % ver
+    if not listed:
+        sig.cannot = "git failed"
+        return sig
     if not keygen:
         sig.cannot = "ssh-keygen missing"
     elif ver < (2, 34):
         sig.cannot = "git too old"
-    elif not keys:
-        sig.cannot = "no pinned key"
+    elif problem:
+        sig.cannot = problem
     checked = {}
     if not sig.cannot and commits:
         fd, tmp = tempfile.mkstemp(prefix="cloud_signers.", suffix=".tmp")
@@ -3486,13 +3598,13 @@ def commit_signatures(ctx, start, end):
                 f.write("".join('* namespaces="git" %s %s\n' % (k[0], k[1]) for k in keys))
             rc_v, out_v, _ = g("-c", "gpg.ssh.program=" + keygen, "-c", "gpg.ssh.allowedSignersFile=" + tmp,
                                "-c", "gpg.program=false", "-c", "gpg.x509.program=false",
-                               "log", "--no-show-signature", "--format=%H%x1f%G?%x1f%GK", rng, "--", timeout=600)
+                               "log", "--no-show-signature", "--format=%H%x1f%G?%x1f%GK", *(revs + ["--"]), timeout=600)
         finally:
             try:
                 os.remove(tmp)
             except OSError:
                 pass
-        for line in (out_v.splitlines() if rc_v == 0 else []):
+        for line in (out_v.split("\n") if rc_v == 0 else []):
             parts = line.split("\x1f")
             if len(parts) == 3 and FULL_COMMIT_RE.match(parts[0]):
                 checked[parts[0]] = (parts[1].strip(), re.sub(r"[^A-Za-z0-9:+/=]", "?", parts[2].strip())[:80])
@@ -3500,15 +3612,13 @@ def commit_signatures(ctx, start, end):
              "R": "signature by a revoked key"}
     for cid, date, subject in commits:
         if sig.cannot:
-            status, ok = "cannot verify: " + {"ssh-keygen missing": "ssh-keygen missing", "git too old":
-                                              "git older than 2.34", "no pinned key": "no key pinned in deploy/cloud_signers"
-                                              }[sig.cannot], False
+            status, ok = "cannot verify: " + SIG_CANNOT_STATUS[sig.cannot], False
         elif cid not in checked:
             status, ok = "cannot verify: git gave no answer", False
         else:
             st, fp = checked[cid]
             if st == "G" and fp in sig.pinned:
-                status, ok = "signed by the cloud key " + fp, True
+                status, ok = "signed by a pinned key " + key_label(fp), True
             elif st == "N":
                 status, ok = "NOT signed", False
             elif st in ("G", "U") and fp:
@@ -3526,8 +3636,40 @@ def show_signature_rows(ctx, sig):
         print("  %s %s [%s] %s" % (r.id[:7], r.date, r.status, plain_text(r.subject, 120)))
     if len(sig.rows) > SIG_SHOW_MAX:
         print("  ... and %d older commit(s)" % (len(sig.rows) - SIG_SHOW_MAX))
-    say("signatures: %d of %d new commit(s) signed by the cloud key (judged by deploy/cloud_signers of THIS checkout: %s)"
-        % (sig.good(), len(sig.rows), ", ".join(sig.pinned) if sig.pinned else "no key"))
+    if sig.cannot == "git failed":
+        say("signatures: the new commits cannot be listed completely (git failed); nothing is assumed")
+        return
+    say("signatures: %d of %d new commit(s) signed by a pinned key (judged by deploy/cloud_signers of THIS checkout: %s)"
+        % (sig.good(), len(sig.rows), ", ".join(key_label(fp) for fp in sig.pinned) if sig.pinned else "no key"))
+
+
+def note_foreign_pins(sig):
+    """One NOTE when deploy/cloud_signers at HEAD pins a key that is not the one written in the prompt."""
+    other = sig.foreign_pins()
+    if other:
+        say("NOTE: deploy/cloud_signers of this checkout pins %d key(s) that are not the key in the prompt (rule 10: %s): "
+            "%s. A commit signed by such a key counts as signed here. Tell the owner, unless he approved exactly this "
+            "key (an update that changed deploy/cloud_signers, run with his --reviewed)."
+            % (len(other), PROMPT_FINGERPRINT, ", ".join(other)))
+
+
+def signer_change_lines(ctx, old_rev, new_rev):
+    """REVIEW FIRST text (without the prefix) for a change of deploy/cloud_signers between two commits: which
+    fingerprints the update ADDS and REMOVES, each marked as the prompt's key or not (recheck3_attack N1)."""
+    old, _ = pinned_keys(ctx, old_rev)
+    new, problem = pinned_keys(ctx, new_rev)
+    old_fp, new_fp = [k[2] for k in old], [k[2] for k in new]
+    added = [fp for fp in new_fp if fp not in old_fp]
+    removed = [fp for fp in old_fp if fp not in new_fp]
+    line = ("deploy/cloud_signers changes the pinned key(s): ADDED %s; REMOVED %s; then pinned: %s. Compare every ADDED "
+            "key with the fingerprint in the prompt (rule 10: %s); a key that is not the prompt's key needs the owner's "
+            "decision and the cloud session's word"
+            % (", ".join(key_label(fp) for fp in added) or "none", ", ".join(key_label(fp) for fp in removed) or "none",
+               ", ".join(key_label(fp) for fp in new_fp) or "NO key", PROMPT_FINGERPRINT))
+    if problem == "odd pinned key file":
+        line += ". At this version the file has a line this kit does not read, so it pins NO key: every later update " \
+                "would stop"
+    return [line]
 
 
 def resolve_commit(ctx, full_id):
@@ -3578,7 +3720,7 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
         raise SyncError(EXIT_PULL_REFUSED, "git resolved the id %s... to another commit (%s...). Nothing changed. Do not "
                                            "update; stop and tell the owner." % (text[:12], full[:12]))
     if full == g.out("rev-parse", "HEAD"):
-        say("the code checkout is already at %s; nothing to do" % full[:10])
+        say("the code checkout is already at %s; nothing to do" % full)
         return EXIT_OK
     if not g.ok("merge-base", "--is-ancestor", full, ref):
         raise SyncError(EXIT_PULL_REFUSED, "commit %s is not part of %s/%s. Nothing changed." % (full[:12], ctx.remote, branch))
@@ -3600,10 +3742,12 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
     own_risky = pull_risks(own, ctx_prefix(ctx))
     sig = commit_signatures(ctx, "HEAD", full)
     sig_problems = sig.problems()
-    say("this update: %d commit(s), %s" % (len(sig.rows), "all signed by the cloud key" if sig.good() == len(sig.rows)
-                                           else "%d of them signed by the cloud key" % sig.good()))
+    say("this update: %d commit(s), %s" % (len(sig.rows), sig.summary()))
     for name, why in own_risky[:20]:
         say("REVIEW FIRST: %s  <- %s" % (plain_text(name, 160), why))
+        if name.endswith("/" + CLOUD_SIGNERS) or name == CLOUD_SIGNERS:
+            for line in signer_change_lines(ctx, "HEAD", full):
+                say("REVIEW FIRST: " + line)
     for line in sig_problems:
         say("REVIEW FIRST: " + line)
     if own_risky or sig_problems:
@@ -3628,6 +3772,7 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
                                                                     if back else "The checkout could NOT be put back."))
     say("PULLED to %s as asked%s%s" % (now[:10], ("; %d newer commit(s) on the remote were NOT taken" % newer) if newer else "",
                                        " (--reviewed: the owner's go-ahead)" if stop_lines else ""))
+    say("the code checkout is now at %s (the full id for your message to the owner: runbook, section 11, D9)" % now)
     return EXIT_OK
 
 
@@ -3641,6 +3786,15 @@ def mode_pull(args):
         raise SyncError(EXIT_NETWORK, "could not fetch the code branch %s from '%s'. Nothing changed." % (branch, ctx.remote))
     danger = warn_shadow_tags(ctx)
     head = g.out("rev-parse", "HEAD")
+    # The FULL id of the running version, on every --pull: the owner forwards it to the cloud session, which lists every
+    # commit from exactly this id before it gives a new one (deploy/inbox/README.md, section 3; recheck3_attack B1).
+    hs = commit_signatures(ctx, None, "HEAD")
+    say("the code checkout is at %s [%s]" % (head, hs.rows[0].status if hs.rows else "cannot verify: git failed"))
+    if not hs.all_good() or not hs.rows:
+        say("NOTE: the version this checkout runs is not signed by a pinned key (%s). The listing below checks only NEW "
+            "commits; this version was checked once, by check 4 of the runbook (section 0.2), or taken with the owner's "
+            "--reviewed. If neither is true, tell the owner." % (hs.rows[0].status if hs.rows else "git failed"))
+    note_foreign_pins(hs)
     behind = int(g.out("rev-list", "--count", "HEAD..%s" % ref) or 0)
     ahead = int(g.out("rev-list", "--count", "%s..HEAD" % ref) or 0)
     if behind == 0:
@@ -3668,6 +3822,9 @@ def mode_pull(args):
             % (len(outside), ctx.prefix, outside[0][:120]))
     for name, why in risky[:20]:
         say("REVIEW FIRST: %s  <- %s" % (plain_text(name, 160), why))
+        if name.endswith("/" + CLOUD_SIGNERS) or name == CLOUD_SIGNERS:
+            for line in signer_change_lines(ctx, "HEAD", ref):
+                say("REVIEW FIRST: " + line)
     for line in sig_problems:
         say("REVIEW FIRST: " + line)
     print("UPDATES_AVAILABLE: %d" % behind)
@@ -3683,7 +3840,7 @@ def mode_pull(args):
         raise SyncError(EXIT_PULL_REFUSED, "AUTO_PULL is on, but this update needs a person (listed above as "
                                            "REVIEW FIRST: %d file(s) with instructions or settings for Claude Code, git "
                                            "modules, names of server-only files or the pinned key, or commits without a "
-                                           "verified signature of the cloud key). Nothing was pulled. Tell the "
+                                           "verified signature of a pinned key). Nothing was pulled. Tell the "
                                            "owner. The update itself is only ever:  python3 deploy/sync_reports.py "
                                            "--pull --to <full commit id>  with the id he brings from the cloud "
                                            "session's chat (never git pull or git merge by hand)." % len(risky))
@@ -3709,7 +3866,7 @@ def mode_pull(args):
     rc, out, err = g("merge", "--ff-only", "-q", ref, cwd=ctx.repo)
     if rc != 0:
         raise SyncError(EXIT_PULL_REFUSED, "git merge --ff-only refused: %s" % redact_url(err.strip()[-400:]))
-    say("PULLED: %d commit(s); the code checkout is now at %s" % (behind, g.out("rev-parse", "--short=10", "HEAD")))
+    say("PULLED: %d commit(s); the code checkout is now at %s" % (behind, g.out("rev-parse", "HEAD")))
     return EXIT_OK
 
 
