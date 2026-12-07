@@ -65,6 +65,13 @@ risks in README and OWNER_GUIDE section 8); the cloud's look at hooks and the lo
 N equals the lines of command 1, no overclaim (N1); --expect N,M in the code and in the documents (N5, R6); the INSIDE
 line is never the owner's decision (N2); .gitattributes and .lfsconfig (N4); one's own commits read with git show; the
 operator items R1-R12 of recheck5_operator_r2; the probe's own process group; no stale counts.
+
+Since round 7 (trading/results/kit_round7_fix.md, prompt v12, runbook v0.21) also: the INSIDE line is described as the
+code works (added or changed inside the range and taken out again or changed back; a Claude Code file in the net change
+is the owner's line only after a clean cloud session confirmed it: recheck6_attack N1-r6, recheck6_operator P1); the
+report branch as a way in (git-lfs inert, no hooks, exit 10 and D13: N2-r6); the stronger, platform-aware look of point
+2 with env -i and /usr/bin/git, -uall, status./filter. keys and type -a (N3-r6, P4); --expect once and checked first
+(N4-r6, P8); the operator items P2-P9 of recheck6_operator; the STATUS.md paragraph of round 6.
 """
 from __future__ import print_function
 
@@ -384,7 +391,8 @@ R6_S12 = {"deploy/SERVER_PROMPT.md": "70 of 70", "deploy/SERVER_RUNBOOK.md": "70
 R7_HOOKS_OLD = "`.claude/settings.json` of the commit the session starts on"
 R7_KEEP = ("a cloud environment can keep the checkout", "K02", "separate claude.ai environment")
 R7_LOOK = ("ls -A .git/hooks | grep -v '\\.sample$'", "git config --local --list", "`core.fsmonitor`", "`core.hooksPath`",
-           "git -c core.fsmonitor=false status --porcelain --ignored -- .claude CLAUDE.local.md .mcp.json")
+           # round 7 (N3-r6): the look now runs with env -i, /usr/bin/git and -uall
+           "git -c core.fsmonitor=false status --porcelain --ignored -uall -- .claude CLAUDE.local.md .mcp.json")
 R7_PRINTF_FIRST = "run the `printf` line of the block below first"
 R7_N_LINES = "N must equal the number of lines command 1 printed"
 R7_OVERCLAIM = "a commit or a file that was hidden from your git shows there"
@@ -432,6 +440,69 @@ R7_OWNER_ENV = "в отдельной среде (environment) claude.ai, кот
 R7_STALE = {"deploy/SERVER_RUNBOOK.md": "70 G SHA256", SIGNERS: "(58)"}
 R7_STATUS = ("Номер должна проверить новая сессия", "INSIDE this range", "Коммитов: N, файлов: M",
              "в отдельной среде")
+# round 7 (recheck6_attack N1-r6..N4-r6; recheck6_operator P1-P9; trading/results/kit_round7_fix.md)
+R8_OVERCLAIM_RE = re.compile(r"INSIDE the range added or changed(?!,? and a later one took out again)")
+R8_CHANGED_BACK = {"deploy/SERVER_PROMPT.md": "took out again or changed back",
+                   "deploy/SERVER_RUNBOOK.md": "took out again or changed back",
+                   "deploy/inbox/README.md": "took out again or changed back",
+                   CODE: "taken out again or changed back"}
+R8_README_BLOCK = ("added and removed again INSIDE the range", "a Claude Code file INSIDE the range or other counts")
+R8_NET = {"deploy/SERVER_PROMPT.md": "only after a cloud session opened on the full id this server runs (or the chat "
+                                     "where the kit was built) confirmed exactly that change",
+          "deploy/SERVER_RUNBOOK.md": "only after a cloud session opened on the full id this server runs (or the chat "
+                                      "where the kit was built) confirmed exactly that change",
+          "deploy/inbox/README.md": "confirm exactly that change to him only if this session can vouch for it under "
+                                    "point 3",
+          "deploy/OWNER_GUIDE.md": "подтвердил именно это изменение",
+          CODE: "confirmed exactly that change"}
+R8_CODE = {"lfs": ('env["GIT_LFS_SKIP_SMUDGE"] = "1"', 'env["GIT_LFS_SKIP_PUSH"] = "1"', '"filter.lfs.smudge="',
+                   '"filter.lfs.process="', '"filter.lfs.required=false"', "list(GIT_INERT) + list(args)"),
+           "hooks": ('"core.hooksPath=" + os.devnull',),
+           "tamper": ("EXIT_TAMPERED = 10", "def foreign_report_paths(", "refuse_foreign_report_branch(ctx, remote,",
+                      "refuse_foreign_report_branch(ctx, local,", "    10  TAMPERING?"),
+           "outbox": ("is never sent; rename it",),
+           "expect": ("def single_expect(", 'action="append"', "--expect was given", "parse_expect(expect)\n    ctx = Ctx()")}
+R8_EXIT10 = {"deploy/SERVER_PROMPT.md": "If the sync ends with exit 10",
+             "deploy/SERVER_RUNBOOK.md": "10 `TAMPERING?`",
+             "deploy/inbox/README.md": "exit 10 = TAMPERING?",
+             "deploy/OWNER_GUIDE.md": "код 10",
+             "deploy/headless/INBOX_MODE_PROMPT.md": "If it exits 10"}
+R8_N2_TEXT = {"deploy/inbox/README.md": "never checks out a commit of it that holds a file the server does not write itself",
+              "deploy/OWNER_GUIDE.md": "Такой человек может и положить в `server-sync` свои файлы",
+              "deploy/SERVER_RUNBOOK.md": "asked no LFS server"}
+R8_LOOK = ("at the start of the session and again now, before the push",
+           "the look finds a leftover, it does not keep it from running once",
+           "/usr/bin/env | /usr/bin/grep -E '^(GIT_|PATH=)'", "type -a git env grep ssh-keygen",
+           "env -i PATH=/usr/bin:/bin /usr/bin/git config --local --list", "`status.` or `filter.` line",
+           "env -i PATH=/usr/bin:/bin /usr/bin/git -c core.fsmonitor=false status --porcelain --ignored -uall",
+           "GIT_CONFIG_COUNT=3", "credential.interactive", "can hide from it and from `git show`")
+R8_LOOK_OLD = ("catches a leftover that does not run as root", "before any other git command (`git status` already runs")
+R8_COUNT_NO_LINE = "refuses the update without that line or on any difference"
+R8_EXPECT_DOCS = {"deploy/SERVER_PROMPT.md": ("`--expect` only once", "also when your checkout is already at that id"),
+                  "deploy/SERVER_RUNBOOK.md": ("`--expect` given twice", "also when your checkout is already at the id"),
+                  "deploy/inbox/README.md": ("given once",)}
+R8_P2 = {"deploy/OWNER_GUIDE.md": "Если прежний чат был открыт на ветке и сам отвечает «Номер должна проверить новая "
+                                  "сессия», его работа на сервер не попадёт",
+         "deploy/inbox/README.md": "if that chat was opened on the server's full id (or it is the chat where the kit was "
+                                   "built)"}
+R8_P3 = {"deploy/inbox/README.md": ("an id that another chat checked does not count",
+                                    "an id that this same chat derived from the baseline"),
+         "deploy/SERVER_RUNBOOK.md": ("The order: (a) the first id comes from the chat where the kit was built",),
+         "deploy/OWNER_GUIDE.md": ("сначала первый номер от чата, где делался набор",)}
+R8_P3_OLD = "(an id that itself descends from the baseline through such checks)"
+R8_P5 = {"deploy/SERVER_RUNBOOK.md": "A minute after the uninstall, from your home folder (cd ~; your own shell and its "
+                                     "commands are not leftovers",
+         "deploy/OWNER_GUIDE.md": "примерно через минуту после неё"}
+R8_P6 = "After `CLAUDE_BIN` is set in `deploy/server.env`"
+R8_P7 = {"deploy/inbox/README.md": "A first id needs no line «Коммитов: N, файлов: M»",
+         "deploy/SERVER_PROMPT.md": "A first id comes without the count line",
+         "deploy/SERVER_RUNBOOK.md": "A first id comes without the count line",
+         "deploy/OWNER_GUIDE.md": "для первого номера нет и не нужно"}
+R8_P9 = ("update it only when `git rev-parse HEAD` there prints the same full id as in the kit",
+         "and the same two commands (`--pull`, then `--pull --to <full commit id> --expect N,M`, the same numbers) in the "
+         "workbench")
+R8_STATUS = ("env -i PATH=/usr/bin:/bin /usr/bin/git", "-uall", "--expect N,M", "если этот чат открыт на номере сервера",
+             "_sync/worktree", "Свои коммиты сессия тоже читает")
 
 
 def key_blobs(text):
@@ -906,6 +977,97 @@ def round6_problems(texts):
     return out
 
 
+def round7_problems(texts):
+    """Round 7 (trading/results/kit_round7_fix.md)."""
+    out = []
+    code = texts.get(CODE, "")
+    runbook = texts.get("deploy/SERVER_RUNBOOK.md", "")
+    inbox = texts.get("deploy/inbox/README.md", "")
+    fs2 = flat(section(inbox, "## 2.", "## 3."))
+    fs3 = flat(section(inbox, "## 3.", "## 4."))
+    # N1-r6 / P1: the INSIDE line as the code works; the net-change line only after a clean cloud check
+    for doc in ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md", "deploy/inbox/README.md", CODE):
+        text = texts.get(doc, "")
+        if doc == "deploy/SERVER_RUNBOOK.md":
+            lines = text.splitlines()
+            lo, hi = changelog_span(doc, lines)
+            text = "\n".join(l for n, l in enumerate(lines, 1) if not (lo <= n <= hi))
+        if doc == CODE:
+            text = text.split('"""', 2)[1] if text.count('"""') >= 2 else text    # the usage text only
+        m = R8_OVERCLAIM_RE.search(flat(text))
+        if m:
+            out.append((doc, 0, "N1-r6: says --reviewed never applies to any Claude Code file a commit INSIDE the range "
+                                "added or changed (the code refuses only one taken out again or changed back)"))
+    for doc, phrase in R8_CHANGED_BACK.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N1-r6: the INSIDE line is not described as 'took out again or changed back'"))
+    if R8_README_BLOCK[0] not in fs2 or R8_README_BLOCK[1] in fs2:
+        out.append(("deploy/inbox/README.md", 0, "P1: the command block of section 2 still says 'a Claude Code file INSIDE "
+                                                 "the range'"))
+    for doc, phrase in R8_NET.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N1-r6: a Claude Code file in the net change is not tied to a clean cloud check"))
+    # N2-r6: the report branch as a way in
+    for what, phrases in R8_CODE.items():
+        for phrase in phrases:
+            if phrase not in code:
+                out.append((CODE, 0, "round 7 %s: the code lacks '%s'" % (what, phrase[:50])))
+    for doc, phrase in R8_EXIT10.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N2-r6: exit 10 (a report branch with files the sync never writes) is not explained"))
+    for doc in ("deploy/SERVER_RUNBOOK.md", "deploy/OWNER_GUIDE.md"):
+        if not any(l.startswith("| D13 |") for l in texts.get(doc, "").splitlines()):
+            out.append((doc, 0, "N2-r6: D13 (exit 10, TAMPERING?) is missing"))
+    for doc, phrase in R8_N2_TEXT.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N2-r6: what the server does with files on server-sync is not said"))
+    # N3-r6 / P4: the stronger, platform-aware look
+    for phrase in R8_LOOK:
+        if flat(phrase) not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "N3-r6: the look of point 2 lacks '%s'" % phrase[:50]))
+    for phrase in R8_LOOK_OLD:
+        if flat(phrase) in fs3:
+            out.append(("deploy/inbox/README.md", 0, "N3-r6: the old claim about the look is back: '%s'" % phrase[:50]))
+    if flat(R8_COUNT_NO_LINE) not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "STATUS: the update command is not said to refuse a missing count line"))
+    # N4-r6 / P8: --expect once, checked first
+    for doc, phrases in R8_EXPECT_DOCS.items():
+        t = flat(texts.get(doc, ""))
+        for phrase in phrases:
+            if flat(phrase) not in t:
+                out.append((doc, 0, "N4-r6/P8: '%s' is missing" % phrase[:50]))
+    # the operator items P2-P9
+    for doc, phrase in R8_P2.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "P2: the way out of the same-chat loop is missing"))
+    for doc, phrases in R8_P3.items():
+        for phrase in phrases:
+            if flat(phrase) not in flat(texts.get(doc, "")):
+                out.append((doc, 0, "P3: who gives the ids after a recovery, in which order, is not said"))
+    if R8_P3_OLD in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P3: the recovery's first id may still come from any chat's checks"))
+    d9 = [l for l in runbook.splitlines() if l.startswith("| D9 |")]
+    d9 = flat(d9[0]) if d9 else ""
+    if flat(R8_P5["deploy/SERVER_RUNBOOK.md"]) not in d9 or flat(R8_P5["deploy/OWNER_GUIDE.md"]) not in flat(
+            texts.get("deploy/OWNER_GUIDE.md", "")):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "P5: the leftover check is not a minute after the uninstall, from ~"))
+    if flat(R8_P6) not in flat(section(runbook, "## 6.", "## 7.")):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "P6: the level-2 dry run comes before CLAUDE_BIN is set"))
+    for doc, phrase in R8_P7.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "P7: a first id is not said to come without a count line"))
+    s5 = flat(section(runbook, "## 5.", "## 6."))
+    if flat(R8_P9[0]) not in s5 or flat(R8_P9[1]) in s5:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "P9: the workbench of case B takes the kit's numbers whatever its version"))
+    status = texts.get(STATUS)
+    if status is not None:
+        para = flat(section(status, "- **Правило для облачных сессий", "---"))
+        for phrase in R8_STATUS:
+            if flat(phrase) not in para:
+                out.append((STATUS, 0, "round 7: the STATUS.md paragraph lacks '%s' (orchestrator's file)" % phrase))
+    return out
+
+
 def cross_problems(texts):
     """texts: {path relative to trading/: text}. Rules that need more than one document."""
     out = []
@@ -976,7 +1138,7 @@ def cross_problems(texts):
     if fp and (not m or m.group(1) != fp):
         out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
     return (out + round4_problems(texts) + round4r2_problems(texts) + round5_problems(texts) + round5r2_problems(texts)
-            + round6_problems(texts))
+            + round6_problems(texts) + round7_problems(texts))
 
 
 CONTROL = """DRAFT x
@@ -1294,6 +1456,66 @@ def control():
             "deploy/SERVER_RUNBOOK.md", lambda t: t + "\nRehearsed: `70 G SHA256:32dP45...`\n")),
         ("R12 STATUS", "R12: the STATUS.md paragraph lacks", planted(
             STATUS, lambda t: t.replace("INSIDE this range", "inside"))),
+        # round 7
+        ("N1-r6 prompt overclaim", "N1-r6: says --reviewed never applies", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t + "\nnever to a file that a commit INSIDE the range added or changed, or "
+                                                     "to counts\n")),
+        ("N1-r6 code overclaim", "N1-r6: says --reviewed never applies", planted(
+            CODE, lambda t: t.replace("add --verbose to any of them", "a commit INSIDE the range added or changed. add "
+                                      "--verbose to any of them", 1))),
+        ("N1-r6 changed back", "N1-r6: the INSIDE line is not described", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_CHANGED_BACK["deploy/SERVER_RUNBOOK.md"], "took out again"))),
+        ("P1 README block", "P1: the command block of section 2", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R8_README_BLOCK[0], "INSIDE the range"))),
+        ("N1-r6 net owner", "N1-r6: a Claude Code file in the net change", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R8_NET["deploy/OWNER_GUIDE.md"], "сказал"))),
+        ("N1-r6 net prompt", "N1-r6: a Claude Code file in the net change", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R8_NET["deploy/SERVER_PROMPT.md"], "after asking anybody"))),
+        ("N2-r6 code lfs", "round 7 lfs: the code lacks", planted(
+            CODE, lambda t: t.replace('env["GIT_LFS_SKIP_SMUDGE"] = "1"', 'env["GIT_LFS_SKIP_SMUDGE"] = "0"'))),
+        ("N2-r6 code inert", "round 7 lfs: the code lacks", planted(
+            CODE, lambda t: t.replace("list(GIT_INERT) + list(args)", "list(args)"))),
+        ("N2-r6 code hooks", "round 7 hooks: the code lacks", planted(
+            CODE, lambda t: t.replace('"core.hooksPath=" + os.devnull', '"core.hooksPath=.git/hooks"'))),
+        ("N2-r6 code tamper", "round 7 tamper: the code lacks", planted(
+            CODE, lambda t: t.replace("refuse_foreign_report_branch(ctx, remote,", "pass  # (ctx, remote,"))),
+        ("N2-r6 code outbox", "round 7 outbox: the code lacks", planted(
+            CODE, lambda t: t.replace("is never sent; rename it", "is sent"))),
+        ("N2-r6 exit 10 prompt", "N2-r6: exit 10", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R8_EXIT10["deploy/SERVER_PROMPT.md"], "If the sync fails"))),
+        ("N2-r6 D13", "N2-r6: D13", planted("deploy/OWNER_GUIDE.md", lambda t: t.replace("| D13 |", "| D14 |"))),
+        ("N2-r6 owner text", "N2-r6: what the server does with files", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R8_N2_TEXT["deploy/OWNER_GUIDE.md"], "Такой человек"))),
+        ("N3-r6 look env", "N3-r6: the look of point 2 lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("type -a git env grep ssh-keygen", "which git"))),
+        ("N3-r6 look -uall", "N3-r6: the look of point 2 lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("--ignored -uall --", "--ignored --"))),
+        ("N3-r6 look platform", "N3-r6: the look of point 2 lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("GIT_CONFIG_COUNT=3", "no GIT_CONFIG"))),
+        ("N3-r6 old claim", "N3-r6: the old claim about the look is back", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("## 4.", R8_LOOK_OLD[0] + "\n## 4.", 1))),
+        ("P4 start", "N3-r6: the look of point 2 lacks", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R8_LOOK[0], "before any other git command"))),
+        ("STATUS count line", "STATUS: the update command is not said", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R8_COUNT_NO_LINE, "refuses the update on any difference"))),
+        ("N4-r6 code", "round 7 expect: the code lacks", planted(CODE, lambda t: t.replace('action="append"', 'action="store"'))),
+        ("P8 runbook", "N4-r6/P8: ", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_EXPECT_DOCS["deploy/SERVER_RUNBOOK.md"][1], "x"))),
+        ("P2 owner", "P2: the way out of the same-chat loop", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R8_P2["deploy/OWNER_GUIDE.md"], "Если прежний чат молчит"))),
+        ("P3 README", "P3: the recovery's first id may still come", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("## 4.", R8_P3_OLD + "\n## 4.", 1))),
+        ("P3 runbook", "P3: who gives the ids", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_P3["deploy/SERVER_RUNBOOK.md"][0], "Then"))),
+        ("P5 runbook", "P5: the leftover check", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_P5["deploy/SERVER_RUNBOOK.md"], "Afterwards"))),
+        ("P6 runbook", "P6: the level-2 dry run", planted("deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_P6, "Once"))),
+        ("P7 prompt", "P7: a first id is not said", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R8_P7["deploy/SERVER_PROMPT.md"], "A first id comes"))),
+        ("P9 runbook", "P9: the workbench of case B", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_P9[0], "update it"))),
+        ("round 7 STATUS", "round 7: the STATUS.md paragraph lacks", planted(
+            STATUS, lambda t: t.replace("-uall", "-u"))),
         ("changelog version", "the newest changelog entry does not name", planted(
             "deploy/SERVER_PROMPT.md", lambda t: re.sub(r"^# SERVER PROMPT v(\d+)", lambda m: "# SERVER PROMPT v%d"
                                                         % (int(m.group(1)) + 1), t, count=1, flags=re.M))),
