@@ -55,11 +55,16 @@ def fmt(r):
 def load():
     out = []
     for fam in ("gex", "hl", "liq"):
-        p = os.path.join(HERE, f"verify_loggers_amend2_r2_null_{fam}.csv")
-        if os.path.exists(p):
-            d = pd.read_csv(p)
-            out.append(d[d["test"] != "ERR"])
+        for sfx, seed in (("", 1), ("_s2", 2), ("_s3", 3)):
+            p = os.path.join(HERE, f"verify_loggers_amend2_r2_null_{fam}{sfx}.csv")
+            if os.path.exists(p):
+                d = pd.read_csv(p)
+                d["seed"] = seed
+                out.append(d)
     d = pd.concat(out, ignore_index=True)
+    d["errrow"] = d["test"].eq("ERR")
+    print("ERR rows:", int(d["errrow"].sum()), d[d["errrow"]][["fam", "model", "t0", "err"]].head(5).to_string())
+    d = d[~d["errrow"]]
     t0 = pd.to_datetime(d["t0"], utc=True)
     d["block"] = ((t0 - pd.Timestamp("2023-01-01", tz="UTC")).dt.days // 120).astype(str) + "|" + d["src"].astype(str)
     d["gm"] = d["model"].astype(str).str.split("/").str[0]
@@ -72,7 +77,7 @@ def main():
     res = {"runs": {}, "tests": {}, "models": {}, "fallback": {}, "family": {}}
     L = ["# verify_loggers_amend2_r2 null summary", ""]
     for fam in ("gex", "hl", "liq"):
-        x = d[d["fam"] == fam].drop_duplicates(["model", "src", "t0"])
+        x = d[d["fam"] == fam].drop_duplicates(["model", "src", "t0", "seed"])
         res["runs"][fam] = int(len(x))
         L.append(f"runs {fam}: {len(x)}; errors: {int(d[(d['fam'] == fam)]['err'].notna().sum())}; "
                  f"mean secs {x['secs'].mean():.1f}")
@@ -120,7 +125,7 @@ def main():
         x = d[d["test"] == t]
         for day in (180, 240):
             v = x[f"fb{day}_v"].astype(str)
-            y = x[v != "INSUFFICIENT"]
+            y = x[(v != "INSUFFICIENT") & (x["seed"] == 1)]
             if not len(y):
                 continue
             lc = rate(y[f"fb{day}_v"] == "CONFIRMED_STAT", y["block"])
@@ -138,7 +143,7 @@ def main():
         per = {}
         for fam in ("gex", "hl", "liq"):
             x = d[d["fam"] == fam]
-            g = x.groupby(["model", "src", "t0"])[col].apply(lambda s: s.isin(vals).any())
+            g = x.groupby(["model", "src", "t0", "seed"])[col].apply(lambda s: s.isin(vals).any())
             per[fam] = float(g.mean()) if len(g) else 0.0
         tot = 1 - np.prod([1 - v for v in per.values()])
         pf[kind] = {"per_family": per, "any_of_8": tot}
