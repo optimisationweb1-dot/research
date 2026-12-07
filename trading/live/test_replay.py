@@ -593,6 +593,108 @@ def bug_market_exit_is_journalled_at_the_ticker_price(tb, cb):
     assert worst < 1e-9, f"journal exit differs from the real fill by {worst * 1e4:.1f} bps"
 
 
+def bug_paper_stop_is_not_checked_on_missed_days(tb, cb):
+    """S8: after a missed run the candle-based stop check looks only at the LAST closed candle; a stop that was
+    pierced on a skipped day is ignored and the paper position lives on."""
+    w = World(tb, ["BTC"])
+    try:
+        assert w.run(0, mode="paper")[0] is None
+        stop = w.state("paper")["positions"]["BTC/USDT:USDT"]["stop"]
+        rows = w.sim.c[("BTC/USDT:USDT", "1d")]
+        i0 = int(np.searchsorted(rows[:, 0], START))
+        rows[i0:i0 + 4, 3] = np.maximum(rows[i0:i0 + 4, 3], stop * 1.01)
+        rows[i0 + 1, 3] = stop * 0.98                       # the candle of 2 Oct pierces the stop ...
+        assert w.run(1, mode="paper")[0] is None
+        err, _ = w.run(3, mode="paper")                     # ... and the run of 3 Oct (which reads it) never happens
+        assert err is None
+        assert "BTC/USDT:USDT" not in w.state("paper")["positions"] or \
+            w.state("paper")["positions"]["BTC/USDT:USDT"]["entry_bar"] > START, "stop on the skipped day was ignored"
+        t = w.trades("paper")
+        assert t and t[0]["reason"] == "stop", f"journal: {[x['reason'] for x in t]}"
+    finally:
+        w.close()
+
+
+class _Killed(BaseException):
+    """The process is killed (scheduler timeout, OOM, reboot): not an Exception, nothing may catch it."""
+
+
+def bug_kill_between_exit_and_entry_books_a_phantom_stop(tb, cb):
+    """S9: an exit is executed and journalled, then the process dies inside the entry of the same run. The state
+    file still holds the closed position -> the next run books it again as stop(exchange) at -1 R."""
+    w = World(tb, ["BTC"])
+    try:
+        rows = w.sim.c[("BTC/USDT:USDT", "1d")]
+        i0 = int(np.searchsorted(rows[:, 0], START))
+        rows[i0 + 1 - 72, 1:5] *= 3.0                       # the 72-day base of 2 Oct: z flips from +4 to about -3
+        assert w.run(0)[0] is None and w.run(1)[0] is None
+        assert w.state()["positions"]["BTC/USDT:USDT"]["side"] == "long"
+        w.sim.faults.append(lambda m, s, p: _Killed("sim: killed") if _is_entry(m, p) else None)
+        w.sim.advance(START + 2 * DAY + 7 * MIN)
+        with R.harness(tb, w.sim, w.dir):
+            try:
+                tb.run("live", w.symbols, 0.25, 3.0, 15.0, 3, False)
+                raise AssertionError("the synthetic world did not reach the entry order")
+            except _Killed:
+                pass
+        assert [t["reason"] for t in w.trades()] == ["z_flip"] and not w.sim.pos
+        w.sim.faults.clear()
+        err, _ = w.run(2, offset=37 * MIN)                  # the retry
+        assert err is None
+        assert [t["reason"] for t in w.trades()] == ["z_flip"], f"journal: {[t['reason'] for t in w.trades()]}"
+        assert w.state()["positions"]["BTC/USDT:USDT"]["side"] == "short" and not w.sim.naked()
+    finally:
+        w.close()
+
+
+def bug_data_errors_end_with_exit_code_zero(tb, cb):
+    """S10: a symbol that could not be read ("data error") leaves exit code 0 -> cron / deploy/tick.py see a
+    successful run and do not retry. For the crowd bot this hid a total failure (HTTP 400 on every symbol)."""
+    w = World(tb, ["BTC", "ETH"])
+    argv = sys.argv
+    try:
+        orig = w.sim.fetch_ohlcv
+
+        def flaky(symbol, *a, **k):
+            if symbol.startswith("ETH"):
+                raise ccxt.NetworkError("sim: bingx 100410 system busy")
+            return orig(symbol, *a, **k)
+        w.sim.fetch_ohlcv = flaky
+        w.sim.advance(START + 7 * MIN)
+        code = 0
+        sys.argv = ["tsmom_bot", "--mode", "paper", "--symbols", "BTC", "ETH"]
+        with R.harness(tb, w.sim, w.dir, extra=[(tb, "load_env", lambda *a, **k: None)], env={"PAPER_EQUITY": 1000}):
+            try:
+                tb.main()
+            except SystemExit as e:
+                code = e.code
+        assert "BTC/USDT:USDT" in w.state("paper")["positions"], "the healthy symbol must still be traded"
+        assert code not in (0, None), "tsmom: exit code 0 although ETH was not processed"
+        # crowd bot: Binance refuses every request
+        bases, cs, series = _crowd_world(1)
+        sim = R.SimExchange(cs, MARKETS)
+        sim.now = START + 7 * MIN
+
+        def refused(url, timeout=None):
+            raise urllib.error.HTTPError(url, 451, "Unavailable For Legal Reasons", {}, io.BytesIO(b"{}"))
+        fake = types.SimpleNamespace(request=types.SimpleNamespace(urlopen=refused), parse=urllib.parse, error=urllib.error)
+        d = tempfile.mkdtemp(prefix="test_replay_")
+        code = 0
+        sys.argv = ["crowd_bot", "--symbols", "BTC"]
+        try:
+            with R.harness(cb, sim, d, extra=[(cb, "urllib", fake), (cb, "load_env", lambda *a, **k: None)], env={"PAPER_EQUITY": 1000}):
+                try:
+                    cb.main()
+                except SystemExit as e:
+                    code = e.code
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        assert code not in (0, None), "crowd: exit code 0 although no symbol had data"
+    finally:
+        sys.argv = argv
+        w.close()
+
+
 def _crowd_harness(cb, sim, series, model="observed"):
     src = R.RatioSource(sim, 0, 0, series=series, model=model)
     fake = types.SimpleNamespace(request=types.SimpleNamespace(urlopen=src.urlopen), parse=urllib.parse, error=urllib.error)
@@ -670,7 +772,9 @@ BUG_TESTS = [bug_env_example_values_keep_their_inline_comments, bug_stop_order_r
              bug_crowd_gap_after_downtime, bug_empty_positions_reply_books_phantom_stops_and_reenters,
              bug_gapped_stop_is_journalled_at_the_stop_price, bug_cancelled_stop_order_is_never_noticed,
              bug_crash_sends_no_telegram, bug_late_run_is_silent, bug_hedge_mode_mismatch_is_silent,
-             bug_crowd_one_bad_symbol_loses_the_whole_run, bug_market_exit_is_journalled_at_the_ticker_price]
+             bug_crowd_one_bad_symbol_loses_the_whole_run, bug_paper_stop_is_not_checked_on_missed_days,
+             bug_kill_between_exit_and_entry_books_a_phantom_stop, bug_data_errors_end_with_exit_code_zero,
+             bug_market_exit_is_journalled_at_the_ticker_price]
 
 
 def _run(fn, tb, cb):

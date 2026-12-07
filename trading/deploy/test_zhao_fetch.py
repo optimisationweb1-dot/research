@@ -327,6 +327,7 @@ class BingxWorld(object):
                       "incomeType": "FUNDING_FEE" if i % 3 else "TRADING_FEE", "income": "-0.011"})
             self.income.append(r)
         self.fill_calls = {}
+        self.transfer_calls = []
 
     @staticmethod
     def ok(data):
@@ -393,9 +394,12 @@ class BingxWorld(object):
                 rows = []
             return self.ok({"positionHistory": rows} if not q.get("symbol") else rows)      # both shapes occur in the docs
         if path == "/openApi/api/v3/asset/transferRecord":
+            self.transfer_calls.append((q.get("fromAccount"), q.get("toAccount")))
+            if not q.get("fromAccount") or not q.get("toAccount"):       # the NEW docs: both are required
+                return 200, {"code": 100400, "msg": "fromAccount and toAccount are required", "data": {}}
             r = fx("bingx", path)
             row = r["rows"][0]
-            if q.get("toAccount") == "USDTMPerp":
+            if q.get("fromAccount") == "fund" and q.get("toAccount") == "USDTMPerp":
                 row.update({"asset": "USDT", "amount": "500.000", "fromAccount": "fund", "toAccount": "USDTMPerp", "timestamp": NOW - 15 * DAY})
             elif q.get("fromAccount") == "USDTMPerp" and q.get("toAccount") == "fund":
                 row.update({"asset": "USDT", "amount": "100", "fromAccount": "USDTMPerp", "toAccount": "fund", "timestamp": NOW - 5 * DAY})
@@ -775,11 +779,45 @@ class BitunixGuardTest(Base):
         self.assertEqual(z.bitunix_sign(key, secret, nonce, ts, [("uid", "200"), ("id", "1")], body), want)
 
     def test_redirects_are_not_followed(self):
-        send = z._urllib_transport(False)
-        self.assertTrue(callable(send))
-        import urllib.request
-        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        self.assertFalse(any(isinstance(h, urllib.request.ProxyHandler) and h.proxies for h in op.handlers))
+        """A local HTTP server answers 302 -> /elsewhere. The built-in transport hands the 302 back and never
+        asks for the second URL (loopback only; the environment's proxy is not used)."""
+        import http.server
+        import threading
+        hits = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                hits.append(self.path)
+                if self.path == "/first":
+                    self.send_response(302)
+                    self.send_header("Location", "http://127.0.0.1:%d/elsewhere" % self.server.server_port)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    body = b'{"code":0}'
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        th = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05})
+        th.daemon = True
+        th.start()
+        try:
+            with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:9", "HTTP_PROXY": "http://127.0.0.1:9",
+                                              "no_proxy": "", "NO_PROXY": ""}):
+                send = z._urllib_transport(False)            # a proxy in the environment must be ignored
+                status, _body = send("GET", "http://127.0.0.1:%d/first" % srv.server_port, {"User-Agent": "test"}, 5)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            th.join(5)
+        self.assertEqual(status, 302)
+        self.assertEqual(hits, ["/first"], "the redirect target was never requested")
 
 
 # ============================================================================================ permissions
@@ -844,6 +882,9 @@ class PermissionTest(Base):
         self.assertIn("REFUSED: this key can TRANSFER", out)
         out = self.check("bingx", BingxWorld(permissions=[2, 9]), want_code=3)             # an unknown code is not "read"
         self.assertIn("unknown code 9", out)
+        out = self.check("bingx", BingxWorld(permissions=[]), want_code=3)                 # docs: an empty answer is no proof
+        self.assertIn("NOT VERIFIABLE", out)
+        self.assertIn("REFUSED: the permissions of this key cannot be verified", out)
 
     def test_bitunix_cannot_be_verified_and_is_refused_without_the_flag(self):
         out = self.check("bitunix", BitunixWorld(), want_code=3)
@@ -1089,6 +1130,9 @@ class BingxRunTest(Base):
         self.assertEqual(report.count("**maker/taker flag**"), 1, "one gap entry, not one per window")
         head, rows = self.read_csv("cashflows.csv", "zhao_bingx")
         self.assertEqual(sorted((r[1], r[3]) for r in rows), [("transfer_in", "500"), ("transfer_out", "-100")])
+        others = ["coinMPerp", "fund", "spot", "stdFutures"]
+        self.assertEqual(sorted(self.world.transfer_calls), sorted([(o, "USDTMPerp") for o in others] + [("USDTMPerp", o) for o in others]),
+                         "every transfer query names both accounts (required in the current docs)")
         head, rows = self.read_csv("closed_pnl.csv", "zhao_bingx")
         self.assertEqual(sorted(r[2] for r in rows), ["BNB-USDT", "BTC-USDT", "ETH-USDT"])
         self.assertEqual((rows[0][7], rows[0][9], rows[0][10]), ("0.11669358690000001", "-0.04", "-0.16"))
@@ -1386,6 +1430,78 @@ class SecretTest(Base):
         except ImportError:                                  # pragma: no cover
             pass
         self.assertTrue(logging.root.manager.disable >= logging.CRITICAL, "library logging is off")
+
+
+# ============================================================================================ TLS
+class TlsTest(Base):
+    """A failed certificate check (TLS interception on the way, outdated CA bundle): said in plain words,
+    not retried, the run stops, and the text of the library exception (URL, headers) is not passed on."""
+    CERT = "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1018)"
+
+    def test_detection(self):
+        import ssl
+        import urllib.error
+        self.assertTrue(z._cert_failure(ssl.SSLCertVerificationError(1, self.CERT)))
+        self.assertTrue(z._cert_failure(urllib.error.URLError(ssl.SSLCertVerificationError(1, self.CERT))))
+        try:
+            try:
+                raise ssl.SSLCertVerificationError(1, self.CERT)
+            except ssl.SSLError as inner:
+                raise RuntimeError("bybit GET https://api.bybit.com/v5/x?api_key=%s" % KEY) from inner
+        except RuntimeError as outer:
+            self.assertTrue(z._cert_failure(outer))
+        self.assertFalse(z._cert_failure(OSError("connection reset by peer")))
+        self.assertFalse(z._cert_failure(ssl.SSLError("decryption failed or bad record mac")), "after the handshake: a network error")
+        self.assert_clean(z.TLS_HELP, "the fixed help text")
+
+    @unittest.skipUnless(HAVE_CCXT, "ccxt is not installed")
+    def test_ccxt_certificate_failure_is_not_retried_and_stops_the_run(self):
+        import ssl
+
+        def boom(n, q, url, hdr):
+            inner = ssl.SSLCertVerificationError(1, self.CERT)
+            return requests.exceptions.SSLError("HTTPSConnectionPool(host='api.bybit.com', port=443): Max retries exceeded "
+                                                "with url: %s (Caused by SSLError(%r)) headers=%r" % (url, inner, hdr))
+        # at the very first call (the public clock): exit 1, one attempt, nothing private asked
+        self.install(BybitWorld())
+        self.rec.fail["/v5/market/time"] = boom
+        code, out, err = self.run_main(["--exchange", "bybit", "--check-key"] + self.key_args())
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("FAILED: tls", err)
+        self.assertIn("never switches the certificate check off", err)
+        self.assertEqual(self.rec.paths(), ["/v5/market/time"])
+        self.assertEqual([x for x in self.sleeps if x >= 2], [], "a certificate failure is not retried")
+        self.assert_clean(out + err, "the TLS error output")
+        self.assertNotIn("HTTPSConnectionPool", err)
+        # in the middle of a download: the run stops there, exit 5, the report names the gap
+        self.rec.requests[:] = []
+        self.rec.fail.clear()
+        self.rec.fail["/v5/position/closed-pnl"] = boom
+        code, out, err = self.run_main(["--exchange", "bybit", "--days", "20"] + self.key_args())
+        self.assertEqual(code, 5, out + err)
+        self.assertIn("INCOMPLETE", err)
+        self.assertEqual(self.rec.count("/v5/position/closed-pnl"), 1)
+        self.assertEqual(self.rec.paths()[-1], "/v5/position/closed-pnl", "nothing was asked after the TLS failure")
+        report = self.text("fetch_report.md")
+        self.assertIn("tls: the TLS certificate of the exchange could not be verified", report)
+        self.assertIn("stopped after an earlier 'tls' error", report)
+        self.assertEqual(len(self.read_csv("fills.csv")[1]), 421, "what was fetched before the failure is kept")
+        self.assert_clean(out + err + self.all_file_text(), "a run with a TLS failure")
+
+    def test_bitunix_certificate_failure_writes_nothing(self):
+        import ssl
+        import urllib.error
+        self.install(BitunixWorld())
+        self.rec.fail["/api/v1/futures/account/position_mode"] = lambda n, q, url, hdr: urllib.error.URLError(
+            ssl.SSLCertVerificationError(1, self.CERT))
+        code, out, err = self.run_main(["--exchange", "bitunix", "--days", "20", "--allow-unverified-key"] + self.key_args())
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("(tls)", err)
+        self.assertIn("Nothing was written", err)
+        self.assertEqual(len(self.rec.requests), 1, "one attempt, no retry, nothing after it")
+        self.assertEqual([x for x in self.sleeps if x >= 2], [])
+        self.assertFalse(os.path.exists(os.path.join(self.state, "outbox")))
+        self.assert_clean(out + err, "the Bitunix TLS error output")
 
 
 # ============================================================================================ hashing, dry run, misc

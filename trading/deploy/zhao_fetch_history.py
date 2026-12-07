@@ -36,7 +36,8 @@ SAFETY BY CONSTRUCTION
 
 Exit codes: 0 done (gaps, if any, are listed in fetch_report.md), 1 failed, 2 wrong command line or key file,
 3 the key was refused by the permission rules, 4 blocked by the read-only guard, 5 stopped early (auth error,
-HTTP 403 or call budget in the middle of a run; the files hold what was fetched until then).
+HTTP 403, failed TLS certificate check or call budget in the middle of a run; the files hold what was fetched
+until then).
 
 Python 3.8+. ccxt is needed for Bybit and BingX (tests pass with ccxt 4.5.64, the last release for Python 3.8,
 and 4.5.96; ccxt 4.2.100 is too old for BingX: the tool then stops with "upgrade ccxt"). Bitunix uses the
@@ -136,7 +137,8 @@ SPECS = {
                                         "the account's real maker / taker rates")),
             ("/v5/execution/list", _e("privateGetV5ExecutionList", True, _BYBIT_DOC + "order/execution",
                                       "fills (executions) and funding executions",
-                                      "window <= 7 days (endTime - startTime), limit 100, cursor; history 2 years")),
+                                      "window <= 7 days (endTime - startTime), limit 100, cursor; history 2 years "
+                                      "(the docs menu names the page 'Get Trade History (2 years)')")),
             ("/v5/position/closed-pnl", _e("privateGetV5PositionClosedPnl", True, _BYBIT_DOC + "position/close-pnl",
                                            "closed-position PnL records",
                                            "window <= 7 days, limit 100, cursor")),
@@ -225,7 +227,9 @@ SPECS = {
             ("/openApi/api/v3/asset/transferRecord", _e("apiV3PrivateGetAssetTransferRecord", True,
                                                         _BINGX_DOC + " (Account & Wallet > Asset transfer records new)",
                                                         "transfers into / out of the futures account: amount, time only",
-                                                        "pageSize 100, pageIndex")),
+                                                        "fromAccount + toAccount both given (required in the NEW docs): "
+                                                        "USDTMPerp <-> fund / spot / stdFutures / coinMPerp; pageSize "
+                                                        "100, pageIndex")),
             ("/openApi/api/v3/capital/deposit/hisrec", _e("spotV3PrivateGetCapitalDepositHisrec", True,
                                                           _BINGX_DOC + " (Account & Wallet > Deposit records)",
                                                           "deposits: coin, amount, time only", "limit 1000, offset")),
@@ -303,9 +307,29 @@ class KeyRefused(Exception):
     """The key has more rights than the owner allowed for this run."""
 
 
-FATAL_KINDS = ("auth", "permission", "http403", "unsupported", "budget")   # stop asking this endpoint
-ABORT_KINDS = ("auth", "http403", "budget")                                # stop the whole download
+FATAL_KINDS = ("auth", "permission", "http403", "unsupported", "budget", "tls")   # stop asking this endpoint
+ABORT_KINDS = ("auth", "http403", "budget", "tls")                                # stop the whole download
 RETRY_KINDS = ("rate_limit", "timeout", "network")
+
+TLS_HELP = ("the TLS certificate of the exchange could not be verified, so nothing was sent (no request, no key). "
+            "Something between this server and the exchange answers in its place (a proxy, a TLS-inspecting "
+            "firewall) or the CA bundle of this Python is outdated (python3 -m pip install -U certifi). This tool "
+            "never switches the certificate check off and does not retry.")
+
+
+def _cert_failure(e):
+    """Is a failed certificate check at the bottom of this exception? (ccxt and urllib wrap it several times.)
+    Only the classes and one fixed marker are looked at; the text of the exception is never passed on."""
+    c, depth = e, 0
+    while c is not None and depth < 8:
+        names = set(k.__name__ for k in type(c).__mro__)
+        if names & set(["SSLCertVerificationError", "CertificateError"]) or "CERTIFICATE_VERIFY_FAILED" in str(c):
+            return True
+        c = c.__cause__ or c.__context__ or getattr(c, "reason", None)
+        if not isinstance(c, BaseException):
+            c = None
+        depth += 1
+    return False
 
 
 # =====================================================================================================
@@ -879,6 +903,8 @@ class CcxtSession(object):
             raise err                                        # raised outside the except block: no chained context
 
     def _convert(self, e, path):
+        if _cert_failure(e):                                 # the handshake failed: nothing was sent
+            return ApiError("tls", TLS_HELP, path)
         names = set(c.__name__ for c in type(e).__mro__)
         raw = str(e)
         if self._last_status == 403:
@@ -992,8 +1018,11 @@ class BitunixSession(object):
             except (GuardViolation, ApiError):
                 raise
             except Exception as e:                           # urllib: the text may hold the URL
-                kind = "timeout" if "timed out" in str(e).lower() else "network"
-                err = ApiError(kind, "%s (%s)" % (SCRUB.scrub(str(e), limit=300, strict=True), type(e).__name__), checked)
+                if _cert_failure(e):
+                    err = ApiError("tls", TLS_HELP, checked)
+                else:
+                    kind = "timeout" if "timed out" in str(e).lower() else "network"
+                    err = ApiError(kind, "%s (%s)" % (SCRUB.scrub(str(e), limit=300, strict=True), type(e).__name__), checked)
             if err is None:
                 return data
             if err.kind in RETRY_KINDS and attempt < len(delays):
@@ -1094,8 +1123,9 @@ def bingx_key_info(session):
     r = session.get("/openApi/v1/account/apiPermissions")
     d = r.get("data") if isinstance(r, dict) and isinstance(r.get("data"), dict) else r
     info = KeyInfo()
-    if not isinstance(d, dict) or not isinstance(d.get("permissions"), list):
-        info.details.append("the answer of apiPermissions has an unexpected shape")
+    # NEW docs: "An empty body or an empty object {} must not be treated as a successful permissions query."
+    if not isinstance(d, dict) or not isinstance(d.get("permissions"), list) or not d["permissions"]:
+        info.details.append("the answer of apiPermissions has an unexpected shape or lists no permission at all")
         return info
     perms = set()
     for p in d["permissions"]:
@@ -1888,16 +1918,21 @@ class BingxFetcher(object):
     def wallet_history(self):
         run = self.run
         start, lb = clip_start(run, "transfers", run.start)
-        # transfers into / out of the perpetual futures account ("USDTMPerp" in the docs)
+        # transfers into / out of the perpetual futures account ("USDTMPerp" in the docs). The NEW docs mark
+        # fromAccount AND toAccount as required ("Required when tranId is not provided"; the OLD docs: only
+        # toAccount), so every pair with the other wallets of the docs' list is asked for explicitly.
+        others = ("fund", "spot", "stdFutures", "coinMPerp")
+        pairs = [(o, "USDTMPerp", "transfer_in") for o in others] + [("USDTMPerp", o, "transfer_out") for o in others]
         rows_all, failed = [], 0
-        for frm, to, typ in ((None, "USDTMPerp", "transfer_in"), ("USDTMPerp", "fund", "transfer_out"),
-                             ("USDTMPerp", "spot", "transfer_out")):
+        for frm, to, typ in pairs:
+            if run.abort:
+                failed += 1
+                continue
             page = 1
             try:
                 while page <= 200:
-                    p = {"toAccount": to, "startTime": start, "endTime": run.end, "pageIndex": page, "pageSize": 100}
-                    if frm:
-                        p["fromAccount"] = frm
+                    p = {"fromAccount": frm, "toAccount": to, "startTime": start, "endTime": run.end,
+                         "pageIndex": page, "pageSize": 100}
                     d = self.data("/openApi/api/v3/asset/transferRecord", p)
                     lst = d.get("rows") if isinstance(d, dict) else d
                     lst = [x for x in (lst or []) if isinstance(x, dict)] if isinstance(lst, list) else []
@@ -1919,15 +1954,13 @@ class BingxFetcher(object):
             amt = dec(r.get("amount"))
             if amt is None or word(r.get("status")) not in ("", "confirmed", "success"):
                 continue
-            if r["_typ"] == "transfer_in" and word(r.get("fromAccount")) == "usdtmperp":
-                continue
             amt = abs(amt) if r["_typ"] == "transfer_in" else -abs(amt)
             ts = to_ms(r.get("timestamp"))
             ts_all.append(ts)
             asset = sym(r.get("asset"))
             run.cashflows.append([iso(ts), r["_typ"], asset, num(amt), usd_amount(asset, amt)])
         run.cover("transfers of the futures account", "/openApi/api/v3/asset/transferRecord", start, run.end, len(ts_all),
-                  ts_all, 3 - failed, failed, lb)
+                  ts_all, len(pairs) - failed, failed, lb)
         for typ, path, tkey in (("deposit", "/openApi/api/v3/capital/deposit/hisrec", "insertTime"),
                                 ("withdraw", "/openApi/api/v3/capital/withdraw/history", "applyTime")):
             rows, offset, bad = [], 0, 0
@@ -2050,6 +2083,8 @@ class BitunixFetcher(object):
             f = dec(r.get("funding"))
             if f is not None and f != 0:
                 run.funding.append([iso(tc), s_, num(f), "USDT", "funding_position_total"])
+        run.note("Bitunix: closed positions are selected by their CREATE time (docs). A position that was opened before "
+                 "the start of the range and closed inside it is in neither closed_pnl.csv nor funding.csv.")
         if run.funding:
             run.note("Bitunix: the API has no list of single funding payments. funding.csv holds ONE row per closed "
                      "position (total funding of that position, dated at its last update), type funding_position_total. "
@@ -2517,7 +2552,7 @@ def _main(args):
         creds, warns = load_creds_from_file(args.env_file, args.key_var, args.secret_var, args.passphrase_var)
     else:
         raise UsageError("no key source: give --env-file PATH --key-var NAME --secret-var NAME, or --prompt. "
-                         "(--dry-run and --public-check need no key.)")
+                         "(--dry-run and --public-check need no key.) " + RECOMMEND)
     for v in (creds.key, creds.secret, creds.passphrase):
         SCRUB.add(v)
     for w in warns:
@@ -2534,7 +2569,7 @@ def _main(args):
             session.set_clock_skew(skew)
             clock_note += " (corrected in the signed requests; fix the server clock with NTP)"
     except ApiError as e:
-        if e.kind in ("http403",):
+        if e.kind in ("http403", "tls"):
             raise
         clock_note = "the public server-time call failed (%s)" % e.kind
 
@@ -2566,7 +2601,7 @@ def _main(args):
         run.gap("run", None, None, e)
     got = sum(len(x) for x in (run.fills, run.closed, run.funding, run.cashflows, run.depwd, run.ledger, run.positions,
                                run.open_orders))
-    if run.abort in ("auth", "http403") and not got:
+    if run.abort in ("auth", "http403", "tls") and not got:
         # nothing came back at all: do not replace an earlier good export with empty files
         say("FAILED: the exchange refused the key or the connection (%s) and nothing was downloaded. Nothing was "
             "written. First error: %s" % (run.abort, run.gaps[0][3] if run.gaps else "?"), err=True)

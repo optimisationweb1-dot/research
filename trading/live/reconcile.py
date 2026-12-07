@@ -16,7 +16,8 @@ What is inferred and how (override with the options):
     launch    first "[mode] equity" line of bot.log, else the earliest entry in the
               journal/state (a bot that found no signal on day one started earlier!)   (--start)
     equity    first "[mode] equity X" line of bot.log, else PAPER_EQUITY/1000          (--equity)
-    risk      --risk / --max-open-risk / --dd-halt, defaults 0.25 / 3 / 15 (the .env.example values)
+    risk      risk_usd of the first journal/state row divided by the start equity, else 0.25  (--risk)
+    limits    --max-open-risk / --dd-halt, defaults 3 / 15 (the .env.example values)
 
 Columns read from the TSMOM journal (written by tsmom_bot.record_trade): symbol side qty entry stop
 entry_time entry_bar exit_time exit reason R_est pnl_est; missing optional columns are tolerated.
@@ -142,10 +143,17 @@ def _stats(v):
     return f"median {np.median(v):+.1f}, mean {v.mean():+.1f}, worst {v.max():+.1f} (n={len(v)})"
 
 
-def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk=0.25, max_open_risk=3.0, dd_halt=15.0,
+def _missing_files_note(trades_path, state_path):
+    miss = [p for p in (state_path, trades_path) if p and not os.path.exists(p)]
+    return ("NOTE file(s) not found: " + ", ".join(miss) + " (no state = the bot never finished a run in this mode; "
+            "no trades file = no position was ever closed)") if miss else None
+
+
+def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk=None, max_open_risk=3.0, dd_halt=15.0,
                     symbols=None, log_path=None, bot_dir=None, sim=None, hedged=False, bots=None):
     state = json.load(open(state_path)) if state_path and os.path.exists(state_path) else {"positions": {}, "last_bar": {}}
-    actual = _actual_tsmom(_rows(trades_path), state)
+    raw_trades = _rows(trades_path)
+    actual = _actual_tsmom(raw_trades, state)
     notes = []
     if symbols is None:
         symbols = [k.split("/")[0] for k in (state.get("last_bar") or {})]
@@ -167,6 +175,12 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
     if equity is None:
         equity = log_eq if log_eq is not None else float(os.environ.get("PAPER_EQUITY", "1000"))
         notes.append(f"start equity {equity:.2f} " + ("(bot.log)" if log_eq is not None else "(assumed: pass --equity)"))
+    if risk is None:
+        # RISK_PCT is not stored anywhere; the bot writes risk_usd = equity * RISK_PCT / 100 with every position
+        first = sorted(raw_trades + list((state.get("positions") or {}).values()), key=lambda r: str(r.get("entry_time", "")))
+        ru = _f(first[0].get("risk_usd")) if first else float("nan")
+        risk = round(100 * ru / equity, 2) if np.isfinite(ru) and equity else 0.25
+        notes.append(f"risk {risk}% " + ("(from risk_usd of the first trade)" if np.isfinite(ru) and equity else "(assumed: pass --risk)"))
     lb = [int(v) for v in (state.get("last_bar") or {}).values()]
     end = max(lb) + R.DAY if lb else None
     res = R.replay_tsmom(R.iso(s0, "%Y-%m-%d"), end=R.iso(end, "%Y-%m-%d") if end else None, symbols=symbols, equity=equity,
@@ -233,6 +247,13 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
         lines.append(f"R as the bot writes it (R_est, no fees): journal sum {sum(actual[i]['R_bot'] for i, j in pairs if np.isfinite(actual[i]['R_bot']) and replay[j]['status'] == 'closed'):+.2f}, "
                      f"replay sum {sum(replay[j]['R_bot'] for i, j in pairs if np.isfinite(replay[j]['R_bot']) and actual[i]['status'] == 'closed'):+.2f}, "
                      f"mean diff per trade {np.mean(dR):+.3f} R, worst {min(dR):+.2f} R")
+    net = [((1 if actual[i]["side"] == "long" else -1) * (actual[i]["exit"] - actual[i]["entry"]) - (actual[i]["entry"] + actual[i]["exit"]) * TAKER)
+           / abs(actual[i]["entry"] - actual[i]["stop"]) - replay[j]["R"]
+           for i, j in pairs if actual[i]["status"] == "closed" and replay[j]["status"] == "closed"
+           and np.isfinite(actual[i]["exit"]) and np.isfinite(actual[i]["stop"]) and actual[i]["entry"] != actual[i]["stop"]]
+    if net:
+        lines.append(f"R net of fees (journal prices, taker 0.05% both sides) minus replay R: sum {sum(net):+.2f} R over {len(net)} closed trades, "
+                     f"mean {np.mean(net):+.3f} R, worst {min(net):+.2f} R")
     fees_a = sum((a["entry"] + (a["exit"] if np.isfinite(a["exit"]) else 0.0)) * a["qty"] * TAKER for a in actual if np.isfinite(a["entry"]) and np.isfinite(a["qty"]))
     fees_r = float(rj.loc[rj["status"] == "closed", "fees"].sum() + (rj.loc[rj["status"] == "open", "entry"] * rj.loc[rj["status"] == "open", "qty"]).sum() * TAKER)
     lines.append(f"fees at taker 0.05% [estimate from journal prices]: journal {fees_a:.2f} USDT, replay {fees_r:.2f} USDT")
@@ -258,6 +279,19 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
         for i in extra[:25]:
             a = actual[i]
             lines.append(f"  {a['symbol']} {a['side']} signal {a['signal_bar']} entry {a['entry_time']} @ {a['entry']:.6g} qty {a['qty']:g} -> {a['reason']} {a['exit_time']}")
+    note = _missing_files_note(trades_path, state_path)
+    if note:
+        lines.append(note)
+    if lb:
+        ref = res["sim"]._rows(R.usym(symbols[0]), "1d")
+        last_closed = int(ref[-1, 0]) - R.DAY if ref is not None and len(ref) else max(lb)
+        if last_closed - max(lb) >= 2 * R.DAY:
+            lines.append(f"NOTE the bot last processed the candle of {R.iso(max(lb), '%Y-%m-%d')}; the last closed candle is "
+                         f"{R.iso(last_closed, '%Y-%m-%d')}: it has not run for {(last_closed - max(lb)) // R.DAY} days (the replay stops with the bot)")
+        if max(lb) - min(lb) >= R.DAY:
+            behind = [k.split("/")[0] for k, v in state["last_bar"].items() if int(v) < max(lb)]
+            lines.append(f"NOTE {len(behind)} symbol(s) were not processed in the last run ({' '.join(behind[:10])}): a run died midway or "
+                         f"had data errors - look for a traceback in live/state/cron.log or live/state/logs/")
     ev = res["events"]
     crashes = ev[ev["event"] == "CRASH"] if len(ev) else ev
     if len(crashes):
@@ -334,13 +368,16 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
     if miss:
         lines.append(f"MISSING in the journal - the replay expected ({len(miss)}):")
         lines += [f"  {replay[j]['symbol']} {replay[j]['side']} {replay[j]['entry_time']} @ {replay[j]['entry']:.6g} -> "
-                  f"{replay[j]['reason']} R={replay[j]['R']:+.2f}" for j in miss[:20]]
+                  f"{replay[j]['reason']} R={replay[j]['R']:+.2f}" for j in sorted(miss, key=lambda j: replay[j]["entry_time"])[:20]]
         if len(miss) > 20:
             lines.append(f"  ... {len(miss) - 20} more")
     if extra:
         lines.append(f"EXTRA in the journal - not in the replay ({len(extra)}):")
         lines += [f"  {actual[i]['symbol']} {actual[i]['side']} {actual[i]['entry_time']} @ {actual[i]['entry']:.6g} -> {actual[i]['reason']}"
                   for i in extra[:20]]
+    note = _missing_files_note(trades_path, state_path)
+    if note:
+        lines.append(note)
     if not actual:
         lines.append("journal and state hold no trades: look for 'data error: HTTP Error 400' in live/state/bot.log "
                      "(the shipped fetch_ratio asks Binance for 31 days of history and is refused; see results/replay_2026Q4.md)")
@@ -354,7 +391,7 @@ def main(argv=None):
     ap.add_argument("--mode", choices=["live", "paper", "crowd"], help="default: from the file name")
     ap.add_argument("--start", help="launch date (UTC), e.g. 2026-10-01; default: bot.log, else the earliest entry")
     ap.add_argument("--equity", type=float, help="equity at launch; default: bot.log, else 1000")
-    ap.add_argument("--risk", type=float, default=0.25)
+    ap.add_argument("--risk", type=float, help="RISK_PCT / CROWD_RISK_PCT; default: from risk_usd in the journal, else 0.25")
     ap.add_argument("--max-open-risk", type=float, default=3.0)
     ap.add_argument("--dd-halt", type=float, default=15.0)
     ap.add_argument("--symbols", nargs="+")
@@ -370,7 +407,7 @@ def main(argv=None):
     if a.refresh:
         R.fetch_all(a.start or "2026-10-01", log=lambda *_: None)
     if mode == "crowd":
-        out = reconcile_crowd(a.trades, a.state, a.start, a.equity, a.risk, a.symbols, log_path, bot_dir)
+        out = reconcile_crowd(a.trades, a.state, a.start, a.equity, a.risk if a.risk is not None else 0.25, a.symbols, log_path, bot_dir)
     else:
         out = reconcile_tsmom(a.trades, a.state, mode, a.start, a.equity, a.risk, a.max_open_risk, a.dd_halt, a.symbols,
                               log_path, bot_dir, hedged=a.hedged)

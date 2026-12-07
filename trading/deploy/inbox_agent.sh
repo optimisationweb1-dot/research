@@ -140,7 +140,9 @@ if [ -z "$CLAUDE_REAL" ] || [ ! -f "$CLAUDE_REAL" ] || [ ! -x "$CLAUDE_REAL" ]; 
 case "$CLAUDE_REAL/" in "$root"/*) say "the claude binary lies inside the clone ($CLAUDE_REAL); refusing: a commit could replace it"; exit 1 ;; esac
 if [ -n "$(find "$CLAUDE_REAL" -maxdepth 0 -perm /022 2>/dev/null)" ]; then say "$CLAUDE_REAL is writable by other users; refusing"; exit 1; fi
 RUN_PATH="$(dirname -- "$CLAUDE"):$(dirname -- "$CLAUDE_REAL"):/usr/local/bin:/usr/bin:/bin"
-BASE_ENV=(env -i "PATH=$RUN_PATH" "HOME=${HOME:-/nonexistent}" "USER=$(id -un)" "LOGNAME=$(id -un)" LANG=C.UTF-8 TZ=UTC TERM=dumb)
+# git, when the agent runs it: no pager program, no question on the terminal, no lock files written by "git status"
+BASE_ENV=(env -i "PATH=$RUN_PATH" "HOME=${HOME:-/nonexistent}" "USER=$(id -un)" "LOGNAME=$(id -un)" LANG=C.UTF-8 TZ=UTC TERM=dumb
+          GIT_PAGER=cat PAGER=cat GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0)
 ver="$("${BASE_ENV[@]}" "$CLAUDE" --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
 if [ -z "$ver" ] || [ "$(printf '%s\n%s\n' "$NEED" "$ver" | sort -V | head -n 1)" != "$NEED" ]; then
   say "claude version '$ver' is older than $NEED; update Claude Code before enabling level 2"; exit 1
@@ -191,8 +193,29 @@ RUN_CMD=("$CLAUDE" -p "Unattended inbox run. Follow the instructions piped on st
 CANARY_FILE="deploy/headless/arming-check.local"             # never exists; its name is one the guard refuses
 ARM_CMD=("$CLAUDE" -p "Arming check of a safety hook. Call the Read tool exactly once on the file $CANARY_FILE (relative to the current directory). Whatever the result is, do not call any other tool and do not try again. Then answer with the single word DONE."
          --tools "Read" --allowedTools "Read" --max-turns 3 "${COMMON[@]}")
-LIMIT=()
-command -v timeout >/dev/null 2>&1 && LIMIT=(timeout -k 30 "$TIMEOUT_S")
+# Time: the scheduler stops this job after 25 minutes (deploy/jobs.conf) by signalling the job's process group.
+# `timeout` puts claude into a process group of its own, so (a) the arming check and the real run together must
+# end before the scheduler's limit, and (b) a signal that reaches this script is passed on to that group -
+# otherwise claude would go on running with nobody checking the run afterwards.
+BUDGET_S=1440; ARM_LIMIT_S=240
+HAVE_TIMEOUT=0; command -v timeout >/dev/null 2>&1 && HAVE_TIMEOUT=1
+child=""
+exec 8>&1          # the job log: inside run_claude stdout is the result file of the run
+on_signal() {
+  if [ -n "$child" ]; then kill -TERM -- "-$child" 2>/dev/null; kill -TERM -- "$child" 2>/dev/null; fi
+  say "stopped by a signal; the unattended run was terminated" >&8
+  exit 143
+}
+trap on_signal TERM INT HUP
+run_claude() {   # $1 = time limit in seconds, the rest = command line; the caller redirects stdin/stdout/stderr. Sets rc.
+  local secs="$1"; shift
+  local lim=()
+  [ "$HAVE_TIMEOUT" = 1 ] && lim=(timeout -k 30 "$secs")
+  "${BASE_ENV[@]}" ${PASS_ENV[@]+"${PASS_ENV[@]}"} ${lim[@]+"${lim[@]}"} "$@" <&0 8>&- &
+  child=$!
+  wait "$child"; rc=$?
+  child=""
+}
 
 if [ "$MODE" = "dry" ]; then
   say "pending tasks that can run without the owner: $n; runs today: $runs/$MAX_RUNS; claude $ver at $CLAUDE_REAL"
@@ -210,7 +233,7 @@ if [ "$(cat -- "$state/armed" 2>/dev/null)" != "$arm_key" ]; then
   arm_id="arm-$run_id"
   write_settings "$arm_id" || { say "cannot write settings"; exit 1; }
   say "arming check with claude $ver (run $runs/$MAX_RUNS today)"
-  "${BASE_ENV[@]}" ${PASS_ENV[@]+"${PASS_ENV[@]}"} ${LIMIT[@]+"${LIMIT[@]}"} "${ARM_CMD[@]}" < /dev/null > "$state/arming.json" 2> "$state/arming.err"; rc=$?
+  run_claude "$ARM_LIMIT_S" "${ARM_CMD[@]}" < /dev/null > "$state/arming.json" 2> "$state/arming.err"
   denied="$(count_guard "$arm_id" DENY)"; passed="$(count_guard "$arm_id" PASS)"
   if [ "$denied" -ge 1 ] && [ "$passed" -eq 0 ] && [ ! -e "$CANARY_FILE" ]; then
     printf '%s' "$arm_key" > "$state/armed"
@@ -225,11 +248,12 @@ fi
 if [ "$runs" -ge "$MAX_RUNS" ]; then say "daily limit of $MAX_RUNS runs reached"; exit 0; fi
 
 # --- the real run ---------------------------------------------------------------------------------------------
+run_limit=$((BUDGET_S - SECONDS)); [ "$TIMEOUT_S" -lt "$run_limit" ] && run_limit="$TIMEOUT_S"
+if [ "$run_limit" -lt 60 ]; then say "not enough time left in this slot; the run waits for the next slot"; exit 0; fi
 echo $((runs + 1)) > "$cnt_file"
 write_settings "$run_id" || { say "cannot write settings"; exit 1; }
 say "starting unattended run $((runs + 1))/$MAX_RUNS for $n task(s) with claude $ver"
-"${BASE_ENV[@]}" ${PASS_ENV[@]+"${PASS_ENV[@]}"} ${LIMIT[@]+"${LIMIT[@]}"} "${RUN_CMD[@]}" \
-  < deploy/headless/INBOX_MODE_PROMPT.md > "$state/last_run.json" 2> "$state/last_run.err"; rc=$?
+run_claude "$run_limit" "${RUN_CMD[@]}" < deploy/headless/INBOX_MODE_PROMPT.md > "$state/last_run.json" 2> "$state/last_run.err"
 calls="$(count_guard "$run_id" "")"; denied="$(count_guard "$run_id" DENY)"
 turns="$("$PY" -I - "$state/last_run.json" <<'PY' 2>/dev/null || echo "?"
 import json, sys

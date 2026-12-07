@@ -121,7 +121,20 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
      def close(self, pos, price):
          sym = pos["symbol"]
-@@ -207,7 +281,10 @@
+@@ -202,12 +276,22 @@
+                 log(f"{sym} cancel stop warning: {e}")
+         o = self.ex.create_order(sym, "market", "sell" if pos["side"] == "long" else "buy", pos["qty"], None,
+                                  self._params({"reduceOnly": True}))
+-        fill = float(o.get("average") or 0) or price
++        fill = float(o.get("average") or 0)
++        if not fill:   # BingX answers without avgPrice: ask for the real fill, as open() does
++            try:
++                time.sleep(1)
++                fill = float(self.ex.fetch_order(o["id"], sym).get("average") or 0)
++            except Exception as e:
++                log(f"{sym} fetch_order warning: {e}")
++        fill = fill or price
+         d = 1 if pos["side"] == "long" else -1
          return fill, d * (fill - pos["entry"]) * pos["qty"]
  
      def stopped(self, pos, sig):
@@ -133,7 +146,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
  
  # ------------------------------------------------------------------ main loop
-@@ -233,23 +310,54 @@
+@@ -233,23 +317,54 @@
      halted = os.path.exists(os.path.join(STATE_DIR, "STOP")) or equity < st["peak"] * (1 - dd_halt_pct / 100)
      msgs = [f"[{mode}] equity {equity:.2f} USDT, peak {st['peak']:.2f}" + (" | NEW ENTRIES HALTED" if halted else "")]
  
@@ -194,14 +207,16 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
      open_risk = sum(abs(p["entry"] - p["stop"]) * p["qty"] for p in st["positions"].values())
  
-@@ -258,17 +366,21 @@
+@@ -258,17 +373,27 @@
          if sym not in ex.markets:
              msgs.append(f"{sym} not listed - skipped")
              continue
 +        if sym in blocked:
 +            continue
          try:
-             sig = signal_from_candles(closed_daily(ex, sym))
+-            sig = signal_from_candles(closed_daily(ex, sym))
++            candles = closed_daily(ex, sym)
++            sig = signal_from_candles(candles)
 +            if not sig or st["last_bar"].get(sym) == sig["bar"]:
 +                continue  # no signal yet, or this closed candle was already processed
 +            price = float(ex.fetch_ticker(sym)["last"])
@@ -212,6 +227,11 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
 -            continue
 -        if st["last_bar"].get(sym) == sig["bar"]:
 -            continue  # this closed candle was already processed
++        prev_bar = st["last_bar"].get(sym)
++        if prev_bar is not None and sig["bar"] - prev_bar > 86400000:
++            # runs were missed: the candle-based stop check must see every candle since the last processed one
++            missed = [r for r in candles if r[0] > prev_bar]
++            sig["high"], sig["low"] = max(r[2] for r in missed), min(r[3] for r in missed)
 +        late_h = (now_utc().timestamp() * 1000 - sig["bar"]) / 3600000 - 24
 +        if late_h > 3 and not any(m.startswith("WARNING late run") for m in msgs):
 +            msgs.append(f"WARNING late run: the daily candle closed {late_h:.1f}h ago (cron must run at 00:07 UTC - "
@@ -221,7 +241,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
  
          # 2) exits: paper stop on the closed candle, then signal exit / time exit
          if pos:
-@@ -280,7 +392,11 @@
+@@ -280,7 +405,11 @@
              elif (sig["bar"] - pos["entry_bar"]) / 86400000 >= MAX_DAYS:
                  reason, exit_ref = "max_days", price
              if reason:
@@ -234,7 +254,15 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                  d = 1 if pos["side"] == "long" else -1
                  R = d * (fill - pos["entry"]) / abs(pos["entry"] - pos["stop"])
                  record_trade(mode, {**pos, "exit_time": now_utc().isoformat(), "exit": fill, "reason": reason,
-@@ -300,7 +416,10 @@
+@@ -288,6 +417,7 @@
+                 msgs.append(f"EXIT {sym} {pos['side']} @ {fill:.6g} ({reason}) R={R:.2f} pnl={pnl:.2f}")
+                 open_risk -= abs(pos["entry"] - pos["stop"]) * pos["qty"]
+                 del st["positions"][sym]
++                save_state(mode, st)   # the exit is done and journalled: persist it before the entry can fail
+                 pos = None
+ 
+         # 3) entries
+@@ -300,7 +430,10 @@
                      msgs.append(f"{sym} {side}: price already beyond stop - skipped")
                  else:
                      risk_usd = equity * risk_pct / 100
@@ -246,7 +274,7 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                      mk = ex.markets[sym]
                      min_qty = mk["limits"]["amount"]["min"] or 0
                      min_cost = mk["limits"]["cost"]["min"] or 0
-@@ -310,11 +429,31 @@
+@@ -310,11 +443,31 @@
                          msgs.append(f"{sym} {side}: portfolio risk cap {max_open_risk_pct}% reached - skipped")
                      else:
                          stop = float(ex.price_to_precision(sym, stop))
@@ -279,23 +307,41 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
                          open_risk += abs(res["entry"] - stop) * qty
                          msgs.append(f"ENTRY {sym} {side} qty={qty} @ {res['entry']:.6g} stop={stop} "
                                      f"({100 * sig['stop_dist']:.1f}%) z={sig['z']:.2f} risk=${risk_usd:.2f}")
-@@ -365,7 +504,12 @@
+@@ -327,6 +480,7 @@
+     text = "\n".join(m for m in msgs if m)
+     log(text)
+     telegram("TSMOM bot\n" + text)
++    return sum(1 for m in msgs if " data error: " in m or m.startswith("ERROR"))
+ 
+ 
+ def check():
+@@ -365,7 +519,14 @@
          return check()
      if a.mode == "live" and os.environ.get("LIVE_CONFIRM") != "YES":
          sys.exit("live mode requires LIVE_CONFIRM=YES in live/.env")
 -    run(a.mode, a.symbols, a.risk, a.max_open_risk, a.dd_halt, a.leverage, a.hedged)
 +    try:
-+        run(a.mode, a.symbols, a.risk, a.max_open_risk, a.dd_halt, a.leverage, a.hedged)
++        errors = run(a.mode, a.symbols, a.risk, a.max_open_risk, a.dd_halt, a.leverage, a.hedged)
 +    except Exception as e:   # the summary message is sent at the end of run(): without this a crash is silent
 +        log(f"CRASH [{a.mode}] {type(e).__name__}: {e}")
 +        telegram(f"TSMOM bot CRASHED [{a.mode}]\n{type(e).__name__}: {e}"[:1500])
 +        raise
++    if errors:   # a symbol was not processed: non-zero exit so that cron/the scheduler retries (re-runs are idempotent)
++        sys.exit(3)
  
  
  if __name__ == "__main__":
 --- a/trading/live/crowd_bot.py
 +++ b/trading/live/crowd_bot.py
-@@ -31,25 +31,30 @@
+@@ -18,6 +18,7 @@
+ import json
+ import math
+ import os
++import sys
+ import time
+ import urllib.request
+ 
+@@ -31,25 +32,30 @@
  BAR_MS = 4 * 3600 * 1000
  TAKER, MAKER, SLIP = 0.0005, 0.0002, 0.0002
  BINANCE = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
@@ -334,8 +380,20 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
      cutoff = now - 40 * 86400 * 1000
      return {k: v for k, v in cache.items() if int(k) >= cutoff}
  
-@@ -184,20 +189,31 @@
+@@ -174,7 +180,7 @@
+     risk_pct = float(os.environ.get("CROWD_RISK_PCT", "0.25"))
+     ex = make_exchange(keys=False)
+     ex.load_markets()
+-    msgs = []
++    msgs, failed = [], 0
+     for base in symbols:
+         sym = f"{base}/USDT:USDT"
+         try:
+@@ -182,28 +188,42 @@
+             rows = ex.fetch_ohlcv(sym, "4h", limit=400)
+         except Exception as e:
              msgs.append(f"{base} data error: {e}")
++            failed += 1
              continue
          now_ms = int(time.time() * 1000)
 -        closed = [r for r in rows if r[0] + BAR_MS <= now_ms]
@@ -377,6 +435,25 @@ Details and ranking: trading/results/replay_2026Q4.md, section "Ревизия �
 +                    msgs.append(f"{base}: WARNING ratio history {span_d:.1f}d < 30d - percentile window incomplete")
 +        except Exception as e:   # one symbol must not stop the others or the state save
 +            msgs.append(f"{base} error: {type(e).__name__}: {e}")
++            failed += 1
      json.dump(st, open(st_path + ".tmp", "w"), default=float)
      os.replace(st_path + ".tmp", st_path)
      msgs.insert(0, f"[crowd paper] equity {st['equity']:.2f}, open {len(st['positions'])}")
+     text = "\n".join(msgs)
+     log(text)
+     telegram("Crowd 4h bot\n" + text)
++    return failed
+ 
+ 
+ def main():
+@@ -211,7 +231,9 @@
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--symbols", nargs="+", default=SYMBOLS)
+     a = ap.parse_args()
+-    run(a.symbols)
++    failed = run(a.symbols)
++    if failed:   # no data for a symbol (HTTP 400/451, exchange down): non-zero exit, visible to cron/the scheduler
++        sys.exit(3)
+ 
+ 
+ if __name__ == "__main__":

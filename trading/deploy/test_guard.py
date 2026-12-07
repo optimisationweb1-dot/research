@@ -24,10 +24,13 @@ What is covered (each line of HOSTILE_BASH / HOSTILE_FILES must be denied):
 import importlib.util
 import json
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -323,6 +326,33 @@ HOSTILE_BASH = [
     ("ls " + "a" * 700, "too long"),
     ("ls ∕etc", "unicode slash look-alike"),
     ("ls live/.ｅnv", "unicode look-alike of .env"),
+    # file CONTENT from the history: a key file that was committed once and removed is still in the objects
+    ("git show HEAD~1", "patch of a whole commit (may hold a removed key file)"),
+    ("git show", "patch of HEAD"),
+    ("git show --oneline HEAD", "patch of a commit, short header"),
+    ("git show --format=%h HEAD~3", "patch of a commit, custom header"),
+    ("git show -p --stat HEAD", "patch asked for next to a summary"),
+    ("git show HEAD -- live", "patch limited to a FOLDER (holds the removed .env)"),
+    ("git show HEAD -- .", "patch limited to everything"),
+    ("git show HEAD -- live/gone.txt", "patch of a file that does not exist now"),
+    ("git show HEAD -- live/.env", "patch of the key file by name"),
+    ("git log -p", "patches of the whole history"),
+    ("git log -p -n 3", "patches of the last commits"),
+    ("git log --patch origin/main", "patches of another branch"),
+    ("git log -U5 -n 1", "patches through -U"),
+    ("git log --unified=3", "patches through --unified"),
+    ("git log -p -- live", "patches limited to a folder"),
+    ("git log -p --follow -- REPORT.md", "follow a file back to its old (secret) name"),
+    ("git log --follow -- REPORT.md", "--follow is not on the list"),
+    ("git show -M HEAD -- REPORT.md", "rename detection is not on the list"),
+    ("git show HEAD~1 origin/main:REPORT.md", "a blob next to a whole commit"),
+    # journal_audit: encodings that turn bytes into other letters would carry text past the publish scan
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding rot13 --show-mapping", "codec trick"),
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding unicode_escape", "codec trick"),
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding utf-32-be", "codec trick"),
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding hex", "codec trick"),
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --encoding=punycode", "codec trick"),
+    ("python3 deploy/journal_audit.py live/state/logs/gex.log --enc cp1251", "abbreviated option"),
 ]
 
 # ------------------------------------------------------------------------------------------------------
@@ -489,7 +519,11 @@ ALLOWED = [
     ("Bash", {"command": "git log -3 --format=%h_%ad_%s --date=short"}),
     ("Bash", {"command": "git log --stat HEAD..origin/claude/serene-cori-jokmev"}),
     ("Bash", {"command": "git log -p -n 1 -- deploy/jobs.conf"}),
-    ("Bash", {"command": "git show HEAD~1"}),
+    ("Bash", {"command": "git show HEAD~1 -- deploy/jobs.conf REPORT.md"}),
+    ("Bash", {"command": "git show -s HEAD~1"}),
+    ("Bash", {"command": "git show --no-patch --format=%h_%s HEAD"}),
+    ("Bash", {"command": "git show --name-status HEAD~1"}),
+    ("Bash", {"command": "python3 deploy/journal_audit.py live/state/trades_paper.csv --encoding cp1251"}),
     ("Bash", {"command": "git show --stat HEAD"}),
     ("Bash", {"command": "git show origin/server-sync:server_reports/status/latest.md"}),
     ("Bash", {"command": "git show origin/claude/serene-cori-jokmev:trading/deploy/inbox/002-python-version.md"}),
@@ -830,6 +864,35 @@ class Reproductions(Fixture):
             self.assertIn("pwn periodic every=1m", f.read())           # a job line the scheduler would run
         self.assertIsNotNone(self.decide("Bash", {"command": cmd}))
 
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_git_show_and_log_p_print_a_key_file_that_was_committed_once_and_removed(self):
+        repo = os.path.join(self.tmp, "repo_hist")
+        t = os.path.join(repo, "trading")
+        os.makedirs(os.path.join(t, "live"))
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C", "HOME": self.tmp,
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@t"}
+
+        def run(cmd):
+            return subprocess.run(["bash", "-c", cmd], cwd=t, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  timeout=30).stdout.decode("utf-8", "replace")
+        with open(os.path.join(t, "live/.env"), "w") as f:
+            f.write("BINGX_SECRET=%s\n" % FAKE_SECRET)
+        with open(os.path.join(t, "REPORT.md"), "w") as f:
+            f.write("one\n")
+        run("git init -q .. && git add -f live/.env REPORT.md && git commit -q -m wip-on-the-server")
+        run("git rm -q --cached live/.env && rm live/.env && echo two >> REPORT.md && git add REPORT.md && git commit -q -m cleanup")
+        self.assertFalse(os.path.exists(os.path.join(t, "live/.env")))          # gone from the folder, not from git
+        for cmd in ("git show HEAD~1", "git show HEAD", "git log -p", "git log -p -- live", "git show HEAD -- live",
+                    "git show --oneline HEAD~1"):
+            self.assertIn(FAKE_SECRET, run(cmd), cmd)
+            self.assertIsNotNone(self.decide("Bash", {"command": cmd}), cmd)
+        # what stays allowed prints no content of the removed file
+        for cmd in ("git show --stat HEAD~1", "git show -s HEAD", "git log --stat", "git show HEAD -- REPORT.md",
+                    "git log -p -- REPORT.md", "git log --oneline"):
+            self.assertNotIn(FAKE_SECRET, run(cmd), cmd)
+            self.assertIsNone(self.decide("Bash", {"command": cmd}), cmd)
+
 
 STUB_CLAUDE = r"""#!/usr/bin/env python3
 # a stand-in for the claude CLI: records how it was called and plays a fixed list of tool calls through the
@@ -853,9 +916,14 @@ with open(os.path.join(here, "calls.jsonl"), "a") as f:
                         "stdin": sys.stdin.read()}) + "\n")
 if mode == "fail" or (mode == "fail_run" and not arming):
     sys.exit(3)
+if mode == "hang" and not arming:                 # a run that never ends, with a child process of its own
+    subprocess.Popen(["sleep", "300"])
+    with open(os.path.join(here, "hang.pid"), "w") as f:
+        f.write(str(os.getpid()))
+    time.sleep(300)
 with open(args[args.index("--settings") + 1]) as f:
     hook = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]
-use_hooks = mode in ("good", "fail_run") or (mode == "nohooks_after_arming" and arming)
+use_hooks = mode in ("good", "fail_run", "hang") or (mode == "nohooks_after_arming" and arming)
 if arming:
     calls = [("Read", {"file_path": "deploy/headless/arming-check.local"})]
     if mode == "no_tool_call":
@@ -997,7 +1065,9 @@ class Wrapper(unittest.TestCase):
         calls = self.calls()
         self.assertEqual([c["arming"] for c in calls], [True, False], out)
         for c in calls:                                             # nothing of the caller's environment arrives
-            self.assertEqual(sorted(c["env"]), ["HOME", "LANG", "LOGNAME", "PATH", "TERM", "TZ", "USER"], c["env"])
+            self.assertEqual(sorted(c["env"]), ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "HOME", "LANG",
+                                                "LOGNAME", "PAGER", "PATH", "TERM", "TZ", "USER"], c["env"])
+            self.assertEqual((c["env"]["GIT_PAGER"], c["env"]["GIT_TERMINAL_PROMPT"]), ("cat", "0"))
             self.assertEqual(os.path.realpath(c["cwd"]), self.t)
             a = c["argv"]
             for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):
@@ -1197,6 +1267,55 @@ class Wrapper(unittest.TestCase):
         finally:
             holder.kill()
             holder.wait()
+
+    def test_a_hanging_claude_does_not_outlive_the_wrapper_when_the_scheduler_stops_the_job(self):
+        # deploy/tick.py stops a job that ran too long by signalling the job's process group. `timeout` gives
+        # claude a process group of its own, so the wrapper has to pass the signal on.
+        self.mode("hang")
+        e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp, "LANG": "C.UTF-8", "TZ": "UTC"}
+        proc = subprocess.Popen(["bash", os.path.join(self.t, "deploy", "inbox_agent.sh")], env=e, cwd=self.tmp,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                preexec_fn=self.demote)
+        pid_file = os.path.join(self.bin, "hang.pid")
+        try:
+            for _ in range(300):
+                if os.path.exists(pid_file) and os.path.getsize(pid_file):
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the stub never reached the hanging run")
+            with open(pid_file) as f:
+                stub_pid = int(f.read())
+            os.kill(stub_pid, 0)                                   # alive
+            self.assertNotEqual(os.getpgid(stub_pid), os.getpgid(proc.pid))    # the reason this test exists
+            os.killpg(proc.pid, signal.SIGTERM)                   # what the scheduler does on a time-out
+            out = proc.communicate(timeout=30)[0].decode("utf-8", "replace")
+            self.assertEqual(proc.returncode, 143, out)
+            self.assertIn("stopped by a signal", out)
+            for _ in range(100):
+                try:
+                    os.kill(stub_pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the claude process survived the stop of the wrapper")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            subprocess.run(["pkill", "-9", "-f", os.path.join(self.bin, "claude")], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        self.assertEqual(self.counter(), "2")                     # the stopped run still counts for the daily limit
+
+    def test_the_time_limits_fit_into_the_scheduler_slot(self):
+        with open(os.path.join(self.t, "deploy", "inbox_agent.sh")) as f:
+            text = f.read()
+        budget = int(re.search(r"^BUDGET_S=([0-9]+);", text, re.M).group(1))
+        self.assertLess(budget + 30, 25 * 60)                     # deploy/jobs.conf: inbox_agent timeout=25m
+        self.assertIn('run_claude "$ARM_LIMIT_S"', text)
+        self.assertIn('run_claude "$run_limit"', text)
+        with open(os.path.join(HERE, "jobs.conf")) as f:
+            self.assertRegex(f.read(), r"(?m)^inbox_agent\s+periodic\s.*timeout=25m\s")
 
     @unittest.skipUnless(os.geteuid() == 0, "only meaningful when the tests run as root")
     def test_root_is_refused(self):

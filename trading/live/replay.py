@@ -64,7 +64,6 @@ import subprocess
 import sys
 import tempfile
 import time as _time
-import traceback
 import types
 import urllib.parse
 from datetime import datetime, timezone
@@ -124,7 +123,7 @@ def _retry(fn, tries=10, what=""):
     for k in range(tries):
         try:
             return fn()
-        except (ccxt.NetworkError, ccxt.OperationFailed) as e:   # BingX 100410 "system busy" = rate limit
+        except (ccxt.NetworkError, ccxt.OperationFailed):   # BingX 100410 "system busy" = rate limit
             if k == tries - 1:
                 raise
             _time.sleep(min(30, 2.0 * (k + 1)))
@@ -710,7 +709,7 @@ def replay_tsmom(start, end=None, symbols=("BTC", "ETH"), equity=1000.0, risk=0.
                     msgs_all.append((now, text))
                     for line in text.splitlines():
                         for key in ("skipped", "WARNING", "HALTED", "data error", "not listed", "closed by exchange stop",
-                                    "ALERT", "naked", "FAILED"):
+                                    "ALERT", "naked", "FAILED", "ERROR"):
                             if key in line:
                                 events.append({"time": iso(now), "event": key.strip(), "symbol": line.split()[0], "detail": line[:300]})
                                 break
@@ -1399,7 +1398,6 @@ def run_all(start="2026-10-01", equity=1000.0, risk=0.25, log=print):
 
     # variants on all20 live
     var = {}
-    base20 = keep["all20"]
     for vname, kw in (("no_cap", {"max_open_risk": 1e9}), ("last_price_stops", {"_nomark": True}),
                       ("risk_0.10", {"risk": 0.10}), ("equity_300", {"equity": 300.0}),
                       ("downtime_oct28_30", {"skip_days": ["2026-10-28", "2026-10-29", "2026-10-30"]}),

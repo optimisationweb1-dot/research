@@ -390,7 +390,7 @@ def cmd_free(c, args):
 GIT_SHOW_FLAGS = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--oneline", "--no-color",
                   "--no-patch", "-s", "-p", "--patch", "--abbrev-commit", "--no-abbrev-commit", "--decorate",
                   "--no-decorate", "--no-textconv", "--no-ext-diff", "--summary", "--first-parent",
-                  "--no-merges", "--merges", "--reverse", "--graph", "--no-renames", "-M", "--follow",
+                  "--no-merges", "--merges", "--reverse", "--graph", "--no-renames",
                   "--date-order", "--topo-order", "--no-notes", "--left-right", "--cherry-pick", "--no-walk"}
 GIT_SHOW_VALUES = [re.compile(p) for p in (
     r"^-[0-9]{1,5}\Z", r"^--max-count=[0-9]{1,5}\Z", r"^--skip=[0-9]{1,6}\Z", r"^-U[0-9]{1,3}\Z",
@@ -439,12 +439,14 @@ def git_pathspec(c, tok):
 def git_show_like(c, sub, args):
     """log / show / diff: read the object database only."""
     revs, summary, after_dd, n_paths = 0, False, False, 0
+    commits, quiet, paths = 0, False, []
     i = 0
     while i < len(args):
         a = args[i]
         i += 1
         if after_dd:
             git_pathspec(c, a)
+            paths.append(a)
             n_paths += 1
             continue
         if a == "--":
@@ -458,6 +460,7 @@ def git_show_like(c, sub, args):
         if a.startswith("-"):
             if a in GIT_SHOW_FLAGS or any(r.match(a) for r in GIT_SHOW_VALUES):
                 summary = summary or a in GIT_SUMMARY or a.startswith("--stat=")
+                quiet = quiet or a in ("-s", "--no-patch")
                 continue
             m = re.match(r"^--(format|pretty)=(.*)\Z", a)
             if m and FORMAT_RE.match(m.group(2)) and "%G" not in m.group(2):      # %G.. runs gpg
@@ -465,8 +468,22 @@ def git_show_like(c, sub, args):
             raise Deny("git %s option not allowed: %s" % (sub, a.split("=")[0][:40]))
         git_rev(c, a)
         revs += 1
+        if not REVPATH_RE.match(a):
+            commits += 1
     if revs > 4 or n_paths > 8:
         raise Deny("too many git arguments")
+    # A patch prints file CONTENT from the history, where a file that was committed by mistake and removed
+    # later (a key file, a local commit that never left the server) is still stored. So content is shown
+    # only for files that are named one by one, exist now and pass the same checks as Read.
+    wants_patch = any(a in ("-p", "--patch") or a.startswith(("-U", "--unified")) for a in args)
+    if sub == "show" and (commits or revs == 0) and not summary and not quiet:
+        wants_patch = True                          # "git show <commit>" prints the patch by default
+    if wants_patch and sub in ("log", "show"):
+        if not paths:
+            raise Deny("git %s prints file content here: add --stat / --name-only / -s for a summary, or name "
+                       "the files after -- (for one file of a commit use git show REV:path)" % sub)
+        for a in paths:
+            c.path(a, "git path", must_exist=True, kind="file")
     if sub == "diff":
         # never the content of the working tree or of the index: local edits may hold what git never saw
         if any(a in ("-p", "--patch") or a.startswith(("-U", "--unified")) for a in args):
@@ -530,7 +547,7 @@ JA_VALUES = {
     "--map": re.compile(r"^[A-Za-z0-9_.]{1,40}=[A-Za-z0-9_.%:/+-]{1,60}\Z"),
     "--fee-asset-price": re.compile(r"^[A-Za-z0-9]{1,12}=[0-9]{1,12}(\.[0-9]{1,12})?\Z"),
     "--tz": re.compile(r"^[A-Za-z0-9_+:/-]{1,40}\Z"), "--datefmt": re.compile(r"^[A-Za-z0-9%:/._-]{1,40}\Z"),
-    "--delimiter": re.compile(r"^(,|tab)\Z"), "--encoding": re.compile(r"^[A-Za-z0-9_-]{1,20}\Z"),
+    "--delimiter": re.compile(r"^(,|tab)\Z"), "--encoding": re.compile(r"^(utf-8|utf8|utf-8-sig|utf-16|cp125[0-2]|cp866|latin-1|latin1|iso-8859-1|ascii)\Z"),
     "--sheet": NUM_RE, "--seed": NUM_RE, "--symbol": re.compile(r"^[A-Za-z0-9_/:-]{1,30}\Z"),
     "--label": re.compile(r"^[A-Za-z0-9_-]{1,30}\Z"),
     "--qty-mult": FLOAT_RE, "--equity-usd": FLOAT_RE, "--other-costs-usd": FLOAT_RE, "--maker-fee-bps": FLOAT_RE,

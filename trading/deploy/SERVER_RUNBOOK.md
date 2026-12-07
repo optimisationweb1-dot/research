@@ -1,4 +1,4 @@
-DRAFT v0.10 (2026-12-07): do only phases 0 and 1 until this first line says READY.
+DRAFT v0.11 (2026-12-07): do only phases 0 and 1 until this first line says READY.
 
 # Server runbook: exact steps for the server operator
 
@@ -14,11 +14,21 @@ What the owner will be asked, in plain Russian: `trading/deploy/OWNER_GUIDE.md`.
   Run every command below from its `trading/` folder unless a line says otherwise. The kit scripts also
   work from another directory, but the relative paths in this runbook (`deploy/...`, `live/...`) do not.
 - Two interpreters. The SYSTEM `python3` runs the kit's own scripts (`deploy/tick.py`,
-  `deploy/sync_reports.py`, `deploy/journal_audit.py`, `deploy/zhao_fetch_history.py`, `deploy/test_*.py`:
-  standard library only). The VENV interpreter `.venv/bin/python` runs the project modules
-  (`-m live....`, `-m bt....`). `install.sh` creates the venv. Never `pip install` into the system Python.
-  Lines such as `python3 -m live.status` or `pip install ccxt` in the README files are for a developer
-  machine: on the server read them as `.venv/bin/python -m ...` and do not run pip by hand.
+  `deploy/sync_reports.py`, `deploy/journal_audit.py`, `deploy/test_*.py`: standard library only). The
+  VENV interpreter `.venv/bin/python` runs the project modules (`-m live....`, `-m bt....`). `install.sh`
+  creates the venv. Never `pip install` into the system Python. Lines such as `python3 -m live.status` or
+  `pip install ccxt` in the README files are for a developer machine: on the server read them as
+  `.venv/bin/python -m ...` and do not run pip by hand.
+  One exception: `deploy/zhao_fetch_history.py`. Its `--dry-run` works with the system `python3`; every
+  mode that talks to Bybit or BingX needs the package `ccxt`, so run those with `.venv/bin/python`
+  (Bitunix works without it). Without ccxt the tool stops with exit 2 and says so.
+- NEVER RUN THE KIT OR ITS TESTS AS ROOT. Known bug, reported 2026-12-07 (`deploy/tick.py`, lines
+  1079-1085): when the scheduler runs as root and cannot open a job log, it changes the mode of the
+  device `/dev/null` to 600, and `python3 deploy/test_tick.py` run as root does exactly that every time.
+  After that no unprivileged process on the server can use `/dev/null` (cron lines, SSH sessions and the
+  owner's other agents fail). Until the changelog below says the bug is fixed: run the tests only as the
+  unprivileged kit user, and do not offer case B2 of section 0.1. Check: `stat -c %a /dev/null` must
+  print `666`. If it prints `600`, tell the owner at once; the repair is `sudo chmod 666 /dev/null`.
 - ONE scheduler only. All jobs are started by `deploy/tick.py` from one crontab line installed by
   `deploy/install.sh --cron`. Do not add per-job cron lines or systemd units, or every job runs twice.
 - Server-only files (git-ignored, never committed): `live/.env`, `deploy/server.env`,
@@ -31,6 +41,9 @@ What the owner will be asked, in plain Russian: `trading/deploy/OWNER_GUIDE.md`.
 - A local edit of a tracked file blocks later updates (`--pull` exits 8). If you had to fix a file under
   `deploy/`, report the fix, and when the cloud session has committed it, restore yours with
   `git checkout <file>` before you update.
+- Start your own Claude Code session from your home directory or from the workbench, not from inside the
+  kit clone: a folder `.claude/` (created when a permission is saved "for this project"), a `.mcp.json`
+  or a `CLAUDE.local.md` anywhere in the kit clone makes automation level 2 refuse to run.
 
 ### 0.1 Which user runs the kit (decide this before phase 2; best before the first sync)
 
@@ -70,12 +83,21 @@ B. You ARE root. The scheduler refuses to start jobs as root. Ask the owner (wor
      tar -C live/state/outbox -cf - . | su - trader -c 'mkdir -p ~/research-trading/trading/live/state/outbox && tar -C ~/research-trading/trading/live/state/outbox -xf -'
      su - trader -c 'cd ~/research-trading/trading && python3 deploy/sync_reports.py'
      # kit sync exit 0: move the workbench copies away so that they are not handed over twice
-     mkdir -p live/state/outbox_sent/handed-over && mv live/state/outbox/* live/state/outbox_sent/handed-over/
+     d=live/state/outbox_sent/handed-over-$(date -u +%Y%m%dT%H%M%SZ) && mkdir -p "$d" && mv live/state/outbox/* "$d"/
      ```
-   - B2: run the jobs as root. Only on the owner's explicit decision: `echo "ALLOW_ROOT=1" >>
-     deploy/server.env`. One clone, the old bot's key files go into its `deploy/secret_files.local`.
-     Tell him the price first: third-party Python packages then run as root next to the exchange keys,
-     and level 2 is impossible (it refuses to run as root).
+     The files keep their mode (600) and now belong to `trader`. The kit scans them again, but only
+     with the values it can read itself: the workbench scan is the one that knows the old bot's keys,
+     so never skip it.
+     The workbench has no venv. The exchange-history tool (section 2, step 3) therefore runs in the KIT,
+     as `trader`, with a read-only audit key that the owner stores in `trader`'s home. Using the old
+     bot's own key (readable only by root) would need a venv in the workbench, which means third-party
+     packages running as root next to the trading keys: do that only if the owner asks for exactly
+     this, after you have told him the price (`bash deploy/install.sh --skip-tests` in the workbench).
+   - B2: run the jobs as root. NOT AVAILABLE while the `/dev/null` bug of section 0 is open. After
+     the fix, only on the owner's explicit decision: `echo "ALLOW_ROOT=1" >> deploy/server.env`. One
+     clone, the old bot's key files go into its `deploy/secret_files.local`. Tell him the price first:
+     third-party Python packages then run as root next to the exchange keys, and level 2 is impossible
+     (it refuses to run as root).
 
 GitHub access (not rehearsed: the rehearsal had no GitHub). The user that syncs needs write access:
 ```bash
@@ -88,7 +110,9 @@ cd ~/research-trading && git checkout claude/serene-cori-jokmev
 git config core.sshCommand "ssh -i ~/.ssh/server_sync_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 ```
 If an HTTPS clone already works, keep it: the first sync tells you whether the push is allowed, and when
-it is rejected (exit 6) it prints these same steps for the existing clone.
+it is rejected (exit 6) it prints these same steps for the existing clone. Try the HTTPS clone of the
+prompt as `GIT_TERMINAL_PROMPT=0 git clone https://...`: without that variable git may wait for a user
+name that nobody can type. If `ssh-keygen` is missing, the package is `openssh-client`: ask the owner.
 
 ## 1. Phase 0: inventory (read-only)
 
@@ -103,7 +127,9 @@ check script. Order of work:
    trading process (the old bot's `.env`, config and key files, `~/.git-credentials`) into
    `deploy/secret_files.local` of the clone you sync from, one path or glob per line (case B1: of the
    workbench, see 0.1). The secret scan reads the values from those files into memory in order to block
-   them. Never open those values into the conversation.
+   them. Never open those values into the conversation. `~/...` paths work. To find the files without
+   opening them, use the name-only search of `deploy/ZHAO_AUDIT.md`, section 1 (`grep -rlIiE ...`); a
+   log file that it lists may go into `secret_files.local` too.
 4. `python3 deploy/sync_reports.py --dry-run` (nothing is sent; shows what would be published; it creates
    `live/state/` and the outbox folder if they do not exist yet).
 5. Write `live/state/outbox/000-inventory.md`, check it with
@@ -121,6 +147,14 @@ running (wait a minute); 8 `--pull` refused.
 What the scan does NOT catch, so you remove it by hand: account ids and UIDs, order ids, host names,
 user names, wallet addresses. IP and e-mail addresses are masked automatically. Do not paste raw lines
 of the old bot's logs or config into a report: describe them in your own words.
+
+A false alarm you may meet (seen in the rehearsal): `BLOCKED ... exact-value [NAME in <config file>,
+split by separators or line breaks] "cal..." (len 16)` on a sentence of your own. The scan also compares
+your text, with spaces and punctuation removed, against every long piece of the listed files, including
+the names of ordinary settings (the report said "3 calls per decision"; the old bot's JSON config has a
+setting `calls_per_decision`). Such a hit cannot be allow-listed. Find the words that start with the
+three shown characters, say it differently, scan again, and report the NAME of the setting to the cloud
+session. If the shown characters are not your own words, treat it as a real secret.
 
 ## 2. Phase 1: audit of the old bot "Zhao" (read-only)
 
