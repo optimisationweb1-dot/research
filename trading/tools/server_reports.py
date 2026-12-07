@@ -3314,7 +3314,8 @@ def cmd_show(ctx, args):
             doc["truncated"] = True
         out_lines = []
         for i, line in enumerate(body, 1):
-            hidden_line = i in redact or (e.withheld and bool(find_secrets(normalize(line))))   # belt and braces
+            hidden_line = i in redact or (e.withheld and bool(find_secrets(normalize(line))
+                                                              or find_secrets(normalize(line, glue=True))))  # belt and braces
             out_lines.append("[line withheld: credential-looking]" if hidden_line else cut(clean(line), 500))
         doc["lines"] = out_lines
         L += [DATA_PREFIX + l for l in out_lines]
