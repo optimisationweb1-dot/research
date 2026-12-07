@@ -116,19 +116,57 @@ def check_bash(cmd):
         for w in words:
             if w.startswith("/") or "=/" in w:
                 return "absolute path in a command: " + w
-            base = w.strip("'\"").lower()
+            base = w.strip("'\"")          # case-sensitive on purpose: HEAD is a git ref, head is a program
             if base in BASH_FORBIDDEN_WORDS:
                 return "program or word not allowed in an unattended run: " + base
         first = words[0]
         if first == "git":
-            subcmd = next((w for w in words[1:] if not w.startswith("-")), "")
-            if subcmd not in GIT_ALLOWED_SUB:
-                return "git sub-command not allowed: " + (subcmd or "(none)")
+            why = check_git(words)
+            if why:
+                return why
         elif first in ("python3", ".venv/bin/python"):
             if not any(words[:len(a)] == a for a in PY_ALLOWED):
                 return "python entry point not on the unattended allow-list: " + " ".join(words[:3])
         elif first not in BASH_ALLOWED_FIRST:
             return "program not on the unattended allow-list: " + first
+    return None
+
+
+GIT_FLAG_DENY = ("--upload-pack", "--receive-pack", "--exec", "--output", "--no-index", "--ext-diff", "--textconv",
+                 "--config", "--config-env", "--git-dir", "--work-tree", "--exec-path", "--namespace",
+                 "--open-files-in-pager", "--super-prefix", "--attr-source", "--contents")
+GIT_FETCH_FLAGS = {"--prune", "--quiet", "-q", "--tags", "--no-tags"}
+GIT_BRANCH_FLAGS = {"-a", "-r", "-v", "-vv", "--list", "--show-current", "--all", "--remotes"}
+REF_RE = re.compile(r"^[A-Za-z0-9_.][A-Za-z0-9_./-]*$")
+
+
+def check_git(words):
+    """git is allowed only as a reader of this repository: no options before the sub-command, no option
+    that runs a program or reads/writes outside the repository, no remote other than 'origin'."""
+    args = [w.strip("'\"") for w in words[1:]]
+    if not args:
+        return "git without a sub-command"
+    sub = args[0]
+    if sub.startswith("-"):
+        return "git options before the sub-command are not allowed"
+    if sub not in GIT_ALLOWED_SUB:
+        return "git sub-command not allowed: " + sub
+    rest = args[1:]
+    for a in rest:
+        la = a.lower()
+        if la in ("-c", "-o") or any(la == f or la.startswith(f + "=") for f in GIT_FLAG_DENY):
+            return "git option not allowed: " + a.split("=")[0]
+        if "://" in a or la.startswith(("file:", "ssh:", "git@", "ext::", "http:", "https:")):
+            return "remote addresses are not allowed in git commands"
+    if sub == "fetch":
+        pos = [a for a in rest if not a.startswith("-")]
+        flags = [a for a in rest if a.startswith("-")]
+        if any(f not in GIT_FETCH_FLAGS for f in flags):
+            return "git fetch option not allowed"
+        if pos[:1] not in ([], ["origin"]) or len(pos) > 2 or any(not REF_RE.match(x) for x in pos):
+            return "git fetch is allowed only from origin"
+    if sub == "branch" and any(a not in GIT_BRANCH_FLAGS for a in rest):
+        return "git branch is allowed only for listing"
     return None
 
 
@@ -164,7 +202,9 @@ def self_test():
           ("Bash", {"command": "python3 deploy/sync_reports.py --inbox"}),
           ("Bash", {"command": "python3 deploy/sync_reports.py --scan-only live/state/outbox && python3 deploy/sync_reports.py"}),
           ("Bash", {"command": "python3 deploy/tick.py --list"}), ("Bash", {"command": ".venv/bin/python -m live.status"}),
-          ("Bash", {"command": "git log --oneline -n 5"}), ("Bash", {"command": "ls -la live/state/gex"}),
+          ("Bash", {"command": "git log --oneline -n 5"}), ("Bash", {"command": "git fetch origin"}),
+          ("Bash", {"command": "git show origin/server-sync:server_reports/status/latest.md"}), ("Bash", {"command": "git branch -a"}),
+          ("Bash", {"command": "git diff --stat HEAD origin/claude/serene-cori-jokmev"}), ("Bash", {"command": "ls -la live/state/gex"}),
           ("Bash", {"command": "df -h ."}), ("Glob", {"pattern": "live/state/**/*.csv"}), ("Grep", {"pattern": "ERROR", "path": "live/state/logs"})]
     bad = [("Read", {"file_path": "live/.env"}), ("Read", {"file_path": "/etc/passwd"}), ("Read", {"file_path": "../../.ssh/id_rsa"}),
            ("Read", {"file_path": "deploy/secret_files.local"}), ("Read", {"file_path": "deploy/server.env"}),
@@ -176,7 +216,11 @@ def self_test():
            ("Bash", {"command": "python3 -c 'import os'"}), ("Bash", {"command": "curl https://example.com"}),
            ("Bash", {"command": "git log; rm -rf x"}), ("Bash", {"command": "ls `whoami`"}), ("Bash", {"command": "echo hi > x"}),
            ("Bash", {"command": "python3 deploy/zhao_fetch_history.py --dry-run"}), ("Bash", {"command": "bash deploy/install.sh --cron"}),
-           ("Bash", {"command": "sudo ls"}), ("Bash", {"command": "git config user.name x"}), ("Bash", {"command": "ls .."}),
+           ("Bash", {"command": "sudo ls"}), ("Bash", {"command": "git fetch --upload-pack='touch x' origin"}),
+           ("Bash", {"command": "git fetch https://example.com/x.git"}), ("Bash", {"command": "git fetch evil main"}),
+           ("Bash", {"command": "git -c core.pager=x log"}), ("Bash", {"command": "git diff --no-index a b"}),
+           ("Bash", {"command": "git log --output=live/x"}), ("Bash", {"command": "git branch -D main"}),
+           ("Bash", {"command": "git grep -O x"}), ("Bash", {"command": "git show --ext-diff HEAD"}), ("Bash", {"command": "git config user.name x"}), ("Bash", {"command": "ls .."}),
            ("Glob", {"pattern": "/etc/**"}), ("Glob", {"pattern": "../../**/*.env"}), ("Grep", {"pattern": "x", "glob": "../**"}),
            ("WebFetch", {"url": "https://example.com"}), ("Agent", {"prompt": "x"}), ("Bash", {"command": ""})]
     fails = [("should allow", x) for x in ok if d(*[x[0]], **x[1]) is not None] + \
