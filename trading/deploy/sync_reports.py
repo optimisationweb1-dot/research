@@ -650,6 +650,19 @@ def is_plain_value(v, cred):
     return False
 
 
+# A word that is the NAME of a setting inside a value ('"calls_per_decision":' after a comma, 'model:' in a
+# one-line mapping). Names are not secrets: harvesting them made ordinary sentences block the sync.
+QUOTED_NAME_TOKEN_RE = re.compile(r"""^[\[{(,]*(["'`])[^"'`]{1,120}\1:$""")
+BARE_NAME_TOKEN_RE = re.compile(r"^[\[{(,]*[A-Za-z_][A-Za-z0-9_.\-]{0,120}:$")
+
+
+def is_setting_name(tok):
+    """True for '"name":' (always) and for 'name:' when the name does not look generated."""
+    if QUOTED_NAME_TOKEN_RE.match(tok):
+        return True
+    return bool(BARE_NAME_TOKEN_RE.match(tok)) and not looks_random(tok)
+
+
 def secret_strings(key, raw):
     """The strings of one KEY=VALUE that must never leave the server (possibly none)."""
     v = raw.strip()
@@ -671,12 +684,14 @@ def secret_strings(key, raw):
     atom_min = 8 if cred else 16
     if len(items) > 1:
         seedlike = sum(1 for i in items if i.strip("\"'`").lower() in bip39_index()) >= 12
-        harmless = all(len(i) < 16 or is_plain_value(i, False) for i in items)
+        harmless = all(len(i) < 16 or is_plain_value(i, False) or is_setting_name(i) for i in items)
         if not cred and harmless and not seedlike:
             return out                      # a list of short or public things: symbols, hosts, addresses
         if cred and all(is_plain_value(i, True) for i in items):
             return out
         for i in items:
+            if is_setting_name(i):
+                continue                    # the name of the next setting on the same line, not a value
             i = i.strip("\"'`()[]{}")
             if len(i) >= atom_min and not is_plain_value(i, cred):
                 out.add(i)
@@ -738,6 +753,9 @@ class Secrets(object):
                     put(re.sub(r"%[0-9A-F]{2}", lambda m: m.group(0).lower(), q), label, "url-encoded", 8)
             if "/" in value:
                 put(value.replace("/", "\\/"), label, "json-escaped", 8)
+            for esc in (json.dumps(value)[1:-1], json.dumps(value, ensure_ascii=False)[1:-1]):
+                if esc != value:                         # quotes, backslashes, non-ASCII as a JSON file spells them
+                    put(esc, label, "json-escaped", 8)
             for off in range(3):
                 enc = base64.b64encode(b"\x00" * off + raw).decode("ascii").rstrip("=")
                 core = enc[(0, 2, 3)[off]: len(enc) - (0 if (off + len(raw)) % 3 == 0 else 1)]
@@ -773,6 +791,10 @@ class Secrets(object):
         return False
 
 
+class _JsonNumber(str):
+    """A number of a JSON secret file, kept exactly as it is written there."""
+
+
 def parse_secret_file(path, display, secrets):
     """Collect secret values from one file: .env / shell / YAML / JSON / INI / source code / PEM / token file."""
     try:
@@ -793,23 +815,30 @@ def parse_secret_file(path, display, secrets):
                                                "Remove it from deploy/secret_files.local." % display)
     text = data.decode("utf-8", "replace")
     before = len(secrets.values)
-    try:                                               # JSON: exact strings, whatever the layout
-        doc = json.loads(text)
-    except ValueError:
+    try:                                               # JSON: exact values, whatever the layout
+        # numbers keep their spelling: a long number can be a key, an id used as a password, a PIN
+        doc = json.loads(text.lstrip("﻿"), parse_int=_JsonNumber, parse_float=_JsonNumber)
+    except (ValueError, RecursionError):
         doc = None
 
-    def walk(key, node):
+    def walk(key, node, depth=0):
+        if depth > 200:
+            return
         if isinstance(node, dict):
             for k, v in node.items():
-                walk(str(k), v)
+                walk(str(k), v, depth + 1)
         elif isinstance(node, list):
             for v in node:
-                walk(key, v)
-        elif isinstance(node, str):
-            secrets.add_pair(key or "value", node, display)
+                walk(key, v, depth + 1)
+        elif isinstance(node, str):                    # also _JsonNumber, which is a str
+            secrets.add_pair(key or "value", str(node), display)
 
     if isinstance(doc, (dict, list)):
+        # A file that IS a JSON document gives only its leaf VALUES (text and numbers), each under the name of
+        # its own setting. The line rules below are not applied to it: on a line with several settings they took
+        # the names of ordinary settings for values, and a plain sentence in a report then blocked the sync.
         walk("", doc)
+        return len(secrets.values) - before
     in_pem = False
     small_file = sum(1 for l in text.splitlines() if l.strip()) <= 3       # a dedicated token / password file
     for lineno, line in enumerate(text.splitlines(), 1):
@@ -1103,12 +1132,15 @@ def scan_text(text, rel, secrets, allow, line_base=0, where="", patterns=True):
 
     # (1b) the same values behind the cheap disguises: escapes, separators between the characters, reversed, rot13
     if secrets.needles and not hits:
-        for view, how in disguised_views(text):
+        for view, how, locate in disguised_views(text):
             for needle, label, form, numeric in getattr(secrets, "squeezed", ()) if how.startswith("split") \
                     else [n for n in secrets.needles if len(n[0]) >= 12 and not n[3]]:
-                if needle in view and (label, how) not in reported:
+                idx = view.find(needle)
+                if idx >= 0 and (label, how) not in reported:
                     reported.add((label, how))
-                    hits.append(Hit(rel, 0, "exact-value" + ((" in " + where) if where else ""), needle,
+                    # the line of the OUTGOING file where the match starts: that is where the reader has to look
+                    hits.append(Hit(rel, line_of(locate(idx, len(needle))),
+                                    "exact-value" + ((" in " + where) if where else ""), needle,
                                     "%s, %s" % (label, how), False))
 
     # (2) patterns
@@ -1170,17 +1202,37 @@ def _unescape(m):
 
 
 def disguised_views(text):
-    """Other spellings of the same text in which a known value is looked for: (view, how it was hidden).
+    """Other spellings of the same text in which a known value is looked for: (view, how it was hidden, locate).
+    locate(index in the view, length of the match) -> offset in `text` where the match starts.
     Cheap and deliberately limited: this catches accidents and lazy tricks, not a determined encoder."""
     views = []
     plain = text
     if "\\" in text or "&#" in text or "%u" in text:
         plain = ESCAPE_RE.sub(_unescape, text)
-        if plain != text:
-            views.append((plain, "written with character escapes"))
-    views.append((SQUEEZE_RE.sub("", plain), "split by separators or line breaks"))
-    views.append((plain[::-1], "written backwards"))
-    views.append((plain.translate(ROT13), "rot13"))
+
+    def in_text(off):                                    # offset in `plain` -> offset in `text`
+        if plain is text or plain == text:
+            return off
+        shift = 0
+        for m in ESCAPE_RE.finditer(text):
+            if m.start() - shift >= off:
+                break
+            shift += len(m.group(0)) - len(_unescape(m))
+        return off + shift
+
+    def from_squeezed(idx, n):                           # index among the letters and digits -> offset in `text`
+        seen = 0
+        for m in re.finditer(r"[A-Za-z0-9]+", plain):
+            if seen + (m.end() - m.start()) > idx:
+                return in_text(m.start() + idx - seen)
+            seen += m.end() - m.start()
+        return in_text(len(plain))
+
+    if plain != text:
+        views.append((plain, "written with character escapes", lambda idx, n: in_text(idx)))
+    views.append((SQUEEZE_RE.sub("", plain), "split by separators or line breaks", from_squeezed))
+    views.append((plain[::-1], "written backwards", lambda idx, n: in_text(len(plain) - idx - n)))
+    views.append((plain.translate(ROT13), "rot13", lambda idx, n: in_text(idx)))
     return views
 
 
