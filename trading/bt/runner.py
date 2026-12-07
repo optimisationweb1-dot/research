@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from .data import SYMBOLS, load
-from .engine import Costs, IS_END, check_lookahead, simulate, split_summary, summarize
+from .engine import Costs, FWD_START, IS_END, check_lookahead, simulate, split_summary, summarize
 
 COST_SCENARIOS = {
     "base": Costs(),                                   # taker 0.05%, maker 0.02%, slip 2bps
@@ -92,7 +92,7 @@ def main():
     best = max(rows, key=lambda r: score(r["IS"]))
     tr_best = run_config(a.module, a.fn, a.symbols, a.tf, best["params"], load_kw, "base", a.workers)
     tr_harsh = run_config(a.module, a.fn, a.symbols, a.tf, best["params"], load_kw, "harsh", a.workers)
-    oos = tr_best[tr_best["t_entry"] >= IS_END] if len(tr_best) else tr_best
+    oos = tr_best[(tr_best["t_entry"] >= IS_END) & (tr_best["t_entry"] < FWD_START)] if len(tr_best) else tr_best
     per_symbol = {s: summarize(g, a.risk, s) for s, g in oos.groupby("symbol")} if len(oos) else {}
     per_year = {str(y): summarize(g, a.risk, str(y)) for y, g in tr_best.groupby(tr_best["t_entry"].dt.year)} \
         if len(tr_best) else {}

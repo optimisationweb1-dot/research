@@ -30,6 +30,9 @@ import numpy as np
 import pandas as pd
 
 IS_END = pd.Timestamp("2025-01-01", tz="UTC")  # in-sample: before; out-of-sample: from here
+# All research (parameter and variant choices, verification) ended on data up to 2026-08-31.
+# Entries from FWD_START on are forward data that no decision could have seen.
+FWD_START = pd.Timestamp("2026-09-01", tz="UTC")
 
 
 @dataclass
@@ -176,11 +179,14 @@ def summarize(tr, risk_pct=0.5, label=""):
 
 
 def split_summary(tr, risk_pct=0.5, label=""):
-    """In-sample (< 2025-01-01) vs out-of-sample (>= 2025-01-01) by entry time."""
+    """By entry time: IS (< 2025-01-01), OOS (2025-01-01 .. 2026-08-31, the research OOS),
+    FWD (>= 2026-09-01, data that appeared after all research was frozen)."""
     if tr is None or len(tr) == 0:
-        return {"IS": {"label": label, "n": 0}, "OOS": {"label": label, "n": 0}}
-    return {"IS": summarize(tr[tr["t_entry"] < IS_END], risk_pct, label + " IS"),
-            "OOS": summarize(tr[tr["t_entry"] >= IS_END], risk_pct, label + " OOS")}
+        return {k: {"label": label, "n": 0} for k in ("IS", "OOS", "FWD")}
+    te = tr["t_entry"]
+    return {"IS": summarize(tr[te < IS_END], risk_pct, label + " IS"),
+            "OOS": summarize(tr[(te >= IS_END) & (te < FWD_START)], risk_pct, label + " OOS"),
+            "FWD": summarize(tr[te >= FWD_START], risk_pct, label + " FWD")}
 
 
 def run(strategy, symbols, tf, params=None, costs=Costs(), load_kw=None, check=True, start=None, end=None):

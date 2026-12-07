@@ -25,7 +25,11 @@ ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 VISION = "https://data.binance.vision/data/futures/um"
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
            "BNBUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"]
-START, END = "2023-01", "2026-08"
+HOLDOUT = ["APTUSDT", "ARBUSDT", "ATOMUSDT", "BCHUSDT", "DOTUSDT",
+           "ETCUSDT", "FILUSDT", "NEARUSDT", "OPUSDT", "UNIUSDT"]
+# Research (all parameter choices) used data up to 2026-08. Everything from 2026-09 is forward data.
+START, END = "2023-01", "2026-11"
+TAIL_MONTH = "2026-12"      # month after END: only daily archives exist so far (klines, metrics)
 METRICS_START = "2024-01"
 TF_MIN = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
 KCOLS = ["open_time", "open", "high", "low", "close", "volume", "close_time", "quote_vol",
@@ -71,12 +75,33 @@ def _klines_month(symbol, tf, m):
     return df
 
 
-def download_klines(symbol, tf, start=START, end=END):
+def _month_days(m):
+    y, mo = map(int, m.split("-"))
+    d0 = date(y, mo, 1)
+    d1 = date(y + (mo == 12), mo % 12 + 1, 1)
+    return [(d0 + timedelta(days=i)).isoformat() for i in range((d1 - d0).days)]
+
+
+def _klines_day(symbol, tf, d):
+    raw = _get(f"{VISION}/daily/klines/{symbol}/{tf}/{symbol}-{tf}-{d}.zip")
+    if raw is None:
+        return None
+    df = _read_zip_csv(raw, header=None)
+    if not str(df.iloc[0, 0]).isdigit():
+        df = df.iloc[1:]
+    df.columns = KCOLS
+    return df
+
+
+def download_klines(symbol, tf, start=START, end=END, tail_month=None):
     path = os.path.join(ROOT, "klines", tf, f"{symbol}.parquet")
     if os.path.exists(path):
         return path
     with ThreadPoolExecutor(8) as ex:
         parts = [p for p in ex.map(lambda m: _klines_month(symbol, tf, m), months(start, end)) if p is not None]
+        if tail_month:  # daily archives of the month that has no monthly archive yet
+            parts += [p for p in ex.map(lambda d: _klines_day(symbol, tf, d), _month_days(tail_month))
+                      if p is not None]
     if not parts:
         return None
     df = pd.concat(parts)
@@ -259,16 +284,20 @@ def main():
     ap.add_argument("--tfs", nargs="+", default=["5m"])
     ap.add_argument("--start", default=START)
     ap.add_argument("--end", default=END)
+    ap.add_argument("--tail", default=TAIL_MONTH, help="month with daily archives only ('' to skip)")
     ap.add_argument("--no-metrics", action="store_true")
+    ap.add_argument("--no-dvol", action="store_true")
     a = ap.parse_args()
+    last = a.tail or a.end
     for s in a.symbols:
         for tf in a.tfs:
-            print(s, tf, download_klines(s, tf, a.start, a.end), flush=True)
-        print(s, "funding", download_funding(s, a.start, a.end), flush=True)
+            print(s, tf, download_klines(s, tf, a.start, a.end, a.tail or None), flush=True)
+        print(s, "funding", download_funding(s, a.start, a.end), flush=True)   # monthly only: stale in tail month
         if not a.no_metrics:
-            print(s, "metrics", download_metrics(s, max(METRICS_START, a.start), a.end), flush=True)
-    for c in ("BTC", "ETH"):
-        print(c, "dvol", download_dvol(c, a.start, a.end), flush=True)
+            print(s, "metrics", download_metrics(s, max(METRICS_START, a.start), last), flush=True)
+    if not a.no_dvol:
+        for c in ("BTC", "ETH"):
+            print(c, "dvol", download_dvol(c, a.start, last), flush=True)
 
 
 if __name__ == "__main__":
