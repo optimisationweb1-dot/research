@@ -176,7 +176,38 @@
    "rule_gross_bps_long": 11.72,
    "rule_gross_bps_short": 5.53,
    "mean_y_bps_unconditional": 7.16,
-   "rule_gross_bps_all_minus_drift": 8.88
+   "rule_gross_bps_all_minus_drift": 8.88,
+   "t_naive": 14.31,
+   "t_day": 2.89,
+   "t_week": 2.68,
+   "share_abs_z_below_1.5_when_active": 0.56
+  },
+  "IS_fixed_phase_nonoverlapping_subsamples": {
+   "phases": 33,
+   "mean": 8.44,
+   "sd": 2.81,
+   "min": 1.74,
+   "max": 13.57
+  },
+  "IS_onset_vs_continuing": {
+   "continuing": {
+    "n": 103292,
+    "gross_bps": 9.04
+   },
+   "onset": {
+    "n": 26872,
+    "gross_bps": 6.09
+   }
+  },
+  "IS_engine_entries_plain_8h_return_paper6": {
+   "n": 9855,
+   "gross_bps": 1.67,
+   "t_day": 0.62,
+   "t_week": 0.59,
+   "mean_abs_z": 1.311,
+   "share_abs_z_below_1.5": 0.817,
+   "gross_bps_of_trades_the_engine_stopped": -467.9,
+   "n_stopped": 237
   },
   "engine_paper6_FWD": {
    "n": 1353,
@@ -251,5 +282,5 @@
    "stop_trades_net_bps": -526.33
   }
  },
- "run_utc": "2026-12-07T07:41:42Z"
+ "run_utc": "2026-12-07T07:49:45Z"
 }

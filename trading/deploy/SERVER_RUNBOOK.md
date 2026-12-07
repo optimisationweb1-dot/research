@@ -168,20 +168,37 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
    exchange without a key: ask him to open the exchange and read the open positions and orders to you,
    or use the read-only key of step 3.
 2. Discovery from the code and the logs (read logs only through the mask given in `ZHAO_AUDIT.md`),
-   then the money facts.
+   then the money facts. What the rehearsal showed about that mask:
+   - it also hides every path longer than 20 characters, so a masked `crontab -l` or command line does
+     not show the bot's folder: take the folder from `readlink /proc/<pid>/cwd`;
+   - a key shorter than 20 characters that stands alone (a Bybit API key has 18) passes the mask. Do not
+     read config files (JSON, YAML, INI) even through the mask: list the NAMES of their settings only,
+     for JSON `python3 -c "import json,sys; print(sorted(json.load(open(sys.argv[1]))))" <file>`;
+   - leave out the `| less` of the examples: your command tool cannot drive a pager.
 3. Exchange history, the most trustworthy source. Safest first, each needs the owner's yes in this
    session (section 11, D4): he exports CSV files from the exchange's web site himself; or he creates a
    SEPARATE READ-ONLY key for the audit (`deploy/READONLY_KEYS.md` explains it to him in Russian) and
-   stores it in a file only he can read, for example `~/.zhao_audit.env` (chmod 600); add that path to
-   `deploy/secret_files.local`. Then (flags as of 2026-12-07, read `--help` first):
+   stores it in a file only the user who runs the tool can read, `~/.zhao_audit.env` (chmod 600; case
+   B1: in the home of `trader`, and the tool runs in the kit); add that path to
+   `deploy/secret_files.local` of the same clone. Then (flags as of 2026-12-07, read `--help` first):
    - `python3 deploy/zhao_fetch_history.py --exchange bybit --dry-run` (also `bingx`, `bitunix`) prints
      the exact read-only calls, without network and without a key: show that list to the owner;
-   - `python3 deploy/zhao_fetch_history.py --exchange bybit --env-file ~/.zhao_audit.env --key-var NAME
-     --secret-var NAME --check-key` verifies what the key may do. `NAME` is the name of the variable in
-     the file, never the value. The tool refuses a key that can trade or withdraw; the `--allow-...`
-     flags are the owner's explicit decision, never yours;
-   - the same command without `--check-key` writes the files into `live/state/outbox/zhao/`.
+   - `.venv/bin/python deploy/zhao_fetch_history.py --exchange bybit --public-check` makes one public
+     call without a key: it tells you whether this server reaches the exchange at all;
+   - `.venv/bin/python deploy/zhao_fetch_history.py --exchange bybit --env-file ~/.zhao_audit.env
+     --key-var ZHAO_AUDIT_KEY --secret-var ZHAO_AUDIT_SECRET --check-key` verifies what the key may do.
+     The two words after `--key-var` and `--secret-var` are the NAMES of the variables in the file, never
+     the values. Exit 0 and "OK: the exchange reports this key as read-only" is the only result you
+     continue with. Exit 3 "REFUSED: this key can TRADE": stop and tell the owner; the `--allow-...`
+     flags are his explicit decision, never yours;
+   - the same command without `--check-key` (default: the last 180 days; `--days N` or `--since`)
+     writes `fills.csv`, `funding.csv`, `cashflows.csv`, `closed_pnl.csv`, `ledger.csv`,
+     `deposits_withdrawals.csv`, `positions_snapshot.json`, `fee_tier.json` and `fetch_report.md` into
+     `live/state/outbox/zhao/` (a few minutes; the tool pauses between calls). Then step 4 on
+     `live/state/outbox/zhao/fills.csv` with `--funding live/state/outbox/zhao/funding.csv`.
    If he wants neither, work from the bot's own database, journal and logs and say what is missing.
+   Rehearsed with the system `python3`/`.venv` against the tool's own mock exchange only: no real key
+   and no real account history has gone through this tool yet.
 4. Diagnosis. Give the RAW journal to the tool and let it write the sanitized copy; do not copy a raw
    journal into the outbox by hand:
    `python3 deploy/journal_audit.py <raw file> --show-mapping` (how the columns were understood), then
@@ -189,6 +206,10 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
    It writes `trades.csv` (fixed columns, no order ids), `journal_audit.md` and `journal_audit.json`.
    For a web-site export use `--exchange bingx|bitunix|generic` and `--map FIELD=HEADER` where needed.
    Never edit numbers by hand. Missing data stays "no data".
+   Two sources, two folders: a second run into the same folder overwrites `trades.csv` and
+   `journal_audit.*` of the first. Keep the exchange history in `zhao/` and send the audit of the bot's
+   own journal as `--export-dir live/state/outbox/zhao_journal --out-dir live/state/outbox/zhao_journal`.
+   The cloud session needs both to see whether the journal agrees with the account.
 5. Write `live/state/outbox/zhao/audit.md` (template in `ZHAO_AUDIT.md`), scan the outbox, sync
    (case B1 after the kit runs: hand over as in 0.1).
 6. Tell the owner the result in plain Russian: how many trades, net result, how much of it was fees
