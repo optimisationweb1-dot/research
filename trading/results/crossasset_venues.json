@@ -1,5 +1,5 @@
 {
- "snapshot_utc": "2026-12-07T10:11:11Z",
+ "snapshot_utc": "2026-12-07T10:12:33Z",
  "endpoints": {
   "bingx": "https://open-api.bingx.com/openApi/swap/v2/quote/contracts, /v2/quote/depth, /v2/quote/fundingRate, /v3/quote/klines",
   "bitunix": "https://fapi.bitunix.com/api/v1/futures/market/trading_pairs, /depth, /funding_rate, /kline"
@@ -17,10 +17,10 @@
     "qty_step": "0.0001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 3783.68,
-    "ask": 3783.7,
-    "spread_bps": 0.05,
-    "price": 3783.6899999999996,
+    "bid": 3786.2,
+    "ask": 3786.23,
+    "spread_bps": 0.08,
+    "price": 3786.215,
     "min_notional_usd": 2.27,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -75,16 +75,16 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 3783.68,
-    "ask": 3783.69,
+    "bid": 3786.18,
+    "ask": 3786.19,
     "spread_bps": 0.03,
-    "price": 3783.685,
+    "price": 3786.185,
     "min_notional_usd": 7.57,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 2.42,
       "notional_for_2.50_risk": 103.1,
-      "min_risk_usd_at_min_order": 0.183,
+      "min_risk_usd_at_min_order": 0.184,
       "ok": true,
       "leverage_on_1000": 0.103
      },
@@ -104,7 +104,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "0.001389",
+     "fundingRate": "0.000394",
      "fundingInterval": 4,
      "nextFundingTime": "1796644800000"
     },
@@ -131,10 +131,10 @@
     "qty_step": "0.0001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 45.96,
-    "ask": 45.98,
+    "bid": 45.97,
+    "ask": 45.99,
     "spread_bps": 4.35,
-    "price": 45.97,
+    "price": 45.980000000000004,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -189,10 +189,10 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 45.95,
-    "ask": 45.96,
+    "bid": 45.97,
+    "ask": 45.98,
     "spread_bps": 2.18,
-    "price": 45.955,
+    "price": 45.974999999999994,
     "min_notional_usd": 4.6,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -218,7 +218,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "0.004668",
+     "fundingRate": "0.004652",
      "fundingInterval": 4,
      "nextFundingTime": "1796644800000"
     },
@@ -245,10 +245,10 @@
     "qty_step": "0.000001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 1391.96,
-    "ask": 1392.15,
-    "spread_bps": 1.36,
-    "price": 1392.055,
+    "bid": 1392.57,
+    "ask": 1392.66,
+    "spread_bps": 0.65,
+    "price": 1392.615,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -303,11 +303,11 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 1392.03,
-    "ask": 1392.04,
+    "bid": 1392.6,
+    "ask": 1392.61,
     "spread_bps": 0.07,
-    "price": 1392.0349999999999,
-    "min_notional_usd": 2.78,
+    "price": 1392.605,
+    "min_notional_usd": 2.79,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 3.55,
@@ -326,7 +326,7 @@
      "stop_10pct": {
       "stop_pct": 10.0,
       "notional_for_2.50_risk": 25.0,
-      "min_risk_usd_at_min_order": 0.278,
+      "min_risk_usd_at_min_order": 0.279,
       "ok": true,
       "leverage_on_1000": 0.025
      }
@@ -359,10 +359,10 @@
     "qty_step": "0.001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 5.625,
-    "ask": 5.627,
+    "bid": 5.628,
+    "ask": 5.63,
     "spread_bps": 3.55,
-    "price": 5.6259999999999994,
+    "price": 5.629,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -417,10 +417,10 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 5.625,
-    "ask": 5.626,
+    "bid": 5.629,
+    "ask": 5.63,
     "spread_bps": 1.78,
-    "price": 5.625500000000001,
+    "price": 5.6295,
     "min_notional_usd": 5.63,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -446,7 +446,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "0.0001",
+     "fundingRate": "0.000457",
      "fundingInterval": 4,
      "nextFundingTime": "1796644800000"
     },
@@ -473,10 +473,10 @@
     "qty_step": "0.00001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 83.91,
-    "ask": 83.93,
+    "bid": 83.97,
+    "ask": 83.99,
     "spread_bps": 2.38,
-    "price": 83.92,
+    "price": 83.97999999999999,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -531,11 +531,11 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 83.93,
-    "ask": 83.94,
+    "bid": 83.97,
+    "ask": 83.98,
     "spread_bps": 1.19,
-    "price": 83.935,
-    "min_notional_usd": 8.39,
+    "price": 83.975,
+    "min_notional_usd": 8.4,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 5.1,
@@ -554,7 +554,7 @@
      "stop_10pct": {
       "stop_pct": 10.0,
       "notional_for_2.50_risk": 25.0,
-      "min_risk_usd_at_min_order": 0.839,
+      "min_risk_usd_at_min_order": 0.84,
       "ok": true,
       "leverage_on_1000": 0.025
      }
@@ -587,10 +587,10 @@
     "qty_step": "0.0001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 92.62,
-    "ask": 92.64,
-    "spread_bps": 2.16,
-    "price": 92.63,
+    "bid": 92.64,
+    "ask": 92.67,
+    "spread_bps": 3.24,
+    "price": 92.655,
     "min_notional_usd": 2.01,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -645,10 +645,10 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 92.62,
-    "ask": 92.63,
+    "bid": 92.64,
+    "ask": 92.65,
     "spread_bps": 1.08,
-    "price": 92.625,
+    "price": 92.64500000000001,
     "min_notional_usd": 4.63,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -674,7 +674,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "-0.074924",
+     "fundingRate": "-0.079858",
      "fundingInterval": 4,
      "nextFundingTime": "1796644800000"
     },
@@ -701,10 +701,10 @@
     "qty_step": "0.001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 3.46,
-    "ask": 3.462,
+    "bid": 3.458,
+    "ask": 3.46,
     "spread_bps": 5.78,
-    "price": 3.4610000000000003,
+    "price": 3.459,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -759,10 +759,10 @@
      "-0.5",
      "0.5"
     ],
-    "bid": 3.459,
-    "ask": 3.46,
+    "bid": 3.458,
+    "ask": 3.459,
     "spread_bps": 2.89,
-    "price": 3.4595000000000002,
+    "price": 3.4585,
     "min_notional_usd": 0.35,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -788,7 +788,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "-0.294525",
+     "fundingRate": "-0.316737",
      "fundingInterval": 4,
      "nextFundingTime": "1796644800000"
     },
@@ -844,13 +844,13 @@
      }
     },
     "funding": {
-     "n": 1000,
-     "from": "2026-01-08 08:00:00+00:00",
+     "n": 940,
+     "from": "2026-01-28 08:00:00+00:00",
      "to": "2026-12-07 08:00:00+00:00",
      "interval_h_median": 8.0,
-     "annualised_pct": 1.24,
-     "share_positive": 0.638,
-     "share_on_weekend": 0.288
+     "annualised_pct": 1.28,
+     "share_positive": 0.643,
+     "share_on_weekend": 0.287
     },
     "daily_candles": {
      "days": 103,
@@ -875,10 +875,10 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 1.29999,
-    "ask": 1.30002,
+    "bid": 1.29989,
+    "ask": 1.29992,
     "spread_bps": 0.23,
-    "price": 1.300005,
+    "price": 1.2999049999999999,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -935,31 +935,31 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 160.42,
-    "ask": 160.422,
-    "spread_bps": 0.12,
-    "price": 160.421,
-    "min_notional_usd": 322.45,
+    "bid": 160.43,
+    "ask": 160.433,
+    "spread_bps": 0.19,
+    "price": 160.4315,
+    "min_notional_usd": 2.01,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 1.52,
       "notional_for_2.50_risk": 164.1,
-      "min_risk_usd_at_min_order": 4.913,
-      "ok": false,
+      "min_risk_usd_at_min_order": 0.031,
+      "ok": true,
       "leverage_on_1000": 0.164
      },
      "stop_6pct": {
       "stop_pct": 6.0,
       "notional_for_2.50_risk": 41.7,
-      "min_risk_usd_at_min_order": 19.347,
-      "ok": false,
+      "min_risk_usd_at_min_order": 0.121,
+      "ok": true,
       "leverage_on_1000": 0.042
      },
      "stop_10pct": {
       "stop_pct": 10.0,
       "notional_for_2.50_risk": 25.0,
-      "min_risk_usd_at_min_order": 32.245,
-      "ok": false,
+      "min_risk_usd_at_min_order": 0.201,
+      "ok": true,
       "leverage_on_1000": 0.025
      }
     },
@@ -995,10 +995,10 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 0.85145,
-    "ask": 0.85176,
-    "spread_bps": 3.64,
-    "price": 0.851605,
+    "bid": 0.85154,
+    "ask": 0.85187,
+    "spread_bps": 3.87,
+    "price": 0.8517049999999999,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1055,30 +1055,30 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 1.42114,
-    "ask": 1.42147,
+    "bid": 1.42124,
+    "ask": 1.42157,
     "spread_bps": 2.32,
-    "price": 1.421305,
-    "min_notional_usd": 2.84,
+    "price": 1.421405,
+    "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 0.85,
       "notional_for_2.50_risk": 293.5,
-      "min_risk_usd_at_min_order": 0.024,
+      "min_risk_usd_at_min_order": 0.017,
       "ok": true,
       "leverage_on_1000": 0.293
      },
      "stop_6pct": {
       "stop_pct": 6.0,
       "notional_for_2.50_risk": 41.7,
-      "min_risk_usd_at_min_order": 0.171,
+      "min_risk_usd_at_min_order": 0.12,
       "ok": true,
       "leverage_on_1000": 0.042
      },
      "stop_10pct": {
       "stop_pct": 10.0,
       "notional_for_2.50_risk": 25.0,
-      "min_risk_usd_at_min_order": 0.284,
+      "min_risk_usd_at_min_order": 0.2,
       "ok": true,
       "leverage_on_1000": 0.025
      }
@@ -1115,10 +1115,10 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 0.66005,
-    "ask": 0.66036,
-    "spread_bps": 4.7,
-    "price": 0.6602049999999999,
+    "bid": 0.65994,
+    "ask": 0.66027,
+    "spread_bps": 5.0,
+    "price": 0.6601049999999999,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1175,10 +1175,10 @@
     "qty_step": "0.01",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 0.54019,
-    "ask": 0.54022,
+    "bid": 0.54009,
+    "ask": 0.54012,
     "spread_bps": 0.56,
-    "price": 0.540205,
+    "price": 0.5401050000000001,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1235,10 +1235,10 @@
     "qty_step": "0.0001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 7294.7,
-    "ask": 7294.9,
+    "bid": 7295.0,
+    "ask": 7295.2,
     "spread_bps": 0.27,
-    "price": 7294.799999999999,
+    "price": 7295.1,
     "min_notional_usd": 2.19,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1293,10 +1293,10 @@
      "-2",
      "2"
     ],
-    "bid": 729.19,
-    "ask": 729.2,
+    "bid": 729.27,
+    "ask": 729.28,
     "spread_bps": 0.14,
-    "price": 729.195,
+    "price": 729.275,
     "min_notional_usd": 7.29,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1322,7 +1322,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "0.024365",
+     "fundingRate": "0.026571",
      "fundingInterval": 8,
      "nextFundingTime": "1796659200000"
     },
@@ -1349,10 +1349,10 @@
     "qty_step": "0.00001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 26795.7,
-    "ask": 26795.72,
+    "bid": 26799.5,
+    "ask": 26799.52,
     "spread_bps": 0.01,
-    "price": 26795.71,
+    "price": 26799.510000000002,
     "min_notional_usd": 2.14,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1407,10 +1407,10 @@
      "-2",
      "2"
     ],
-    "bid": 652.99,
-    "ask": 653.0,
+    "bid": 653.27,
+    "ask": 653.28,
     "spread_bps": 0.15,
-    "price": 652.995,
+    "price": 653.275,
     "min_notional_usd": 6.53,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1436,7 +1436,7 @@
      }
     },
     "funding_now": {
-     "fundingRate": "0.003663",
+     "fundingRate": "0.002388",
      "fundingInterval": 8,
      "nextFundingTime": "1796659200000"
     },
@@ -1463,10 +1463,10 @@
     "qty_step": "0.000001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 59682.8,
-    "ask": 59700.9,
-    "spread_bps": 3.03,
-    "price": 59691.850000000006,
+    "bid": 59691.1,
+    "ask": 59709.3,
+    "spread_bps": 3.05,
+    "price": 59700.2,
     "min_notional_usd": 2.03,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1499,16 +1499,6 @@
      "annualised_pct": -1.34,
      "share_positive": 0.248,
      "share_on_weekend": 0.288
-    },
-    "daily_candles": {
-     "days": 106,
-     "first": "2026-08-10",
-     "last": "2026-12-07",
-     "weekend_days": 20,
-     "median_volume_weekend_over_weekday": 0.065,
-     "median_range_pct_weekday": 2.539,
-     "median_range_pct_weekend": 0.805,
-     "weekend_days_zero_range": 0
     }
    },
    "bitunix": {
@@ -1522,9 +1512,9 @@
      "2"
     ],
     "bid": 90.31,
-    "ask": 90.35,
-    "spread_bps": 4.43,
-    "price": 90.33,
+    "ask": 90.34,
+    "spread_bps": 3.32,
+    "price": 90.325,
     "min_notional_usd": 0.9,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1577,10 +1567,10 @@
     "qty_step": "0.0000001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 25894.02,
-    "ask": 25919.95,
+    "bid": 25894.22,
+    "ask": 25920.15,
     "spread_bps": 10.01,
-    "price": 25906.985,
+    "price": 25907.185,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1637,10 +1627,10 @@
     "qty_step": "0.000001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 3751.08,
-    "ask": 3751.2,
-    "spread_bps": 0.32,
-    "price": 3751.14,
+    "bid": 3751.67,
+    "ask": 3751.84,
+    "spread_bps": 0.45,
+    "price": 3751.755,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1695,10 +1685,10 @@
      "-2",
      "2"
     ],
-    "bid": 3750.52,
-    "ask": 3750.53,
+    "bid": 3750.75,
+    "ask": 3750.76,
     "spread_bps": 0.03,
-    "price": 3750.525,
+    "price": 3750.755,
     "min_notional_usd": 3.75,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1751,10 +1741,10 @@
     "qty_step": "0.000001",
     "api_taker": 0.0005,
     "api_maker": 0.0002,
-    "bid": 3748.87,
+    "bid": 3748.97,
     "ask": 3749.0,
-    "spread_bps": 0.35,
-    "price": 3748.935,
+    "spread_bps": 0.08,
+    "price": 3748.9849999999997,
     "min_notional_usd": 2.0,
     "feasibility": {
      "typical_P1_stop_long_series": {
@@ -1809,11 +1799,11 @@
      "-2",
      "2"
     ],
-    "bid": 3748.46,
-    "ask": 3748.47,
+    "bid": 3748.6,
+    "ask": 3748.61,
     "spread_bps": 0.03,
-    "price": 3748.465,
-    "min_notional_usd": 37.48,
+    "price": 3748.605,
+    "min_notional_usd": 37.49,
     "feasibility": {
      "typical_P1_stop_long_series": {
       "stop_pct": 2.42,
@@ -1832,7 +1822,7 @@
      "stop_10pct": {
       "stop_pct": 10.0,
       "notional_for_2.50_risk": 25.0,
-      "min_risk_usd_at_min_order": 3.748,
+      "min_risk_usd_at_min_order": 3.749,
       "ok": false,
       "leverage_on_1000": 0.025
      }

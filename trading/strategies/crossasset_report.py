@@ -143,19 +143,34 @@ def report():
     pp = os.path.join(X.RUN, "perps.json")
     if os.path.exists(pp):
         out["S3_execution_mode"]["binance_tradfi_perps"] = json.load(open(pp)).get("S3_perps")
+    ph = os.path.join(X.RUN, "posthoc.json")
+    if os.path.exists(ph):
+        out["POSTHOC_diagnostics_not_preregistered"] = json.load(open(ph))
+    if os.path.exists(pp):
+        pj = json.load(open(pp))
+        out["STEP3_perps_summary"] = {"PAXG_spot": pj["PAXG_spot"], "carry_at_observed_funding": pj["carry_at_observed_funding"],
+                                      "per_symbol": {s: {k: v for k, v in o.items() if k != "rule"} | {"rule": {k: v for k, v in (o.get("rule") or {}).items() if k != "trades"}}
+                                                     for s, o in pj["symbols"].items()}, "full_file": "results/crossasset_perps.json"}
     json.dump(out, open(os.path.join(X.RESULTS, "crossasset_results.json"), "w"), indent=1, default=str)
     # trades file
+    from strategies.crossasset_diag import add_cols
     t = tr.copy()
+    p1 = t["variant"] == "P1"
+    d = add_cols(t[p1], frames)
+    t["typeA"] = False
+    t["R_plan"] = np.nan
+    t.loc[p1, "typeA"] = d["typeA"].to_numpy()
+    t.loc[p1, "R_plan"] = d["R_plan"].to_numpy()
     for c in ("t_signal", "t_entry", "t_exit"):
         t[c] = pd.DatetimeIndex(t[c]).strftime("%Y-%m-%d")
     t["universe"] = np.where(t["market"].isin(U["letter"]), "primary+letter",
                              np.where(t["market"].isin(U["primary"]), "primary", "appendix_rejected"))
     keep = ["variant", "scenario", "universe", "market", "class", "dir", "t_signal", "t_entry", "t_exit", "entry", "stop", "exit",
-            "reason", "risk_pct", "R", "bars", "cal_days", "carry_sym6", "carry_asym6"]
+            "reason", "risk_pct", "R", "typeA", "R_plan", "bars", "cal_days", "carry_sym6", "carry_asym6"]
     t = t[keep]
     for c in ("entry", "stop", "exit"):
         t[c] = t[c].map(lambda v: float(f"{v:.7g}"))
-    for c in ("risk_pct", "R", "carry_sym6", "carry_asym6"):
+    for c in ("risk_pct", "R", "R_plan", "carry_sym6", "carry_asym6"):
         t[c] = t[c].round(5)
     t.to_csv(os.path.join(X.RESULTS, "crossasset_trades.csv.gz"), index=False, compression="gzip")
     print("written", os.path.getsize(os.path.join(X.RESULTS, "crossasset_trades.csv.gz")), "bytes trades;",

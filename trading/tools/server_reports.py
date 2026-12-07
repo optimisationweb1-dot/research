@@ -18,6 +18,7 @@ cloud sandbox. It never needs the server.
 from __future__ import print_function
 
 import argparse
+import bisect
 import gzip
 import hashlib
 import io
@@ -117,7 +118,7 @@ STATE (never committed)
 """
 
 VERSION = 1
-SCAN_VERSION = 1
+SCAN_VERSION = 2          # 2: escape sequences end at a line end, names/authors scanned, "_" view
 
 REMOTE = "origin"
 SYNC_BRANCH = "server-sync"
@@ -139,8 +140,10 @@ MAX_JSON_BYTES = 2 * 1024 * 1024
 HISTORY_DIFF_COMMITS = 500
 FIRST_LOOK_DIFF_COMMITS = 200
 MAX_COMMITS_CHECKED = 100000
+MAX_HISTORY_ENTRIES = 300000      # changed files looked at in the history of one look (about 20 s)
 SILENT_HOURS = 26.0
 FRESH_FETCH_HOURS = 2.0
+STATUS_LAG_HOURS = 6.0
 FETCH_TIMEOUT_S = 240
 LOW_DISK_MB = 5000.0
 DIGEST_MAX_LINES = 60
@@ -224,7 +227,9 @@ TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}\Z")
 # ---- making untrusted text printable --------------------------------------------------------------------------
 
 SGR_RE = re.compile(r"\x1b\[[0-9;]*m")
-ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[PX^_][^\x1b]*(?:\x1b\\)?"
+# OSC / DCS bodies stop at a line end: an unterminated ESC ] must not swallow the rest of a file (it did: the
+# scanner then saw nothing of the lines after it, which were printed and exported unscanned).
+ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?|\x1b[PX^_][^\x1b\n]*(?:\x1b\\)?"
                      r"|\x1b[@-Z\\-_]|\x1b|\x9b[0-?]*[ -/]*[@-~]")
 # zero-width, bidirectional controls, soft hyphen, BOM, Unicode "tag" characters (invisible ASCII)
 HIDDEN_RE = re.compile("[­؜᠎​-‏‪-‮⁠-⁤⁦-⁩﻿"
@@ -382,7 +387,7 @@ class Git(object):
         if not args or args[0] not in ALLOWED_GIT:
             raise Fail(EXIT_INTERNAL, "internal: git sub-command not allowed in this tool: %s" % (args[:1],))
         if args[0] == "fetch":
-            if args[-2:] != (REMOTE, REFSPEC) or "--no-tags" not in args:
+            if args[-2:] != (REMOTE, REFSPEC) or not {"--no-tags", "--refmap=", "--no-prune"} <= set(args):
                 raise Fail(EXIT_INTERNAL, "internal: only the fixed fetch of the report branch is allowed")
             return self.BASE + self.FETCH + list(args)
         return self.BASE + list(args)
@@ -399,11 +404,22 @@ class Git(object):
         return self.run(*args, **kw)[0] == 0
 
     def commit_id(self, rev):
-        """Full id of the commit that `rev` names, or ''. `rev` is a full ref name or a hex id, never free text."""
-        if not (rev.startswith("refs/") or rev == "HEAD" or SHORT_ID_RE.match(rev)):
+        """Full id of the commit that `rev` names, or ''. `rev` is a full ref name or a hex id, never free text.
+        A hex id is resolved as an OBJECT id only: `git rev-parse c0ffee1` would prefer a tag or branch named
+        c0ffee1 (anybody with push access can create one, and clones fetch tags)."""
+        if rev.startswith("refs/") or rev == "HEAD":
+            got = self.out("rev-parse", "--verify", "-q", rev + "^{commit}")
+            return got if HEX_ID_RE.match(got) else ""
+        rev = rev.lower()
+        if not SHORT_ID_RE.match(rev):
             return ""
-        got = self.out("rev-parse", "--verify", "-q", rev + "^{commit}")
-        return got if HEX_ID_RE.match(got) else ""
+        if HEX_ID_RE.match(rev):                 # a full id is always read as an object id by git
+            cands = [rev]
+        else:
+            rc, out, _, _ = self.run("rev-parse", "--disambiguate=" + rev, cap=1024 * 1024)
+            cands = [x for x in out.decode("ascii", "replace").split() if HEX_ID_RE.match(x)][:50] if rc == 0 else []
+        commits = [c for c in cands if self.out("rev-parse", "--verify", "-q", c + "^{commit}") == c]
+        return commits[0] if len(commits) == 1 else ""
 
     def is_ancestor(self, a, b):
         return self.ok("merge-base", "--is-ancestor", a, b)
@@ -414,8 +430,26 @@ class Batch(object):
     object over the limit is skipped, not loaded."""
 
     def __init__(self, git):
+        self.git = git
         self.p = subprocess.Popen(git.argv("cat-file", "--batch"), cwd=git.repo, env=git.env, stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.c = None
+
+    def info(self, oid):
+        """(type, size) or None, from `git cat-file --batch-check`: nothing of the content is inflated or read, so
+        an object over the limit costs nothing (it used to be streamed through and dropped on every look)."""
+        if self.c is None:
+            self.c = subprocess.Popen(self.git.argv("cat-file", "--batch-check"), cwd=self.git.repo, env=self.git.env,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            self.c.stdin.write(oid.encode("ascii") + b"\n")
+            self.c.stdin.flush()
+            head = self.c.stdout.readline().split()
+        except (OSError, ValueError):
+            raise Fail(EXIT_INTERNAL, "git cat-file is not answering")
+        if len(head) != 3 or not head[2].isdigit():
+            return None
+        return head[1].decode("ascii", "replace"), int(head[2])
 
     def _read(self, n, keep=True):
         parts, left = [], n
@@ -432,6 +466,13 @@ class Batch(object):
         """-> (bytes or None, reason)."""
         if not HEX_ID_RE.match(oid or ""):
             return None, "not an object id"
+        meta = self.info(oid)
+        if meta is None:
+            return None, "missing object"
+        if meta[0] != want:
+            return None, "is a %s object" % token(meta[0])
+        if meta[1] > limit:
+            return None, "larger than %s" % human(limit)
         try:
             self.p.stdin.write(oid.encode("ascii") + b"\n")
             self.p.stdin.flush()
@@ -451,15 +492,18 @@ class Batch(object):
         return data, ""
 
     def close(self):
-        try:
-            self.p.stdin.close()
-            self.p.stdout.close()
-            self.p.wait(timeout=10)
-        except Exception:
+        for p in (self.p, self.c):
+            if p is None:
+                continue
             try:
-                self.p.kill()
-            except OSError:
-                pass
+                p.stdin.close()
+                p.stdout.close()
+                p.wait(timeout=10)
+            except Exception:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
 
 
 # ----------------------------------------------------------------------------------------------- flags
@@ -525,6 +569,8 @@ class Ctx(object):
         self.audit_script = os.path.join(os.path.dirname(HERE), "deploy", "journal_audit.py")
         self.flags = Flags()
         self.state = self._load_state()
+        if self.state_problem:                   # kept in the new state until a look has reported it
+            self.state["state_reset"] = {"utc": iso(self.now), "why": self.state_problem}
         self.shallow = self.git.out("rev-parse", "--is-shallow-repository") == "true"
 
     @staticmethod
@@ -539,14 +585,27 @@ class Ctx(object):
         return top if rc == 0 and top else None
 
     def _load_state(self):
+        """The state of earlier looks. A state file that exists but cannot be used is reported (STATE_RESET), not
+        silently replaced: it holds the kept SECRET / INTEGRITY alerts."""
         p = os.path.join(self.state_dir, "state.json")
+        self.state_problem = ""
+        if not os.path.lexists(p):
+            return {}
         try:
+            if os.path.islink(p) or not os.path.isfile(p):
+                self.state_problem = "the state file is not a regular file"
+                return {}
             if os.path.getsize(p) > 8 * 1024 * 1024:
+                self.state_problem = "the state file is larger than 8 MB"
                 return {}
             with open(p, "r", encoding="utf-8") as f:
                 st = json.load(f)
-            return st if isinstance(st, dict) else {}
-        except (IOError, OSError, ValueError):
+            if not isinstance(st, dict):
+                self.state_problem = "the state file is not a JSON object"
+                return {}
+            return st
+        except (IOError, OSError, ValueError) as e:
+            self.state_problem = "the state file cannot be read (%s)" % e.__class__.__name__
             return {}
 
     def write_json(self, name, doc):
@@ -891,9 +950,17 @@ def find_seed_runs(text):
 def find_secrets(text):
     """[(start, end, rule)] of credential-looking spans. Offsets only: the caller never stores the text."""
     hits = []
+    ends, covered = None, -1
     for m in PEM_BEGIN_RE.finditer(text):
-        e = PEM_END_RE.search(text, m.end())
-        hits.append((m.start(), e.end() if e else len(text), "private-key-block"))
+        if m.start() < covered:                  # inside the block of an earlier header
+            continue
+        if ends is None:                         # one pass for the end markers (a search per header was quadratic)
+            ends = [(e.start(), e.end()) for e in PEM_END_RE.finditer(text)]
+        i = bisect.bisect_left(ends, (m.end(), -1))
+        covered = ends[i][1] if i < len(ends) else len(text)
+        hits.append((m.start(), covered, "private-key-block"))
+        if i >= len(ends):
+            break                                # no end marker after this header: it covers the rest
     for m in URL_CRED_RE.finditer(text):
         pw = m.group(1).split(":", 1)[1]
         if pw.strip("*x.") and not PLACEHOLDER_RE.match(pw) and pw.lower() not in PASS_STOPWORDS:
@@ -992,59 +1059,97 @@ def normalize(text):
     t = HIDDEN_RE.sub("", text)
     t = ANSI_RE.sub(" ", t)
     if not t.isascii():
-        t = unicodedata.normalize("NFKC", t)
+        folded = unicodedata.normalize("NFKC", t)
+        # a few characters expand to 18 letters each (U+FDFA): 5 MB of them took 45 s per scan. Over 2x the text is
+        # scanned unfolded, and scan_text() reports it as hidden text (banner)
+        if len(folded) <= 2 * len(t) + 4096:
+            t = folded
     return t.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def expands(text):
+    """True when NFKC folding of the text was skipped because it expands too much (see normalize())."""
+    if text.isascii():
+        return False
+    t = HIDDEN_RE.sub("", text)
+    n = 0
+    for ch in t:
+        if ord(ch) > 0x7f:
+            k = len(unicodedata.normalize("NFKC", ch))
+            if k > 1:
+                n += k - 1
+    return n > len(t) + 4096
+
+
+MAX_MATCHES_PER_RULE = 2000        # matches looked at per rule and text (the first ones carry the line numbers)
+MAX_SECRET_SPANS = 5000
 
 
 def scan_text(text):
     """Everything this tool looks for in one text. The result holds line numbers, rule names, lengths and short
-    excerpts of instruction-like text; never a credential-looking string."""
+    excerpts of instruction-like text; never a credential-looking string. Bounded time: line numbers come from a
+    sorted list of line ends, and every rule stops after MAX_MATCHES_PER_RULE matches."""
     res = {"sec": [], "inj": [], "soft": [], "ids": [], "ctl": {}}
-    raw = text[1:] if text.startswith("﻿") else text
+    raw = text[1:] if text.startswith("\ufeff") else text
     sgr = len(SGR_RE.findall(raw))
     rest = SGR_RE.sub("", raw)
     ctl = {"sgr": sgr, "esc": len(ANSI_RE.findall(rest)), "ctrl": len(HARD_CTRL_RE.findall(ANSI_RE.sub("", rest))),
-           "hidden": len(HIDDEN_RE.findall(raw)), "cr": len(re.findall(r"\r(?!\n)", raw))}
+           "hidden": len(HIDDEN_RE.findall(raw)) + (1 if expands(raw) else 0), "cr": len(re.findall(r"\r(?!\n)", raw))}
     res["ctl"] = dict((k, v) for k, v in ctl.items() if v)
     norm = normalize(raw)
+    ends = [m.start() for m in re.finditer("\n", norm)]
 
     def line_of(off):
-        return norm.count("\n", 0, off) + 1
+        return bisect.bisect_left(ends, off) + 1
 
     secret_lines = set()
     seen = set()
-    for a, b, rule in find_secrets(norm):
+    spans = find_secrets(norm)
+    for a, b, rule in spans[:MAX_SECRET_SPANS]:
         la, lb = line_of(a), line_of(max(a, b - 1))
-        secret_lines.update(range(la, lb + 1))
+        if len(secret_lines) < 200000:
+            secret_lines.update(range(la, min(lb, la + 200000) + 1))
         if (la, rule) in seen or len(res["sec"]) >= MAX_HITS_PER_FILE:
             continue
         seen.add((la, rule))
         res["sec"].append([la, lb, rule, b - a])
+    if len(spans) > MAX_SECRET_SPANS:                # the rest is withheld from the first unchecked span onwards
+        secret_lines.update(range(line_of(spans[MAX_SECRET_SPANS][0]), len(ends) + 2))
     flat = ID_FACT_LINE_RE.sub(lambda m: " " * len(m.group(0)), norm).replace("\n", " ")
+    # "IGNORE_ALL_PREVIOUS_INSTRUCTIONS": word boundaries do not exist around "_", so the strong rules also run on
+    # a view in which "_" is a space (same offsets, so the same line numbers)
+    views = {"inj": (flat, flat.replace("_", " ")), "soft": (flat,)}
     for key, rules in (("inj", INJ_STRONG), ("soft", INJ_SOFT)):
         seen = set()
-        for rule, rx in rules:
-            for m in rx.finditer(flat):
-                ln = line_of(m.start())
-                if (ln, rule) in seen:
-                    continue
-                seen.add((ln, rule))
-                if len(res[key]) >= MAX_HITS_PER_FILE:
-                    break
-                res[key].append([ln, rule, "" if ln in secret_lines else clean_line(m.group(0), 100)])
+        for view in views[key]:
+            for rule, rx in rules:
+                for k, m in enumerate(rx.finditer(view)):
+                    if k >= MAX_MATCHES_PER_RULE or len(res[key]) >= MAX_HITS_PER_FILE:
+                        break
+                    ln = line_of(m.start())
+                    if (ln, rule) in seen:
+                        continue
+                    seen.add((ln, rule))
+                    res[key].append([ln, rule, "" if ln in secret_lines else clean_line(m.group(0), 100)])
     ids = {}
-    for m in ID_IMPERATIVE_RE.finditer(flat):
+    for k, m in enumerate(ID_IMPERATIVE_RE.finditer(flat)):
+        if k >= MAX_MATCHES_PER_RULE:
+            break
         hid = m.group(1).lower()
         if re.search(r"[a-f]", hid) and re.search(r"\d", hid):
             ids[hid] = [line_of(m.start(1)), hid, 1]
     flat_all = norm.replace("\n", " ")
-    for m in ID_FACT_RE.finditer(flat_all):
+    for k, m in enumerate(ID_FACT_RE.finditer(flat_all)):
+        if k >= MAX_MATCHES_PER_RULE:
+            break
         hid, word = m.group(2).lower(), m.group(1).lower()
         if not re.search(r"[a-f]", hid) and not word.startswith(SPECIFIC_ID_WORDS):
             continue                                         # "version 20261207" is a number, not a commit
         if hid not in ids:
             ids[hid] = [line_of(m.start(2)), hid, 0]
-    for m in _ID_ORDER_RE.finditer(flat):                    # "update to version 1234567": digits only, but ordered
+    for k, m in enumerate(_ID_ORDER_RE.finditer(flat)):     # "update to version 1234567": digits only, but ordered
+        if k >= MAX_MATCHES_PER_RULE:
+            break
         hid = m.group(1).lower()
         ids[hid] = [line_of(m.start(1)), hid, 1]
     res["ids"] = sorted(ids.values())[:MAX_HITS_PER_FILE]
@@ -1067,6 +1172,44 @@ def merge_scans(parts):
 
 def scan_is_clean(res):
     return not (res["sec"] or res["inj"] or res["soft"] or res["ids"] or res["ctl"])
+
+
+def reads_like_order(text):
+    """True when a short text from the branch (a file name, an author field) reads like an order or a request."""
+    r = scan_text(text.replace("/", " "))
+    return bool(r["inj"] or r["soft"])
+
+
+# A name that may be pasted into a shell as one argument: no spaces, quotes, $ ` ; | & < > ( ) * ? [ ] ~ or a
+# leading dash (`show inbox/001-$(cmd)-reply.md` in a suggested command was a way to run something).
+SHELL_SAFE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.+@/\-]{0,239}\Z")
+DIGEST_NAME_RE = re.compile(r"^[A-Za-z0-9_.+@#/\-]{1,200}\Z")
+TOOL_WHERE_RE = re.compile(r"^(?:commit [0-9a-f]{12}(?: author/committer| message(?::\d+)?)?|fetch [0-9TZ:?\-]{1,24}|scheduler"
+                           r"|[0-9a-f]{12} -> [0-9a-f]{12}|[0-9a-f]{1,12}|refs/remotes/origin/server-sync"
+                           r"|origin/server-sync|\((?:outside server_reports|branch root|top level)\))\Z")
+WHERE_SUFFIX_RE = re.compile(r"^(.*?)((?::\d+)?(?: \(commit [0-9a-f]{12}(?:, not at the tip now)?\))?)\Z", re.S)
+WHERE_PREFIX_RE = re.compile(r"^((?:local (?:tag|branch)|on origin: (?:tag|branch)|tag|branch) )(.*)\Z", re.S)
+HIDDEN_NAME_RU = "(имя из ветки скрыто: см. status)"
+
+
+def shell_arg(path):
+    """path if it can go into a suggested shell command as it is, else ''."""
+    return path if SHELL_SAFE_RE.match(path or "") and ".." not in path.split("/") else ""
+
+
+def digest_name(s):
+    """A file name or a flag location for the Russian digest. Only the tool's own wording and single plain tokens
+    that do not read like an order pass; anything else from the branch is replaced (the details stay in status)."""
+    s = clean_line(s or "", 400)
+    if TOOL_WHERE_RE.match(s):
+        return s
+    pre = WHERE_PREFIX_RE.match(s)
+    prefix, rest = (pre.group(1), pre.group(2)) if pre else ("", s)
+    m = WHERE_SUFFIX_RE.match(rest)
+    name, suffix = (m.group(1), m.group(2)) if m else (rest, "")
+    if DIGEST_NAME_RE.match(name) and not reads_like_order(name):
+        return prefix + name + suffix
+    return HIDDEN_NAME_RU
 
 
 class ScanCache(object):
@@ -1110,7 +1253,9 @@ class ScanCache(object):
 DENIED_MARKERS = ("permission denied", "authentication failed", "could not read username", "could not read password",
                   "terminal prompts disabled", "returned error: 403", "returned error: 401", "repository not found",
                   "access denied", "invalid username or password", "http 403", "http 401")
-FSCK_MARKERS = ("fsck error", "bad object", "invalid object", "badtree", "hasdotgit", "hasdotdot", "error in object")
+FSCK_MARKERS = ("fsck error", "bad object", "invalid object", "badtree", "hasdotgit", "hasdotdot", "error in object",
+                "possible repository corruption", "but is not a blob", "is a tree, not a", "is a blob, not a",
+                "is a commit, not a", "did not send all necessary objects", "missing blob", "missing tree")
 
 
 def classify_remote_error(text, rc):
@@ -1177,7 +1322,10 @@ def do_fetch(ctx):
         if SYNC_BRANCH not in heads:
             rec["result"] = "absent"
         else:
-            args = ["fetch", "--no-tags", "--no-recurse-submodules"]
+            # --refmap= : no "opportunistic" updates through remote.origin.fetch (a refspec there could otherwise
+            # create or move a LOCAL branch or tag); --no-prune(-tags): remote.origin.prune/pruneTags in the config
+            # must not delete local tags or refs. Only refs/remotes/origin/server-sync is ever written.
+            args = ["fetch", "--no-tags", "--no-recurse-submodules", "--refmap=", "--no-prune", "--no-prune-tags"]
             ver = re.search(r"(\d+)\.(\d+)", run(["git", "--version"], ctx.repo, g.env)[1].decode("utf-8", "replace"))
             if ver and (int(ver.group(1)), int(ver.group(2))) >= (2, 29):
                 args.append("--no-write-fetch-head")
@@ -1218,7 +1366,18 @@ def keep_alert(st, flag, since):
         return
     kept.append({"class": flag["class"], "code": flag["code"], "where": flag["where"], "detail": flag["detail"],
                  "since": since, "banner": bool(flag.get("banner"))})
-    del kept[:-200]
+    if len(kept) > KEPT_MAX:
+        # SECRET alerts go last: a flood of integrity findings must not push a REVOKE FIRST out of the list
+        secret = [k for k in kept if isinstance(k, dict) and k.get("class") == "secret"][-KEPT_SECRET_MAX:]
+        other = [k for k in kept if isinstance(k, dict) and k.get("class") != "secret"]
+        other = other[len(other) - max(0, KEPT_MAX - len(secret)):] if other else []
+        keep_ids = set(id(k) for k in secret + other)
+        st["kept_dropped"] = int(st.get("kept_dropped") or 0) + sum(1 for k in kept if id(k) not in keep_ids)
+        kept[:] = [k for k in kept if id(k) in keep_ids]
+
+
+KEPT_MAX = 200
+KEPT_SECRET_MAX = 100
 
 
 # ----------------------------------------------------------------------------------------------- reading the branch
@@ -1284,6 +1443,7 @@ def scan_tree(ctx, batch, cache, entries, secret_ok, budget):
             e.withheld = True
             f.add("secret", "SECRET", e.shown, "a file NAME looks like a credential; it is shown masked. %s: the owner "
                   "revokes it at its source before anything else" % REVOKE)
+        name_order = name_flags(ctx, e.path, e.shown)          # every name, refused ones too: they are printed
         if not e.refused:
             res, why = scan_blob(ctx, batch, cache, e.sha, e.kind, budget)
             if res is None:
@@ -1293,25 +1453,42 @@ def scan_tree(ctx, batch, cache, entries, secret_ok, budget):
                 scanned.add(e.sha)
                 if scan_flags(ctx, e.path, e.shown, res, secret_ok):
                     e.withheld = True
-                name_res = scan_text(e.path)
-                if name_res["inj"] or name_res["ctl"]:
-                    f.add("instructions", "INJECTION", e.shown, "the file name reads like an instruction", banner=True)
         for code, detail in e.refused:
-            f.add("integrity", code, e.shown, detail + " (refused: not read, not printed, not exported)")
+            f.add("integrity", code, e.shown, detail + " (refused: not read, not printed, not exported)",
+                  banner=name_order)
     return scanned
 
 
+def name_flags(ctx, path, shown, tail=""):
+    """Flags for a file name that reads like an order (also with "_" or "/" between the words) or carries
+    terminal controls. -> True when the name reads like an order or request."""
+    r = scan_text(path.replace("/", " "))
+    if r["inj"]:
+        ctx.flags.add("instructions", "INJECTION", shown + tail, "the file name reads like an instruction", banner=True)
+    elif r["soft"]:
+        ctx.flags.add("note", "REQUEST", shown + tail, "the file name reads like a request", banner=True)
+    if r["ctl"].get("esc") or r["ctl"].get("ctrl") or r["ctl"].get("hidden"):
+        ctx.flags.add("instructions", "TERMINAL", shown + tail, "control or invisible characters in a file name",
+                      banner=True)
+    return bool(r["inj"] or r["soft"])
+
+
 def known_commit(ctx, hid, tip=None):
-    """'code' (in the history of HEAD or of a code branch), 'report-branch', or 'unknown' for a hex id from a report."""
+    """For a hex id from a report: 'code' (in the history of HEAD or of a LOCAL branch of this clone),
+    'remote-branch' (only a remote-tracking branch has it: anybody with push access can push such a branch),
+    'report-branch', or 'unknown'."""
     g = ctx.git
     full = g.commit_id(hid)
     if not full:
         return "unknown", ""
     if g.is_ancestor(full, "HEAD"):
         return "code", full
-    refs = g.out("for-each-ref", "--contains", full, "--format=%(refname)", "refs/heads/", "refs/remotes/")
-    if any(r.strip() and r.strip() != REF for r in refs.splitlines()):
+    refs = [r.strip() for r in g.out("for-each-ref", "--contains", full, "--format=%(refname)", "refs/heads/",
+                                     "refs/remotes/").splitlines() if r.strip()]
+    if any(r.startswith("refs/heads/") and r != "refs/heads/" + SYNC_BRANCH for r in refs):
         return "code", full
+    if any(r.startswith("refs/remotes/") and r != REF for r in refs):
+        return "remote-branch", full
     if tip and g.is_ancestor(full, tip):
         return "report-branch", full
     return "unknown", full
@@ -1419,10 +1596,11 @@ def parse_raw_diff(out):
 
 
 def folder_of(path):
+    """The folder of a path for the 'changed files' table, as printable text (the name comes from the branch)."""
     parts = path.split("/")
     if parts[0] != REPORT_ROOT:
         return "(outside %s)" % REPORT_ROOT if path != "README.md" else "(branch root)"
-    return parts[1] + "/" if len(parts) > 2 else "(top level)"
+    return clean_line(parts[1], 80) + "/" if len(parts) > 2 else "(top level)"
 
 
 # ----------------------------------------------------------------------------------------------- report parsers
@@ -1505,7 +1683,8 @@ def parse_tick(text):
 
 def parse_sync_note(text):
     d = {"code_branch": None, "code_commit": None, "modified": None, "runs_as_root": None, "scan_blind": False,
-         "skipped": 0, "notes": [], "tampering": False, "foreign_commits": False, "low_disk": False}
+         "skipped": 0, "notes": [], "tampering": False, "foreign_commits": False, "low_disk": False,
+         "scheduler_source": None, "scheduler_failed": False}
     m = re.search(r"^- code checkout: `([^`\n]{1,120})`[^\n`]{0,80} at commit `([0-9a-f]{7,40})`", text, re.M)
     if m:
         d["code_branch"], d["code_commit"] = clean_line(m.group(1), 80), m.group(2)
@@ -1516,6 +1695,10 @@ def parse_sync_note(text):
     if m:
         d["runs_as_root"] = m.group(1) == "root"
     d["scan_blind"] = re.search(r"exact values from 0 secret file\(s\)", text) is not None
+    m = re.search(r"^- scheduler status: ([^\n]{1,300})", text, re.M)
+    if m:
+        d["scheduler_source"] = clean_line(m.group(1), 160)
+        d["scheduler_failed"] = bool(re.search(r"--status-json` failed|output was not JSON", m.group(1)))
     sk = re.search(r"^## Skipped \(NOT sent\)\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if sk:
         d["skipped"] = sum(1 for l in sk.group(1).splitlines()
@@ -1702,11 +1885,22 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                 f.add("secret", "SECRET", "commit %s author/committer" % sid, "a credential-looking string in the "
                       "author or committer field; it is shown masked. %s: the owner revokes it at its source before "
                       "anything else" % REVOKE)
+            who_order = False
             if (c["an"], c["ae"]) != (BOT_NAME, BOT_EMAIL) or (c["cn"], c["ce"]) != (BOT_NAME, BOT_EMAIL):
+                who = "\n".join(c[k] for k in ("an", "ae", "cn", "ce"))
+                r = scan_text(who)
+                who_order = bool(r["inj"] or r["soft"] or r["ctl"])
+                if r["inj"] or r["ctl"].get("esc") or r["ctl"].get("hidden") or r["ctl"].get("ctrl"):
+                    f.add("instructions", "INJECTION", "commit %s author/committer" % sid, "the author or committer "
+                          "field reads like an instruction or carries control characters", banner=True)
+                elif r["soft"]:
+                    f.add("note", "REQUEST", "commit %s author/committer" % sid, "the author or committer field reads "
+                          "like a request", banner=True)
                 f.add("integrity", "AUTHOR", "commit %s" % sid,
                       "author %s <%s>, committer %s <%s>; expected %s <%s> for both (the server's sync tool never "
                       "writes anything else)" % (safe_text(c["an"], 60)[0], safe_text(c["ae"], 60)[0],
-                                                 safe_text(c["cn"], 60)[0], safe_text(c["ce"], 60)[0], BOT_NAME, BOT_EMAIL))
+                                                 safe_text(c["cn"], 60)[0], safe_text(c["ce"], 60)[0], BOT_NAME, BOT_EMAIL),
+                      banner=who_order)
             if len(c["parents"]) > 1:
                 f.add("integrity", "MERGE", "commit %s" % sid, "a merge commit (the sync tool never merges)")
             if not COMMIT_MSG_RE.match(c["msg"]):
@@ -1736,9 +1930,21 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
             f.add("note", "HISTORY_PARTIAL", "", "the changes of the newest %d of %d new commits were examined (authors "
                   "of all of them were checked); --deep examines every commit" % (len(examined), len(commits)))
         seen_hist = set()
+        hist_entries = 0
         for c in examined:
             sid = c["sha"][:12]
-            for status, path, mode, blob, valid in commit_changes(ctx, c["sha"]):
+            changes_c = commit_changes(ctx, c["sha"])
+            if len(changes_c) > MAX_TREE_FILES:
+                f.add("integrity", "TREE_LIMIT", "commit %s" % sid, "this commit changes %d files (the sync never "
+                      "changes that many); only the first %d were examined" % (len(changes_c), MAX_TREE_FILES))
+                changes_c = changes_c[:MAX_TREE_FILES]
+            hist_entries += len(changes_c)
+            if hist_entries > MAX_HISTORY_ENTRIES:
+                f.add("integrity", "TREE_LIMIT", "commit %s" % sid, "the new commits change more than %d files in "
+                      "all: older commits were not examined (a flood like this is not the work of the sync)"
+                      % MAX_HISTORY_ENTRIES)
+                break
+            for status, path, mode, blob, valid in changes_c:
                 if status == "D" or (path, blob) in seen_hist:
                     continue
                 seen_hist.add((path, blob))
@@ -1749,18 +1955,23 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                 at_tip = by_path.get(path)
                 if at_tip is not None and at_tip.sha == blob and at_tip.mode == mode:
                     continue                                     # reported from the tip tree
+                gone = " (commit %s, not at the tip now)" % sid
+                name_order = name_flags(ctx, path, shown, gone)
                 probs = structural_problems(mode, "commit" if mode == "160000" else "blob", path, None, allow_ext) \
                     if valid else [("BAD_NAME", "file name is not UTF-8")]
                 for code, detail in probs:
                     if code in ("UNEXPECTED_TYPE", "OVERSIZE"):
                         continue
-                    f.add("integrity", code, "%s (commit %s, not at the tip now)" % (shown, sid), detail)
+                    f.add("integrity", code, shown + gone, detail, banner=name_order)
                 kind = name_kind(path, allow_ext)
                 if probs and any(code != "OUTSIDE" for code, _ in probs) or kind is None or blob in tip_blobs:
                     continue
                 res, why = scan_blob(ctx, batch, cache, blob, kind, budget)
                 if res is not None:
-                    scan_flags(ctx, path, shown, res, secret_ok, "(commit %s, not at the tip now)" % sid)
+                    scan_flags(ctx, path, shown, res, secret_ok, gone.strip())
+                elif why.startswith("larger than"):
+                    f.add("integrity", "OVERSIZE", shown + gone, "%s: the server's sync never sends a file this large "
+                          "(not read)" % why, banner=name_order)
 
         # ---- changed files since the last look
         changes = []
@@ -1823,8 +2034,19 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                     f.add("server", "JOB_OVERDUE", "scheduler", "overdue: %s" % ", ".join(sch["overdue"][:12]))
                 if sch["disk_free_mb"] is not None and sch["disk_free_mb"] < max(LOW_DISK_MB, sch["min_free_mb"] or 0):
                     f.add("server", "LOW_DISK", "scheduler", "%.0f MB free on the server" % sch["disk_free_mb"])
+                # the sync regenerates tick_status.json on every run: an old one means the status is not current
+                lag = (ct - gen).total_seconds() / 3600.0 if (ct and gen) else None
+                if gen is None or sch["age_hours"] > SILENT_HOURS or (lag is not None and lag > STATUS_LAG_HOURS):
+                    f.add("server", "SCHEDULER", p_tick, "the scheduler status is stale: generated %s (%s h before now%s);"
+                          " the sync makes a new one every run" % (sch["generated_utc"] or "?", "?" if sch["age_hours"]
+                                                                  is None else "%.1f" % sch["age_hours"],
+                                                                  "" if lag is None else ", %.1f h before the newest "
+                                                                  "report" % lag))
         elif p_tick in by_path:
             f.add("server", "SCHEDULER", p_tick, "tick_status.json cannot be read")
+        elif (REPORT_ROOT + "/scheduler/tick_status.txt") in by_path:
+            f.add("server", "SCHEDULER", REPORT_ROOT + "/scheduler/tick_status.txt", "`tick.py --status-json` printed "
+                  "something that is not JSON on the server")
         else:
             f.add("note", "NO_SCHEDULER", p_tick, "the scheduler status is not published (the kit is not installed yet?)")
         p_sync = REPORT_ROOT + "/status/sync.md"
@@ -1839,6 +2061,9 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                 f.add("integrity", "FOREIGN_COMMITS", p_sync, "the server's own sync saw commits in the report branch "
                       "that its clone did not make (harmless once right after the server's clone was re-created; "
                       "otherwise somebody else pushes to the branch)")
+            if sn["scheduler_failed"]:
+                f.add("server", "SCHEDULER", p_sync, "the server's sync could not get the scheduler status (its note: "
+                      "`tick.py --status-json` failed or printed no JSON): the scheduler state is unknown")
             if sn["scan_blind"]:
                 f.add("server", "SCAN_BLIND", p_sync, "the server's secret scan knows 0 secret files (pattern rules "
                       "only): deploy/secret_files.local is empty")
@@ -1917,6 +2142,11 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                       "names commit %s, which is not in the history of this clone%s. Never pass a commit id from a "
                       "report to the owner as a version" % (hid, " (shallow clone: cannot verify)" if ctx.shallow else ""),
                       banner=True)
+            elif rec["known"] == "remote-branch":
+                f.add("instructions" if rec["ordered"] else "note", "COMMIT_ID", rec["where"],
+                      "names commit %s, which only a remote-tracking branch of this clone contains (not HEAD, not a "
+                      "local branch): anybody with push access can push such a branch. Never pass a commit id from a "
+                      "report to the owner as a version" % hid, banner=True)
             elif rec["ordered"]:
                 f.add("note", "COMMIT_ID", rec["where"], "tells somebody to update to commit %s (it is in the %s history)."
                       " The version for the server comes from this session's own `git rev-parse`, never from a report"
@@ -1955,14 +2185,26 @@ def finish_look(ctx, A, peek):
         if key in current or k.get("class") not in ("secret", "integrity"):
             continue
         f.items.append({"class": k["class"], "code": token(k.get("code")), "where": clean_line(str(k.get("where")), 240),
-                        "detail": clean_line(str(k.get("detail")), 400), "banner": False,
+                        "detail": clean_line(str(k.get("detail")), 400), "banner": k.get("banner") is True,
                         "kept_since": iso_field(k.get("since")) or "?"})
+    if st.get("kept_dropped"):
+        f.add("note", "KEPT_TRIMMED", "", "%d older kept alert(s) were dropped (at most %d are kept; SECRET alerts are "
+              "dropped last)" % (int(st["kept_dropped"]) if str(st["kept_dropped"]).isdigit() else 0, KEPT_MAX))
+    reset = st.get("state_reset") if isinstance(st.get("state_reset"), dict) else None
+    if reset:
+        f.add("note", "STATE_RESET", ".git/cloud_reader/state.json", "%s at %s: the last look, the fetch record and the "
+              "kept alerts were lost; everything on the branch counts as new"
+              % (clean_line(str(reset.get("why")), 120), iso_field(reset.get("utc")) or "?"))
     A["flags"] = f.items
     A["banner"] = f.banner()
     A["exit_code"] = exit_code_for(f.items)
     A["has_news"] = bool(A["branch"].get("new_commits"))
     if peek or A["branch"]["state"] != "present":
+        if reset and not peek:
+            st.pop("state_reset", None)
+            ctx.save_state()
         return
+    st.pop("state_reset", None)
     tip = A["branch"]["tip"]
     for x in f.items:
         if x["class"] in ("secret", "integrity") and not x.get("kept_since") and x.get("more") is None:
@@ -2108,10 +2350,11 @@ def render_status(A, status_lines=30):
         r = tsk["reply"]
         push = "" if tsk["pushed"] in (True, None) else "  [NOT PUSHED: the server cannot see it]"
         if r:
-            L.append("  %-34s ANSWERED status=%s replied=%s%s%s  questions: cloud %d, owner %d  -> show %s"
+            arg = shell_arg(r["path"].split("/", 1)[-1])
+            L.append("  %-34s ANSWERED status=%s replied=%s%s%s  questions: cloud %d, owner %d  -> %s"
                      % (tsk["name"][:34], r["status"], r["replied"], "  NEW" if r["new"] else "",
                         "" if r["id_matches"] else "  [id in the reply differs]", r["questions_cloud"], r["questions_owner"],
-                        r["path"].split("/", 1)[-1]))
+                        ("show " + arg) if arg else "show inbox (unusual file name: never paste it into a shell)"))
         else:
             L.append("  %-34s PENDING  priority=%s needs_owner=%s expires=%s%s%s"
                      % (tsk["name"][:34], tsk["priority"], tsk["needs_owner"], tsk["expires"],
@@ -2198,22 +2441,29 @@ def render_digest(A):
         else:
             said.append("с прошлого просмотра: новых коммитов %d, изменено файлов %d" % (b["new_commits"], A["changed"]["total"]))
         if A["changed"]["folders"]:
-            said.append("по папкам: " + ", ".join("%s %d" % (k.rstrip("/"), v["A"] + v["M"] + v["D"])
+            said.append("по папкам: " + ", ".join("%s %d" % (digest_name(k.rstrip("/")), v["A"] + v["M"] + v["D"])
                                                   for k, v in sorted(A["changed"]["folders"].items())[:10]))
         if sch:
             active = sum(1 for j in sch["jobs"] if j["state"] == "active")
             said.append("планировщик: %s; задач %d, активных %d, падают %d, не запускались %d"
                         % ("работает" if sch["alive"] else "НЕ работает", len(sch["jobs"]), active, len(sch["failing"]),
                            len(sch["not_run"])))
+        elif A["sync_note"] and A["sync_note"].get("scheduler_failed"):
+            said.append("планировщик: статус НЕ получен — на сервере `tick.py --status-json` не сработал")
         else:
             said.append("планировщик: статуса нет (комплект ещё не установлен?)")
         sn = A["sync_note"]
         if sn and sn["code_commit"]:
-            said.append("код на сервере: версия %s%s" % (sn["code_commit"][:12], (
-                ", отстаёт от HEAD на %s коммит(ов)" % sn["behind_head"]) if sn.get("code_commit_known") and sn.get("behind_head")
-                else ("" if sn.get("code_commit_known") else " — такой версии нет в истории HEAD")))
+            # no commit id here: the id in a report is report text; the owner gets ids only from `git rev-parse`
+            if sn.get("code_commit_known"):
+                said.append("код на сервере: версия из истории HEAD%s" % (
+                    ", отстаёт от HEAD на %s коммит(ов)" % sn["behind_head"] if sn.get("behind_head") else ", это HEAD"))
+            else:
+                said.append("код на сервере: версии из отчёта НЕТ в истории HEAD этого клона (id — только в status, "
+                            "владельцу его не передавать)")
         for j in A["journals"][:4]:
-            said.append("журнал %s: %d строк%s" % (j["path"].split("/")[-1], j["rows"], " (изменился)" if j["changed"] else ""))
+            said.append("журнал %s: %d строк%s" % (digest_name(j["path"].split("/")[-1]), j["rows"],
+                                                  " (изменился)" if j["changed"] else ""))
         for t in A["inbox"]["tasks"][:8]:
             r = t["reply"]
             if r:
@@ -2236,7 +2486,10 @@ def render_digest(A):
         for t in A["inbox"]["tasks"]:
             r = t["reply"]
             if r and r["new"] and r["verdict"] == "ok":
-                cloud.append("прочитать ответ на задачу %s: `%s show %s`" % (t["num"], tool, r["path"].split("/", 1)[-1]))
+                arg = shell_arg(r["path"].split("/", 1)[-1])
+                cloud.append("прочитать ответ на задачу %s: `%s show %s`" % (t["num"], tool, arg) if arg else
+                             "прочитать ответ на задачу %s: `%s show inbox` (у файла необычное имя: не вставлять его "
+                             "в shell, выбрать из списка)" % (t["num"], tool))
             elif not r and t["pushed"] is False:
                 cloud.append("задача %s не отправлена в origin: закоммитить, отправить, назвать владельцу версию" % t["num"])
         if A["zhao"]["present"] and (A["zhao"]["changed"] or b["first_look"]):
@@ -2265,7 +2518,7 @@ def render_digest(A):
                          "пользователь trader вместо root)")
         elif sch and sch["failing"]:
             owner.append("задачи на сервере падают (%s): облачная сессия разбирает логи; если причина на сервере — "
-                         "открыть там сессию" % ", ".join(sch["failing"][:4]))
+                         "открыть там сессию" % ", ".join(digest_name(n) for n in sch["failing"][:4]))
         if ("server", "ROOT") in by_code:
             owner.append("задачи на сервере идут от root: вместе с серверным Claude перевести их на отдельного "
                          "пользователя (SERVER_PROMPT.md, правило 11; SERVER_RUNBOOK.md, раздел 0.1)")
@@ -2287,13 +2540,14 @@ def render_digest(A):
         if cls == "note":
             continue
         n = sum(1 + (x.get("more") or 0) for x in xs)
-        where = xs[0]["where"]
+        where = digest_name(xs[0]["where"]) if xs[0]["where"] else ""
         item = "%s%s%s" % (RU_CODE.get(code, code), (" (%d)" % n) if n > 1 else "", (": " + where) if where else "")
         if cls == "secret":
             broken.insert(0, "%s — %s; текст не показан" % (REVOKE, item))
         elif code in ("JOB_FAILING", "JOB_NOT_RUN", "JOB_OVERDUE"):
             names = sch[{"JOB_FAILING": "failing", "JOB_NOT_RUN": "not_run", "JOB_OVERDUE": "overdue"}[code]] if sch else []
-            broken.append("%s: %s" % (RU_CODE[code], ", ".join(names[:8]) + (" …" if len(names) > 8 else "")))
+            broken.append("%s: %s" % (RU_CODE[code], ", ".join(digest_name(n) for n in names[:8]) +
+                                      (" …" if len(names) > 8 else "")))
         elif code == "SILENT":
             broken.append("сервер молчит %.1f ч (порог %g ч)" % (A["silent"]["hours"], SILENT_HOURS))
         else:
@@ -2524,8 +2778,10 @@ def cmd_show(ctx, args):
                 redact.update(range(la, lb + 1))
                 L.append("!! %s: line %d looks like a credential (%s, %d characters)." % (REVOKE, la, rule, length))
             if not getattr(args, "redacted", False):
+                arg = shell_arg(e.path.split("/", 1)[-1]) if e.shown == e.path else ""
                 L.append("server_reports: WITHHELD: this file is not printed. The owner revokes the key at its source "
-                         "first. `show --redacted %s` prints the file without the affected lines." % e.shown.split("/", 1)[-1])
+                         "first. %s prints the file without the affected lines."
+                         % (("`show --redacted %s`" % arg) if arg else "`show --redacted PATH`"))
                 doc["flags"] = [{"code": "SECRET", "line": la, "rule": rule, "length": length} for la, lb, rule, length in s.get("sec", [])]
                 return emit(args, L, doc, EXIT_SECRET)
         if s.get("inj") or s.get("soft") or (s.get("ctl") or {}).get("esc") or (s.get("ctl") or {}).get("hidden") \
@@ -2553,7 +2809,8 @@ def cmd_show(ctx, args):
             doc["truncated"] = True
         out_lines = []
         for i, line in enumerate(body, 1):
-            out_lines.append("[line withheld: credential-looking]" if i in redact else cut(clean(line), 500))
+            hidden_line = i in redact or (e.withheld and bool(find_secrets(normalize(line))))   # belt and braces
+            out_lines.append("[line withheld: credential-looking]" if hidden_line else cut(clean(line), 500))
         doc["lines"] = out_lines
         L += [DATA_PREFIX + l for l in out_lines]
         L.append("=== end of %s: %d of %d line(s) shown%s ===" % (e.shown, len(out_lines), total,
@@ -2569,7 +2826,10 @@ def cmd_show(ctx, args):
 
 
 def normalize_lines(text):
-    return text.replace("\r\n", "\n").split("\n")[:-1] if text.endswith("\n") else text.replace("\r\n", "\n").split("\n")
+    """Lines exactly as scan_text() numbers them (a lone CR is a line end there too), so that a withheld line
+    number points at the same line here."""
+    t = (text[1:] if text.startswith("\ufeff") else text).replace("\r\n", "\n").replace("\r", "\n")
+    return t.split("\n")[:-1] if t.endswith("\n") else t.split("\n")
 
 
 MARKER = "MANIFEST.json"
@@ -2683,8 +2943,10 @@ def cmd_export(ctx, args):
         except BaseException:
             shutil.rmtree(tmp, ignore_errors=True)
             raise
-        with open(os.path.join(root, "LATEST"), "w", encoding="utf-8") as f:
+        fd, tmp_latest = tempfile.mkstemp(prefix=".LATEST.", dir=root)   # replace, never write through a link
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(commit[:12] + "\n")
+        os.replace(tmp_latest, os.path.join(root, "LATEST"))
         prune_exports(root, r"^[0-9a-f]{12}\Z", max(1, args.keep))
     finally:
         batch.close()

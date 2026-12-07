@@ -1,0 +1,390 @@
+{
+ "fresh_download_utc": "2026-12-07T10:24Z",
+ "sources": {
+  "EURUSD": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU (accessed 2026-12-07)",
+  "USDJPY": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXJPUS (accessed 2026-12-07)",
+  "GBPUSD": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSUK (accessed 2026-12-07)",
+  "USDCHF": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXSZUS (accessed 2026-12-07)",
+  "AUDUSD": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSAL (accessed 2026-12-07)",
+  "NIKKEI225": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225 (accessed 2026-12-07)",
+  "NASDAQ100": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100 (accessed 2026-12-07)",
+  "SP500": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500 (accessed 2026-12-07)",
+  "US10Y": "FRED DGS10 + DTB3 (accessed 2026-12-07), Swinkels (2019) formulas re-implemented",
+  "GOLD": "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=xau&sort=exchangedate&order=asc&json and valcode=usd (accessed 2026-12-07)",
+  "SILVER": "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=xag&sort=exchangedate&order=asc&json and valcode=usd (accessed 2026-12-07)",
+  "COPPER": "https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash&year={2008,2015,2020,2026} (accessed 2026-12-07)"
+ },
+ "compare": {
+  "EURUSD": {
+   "label": "EURUSD FRED DEXUSEU fresh vs author clean",
+   "author_first": "1999-01-04",
+   "author_last": "2026-11-23",
+   "author_n": 6994,
+   "fresh_n_in_range": 6994,
+   "common": 6994,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 1.0,
+   "fresh_last": "2026-11-23",
+   "fred_blank_rows": 282
+  },
+  "USDJPY": {
+   "label": "USDJPY FRED DEXJPUS fresh vs author clean",
+   "author_first": "1974-01-02",
+   "author_last": "2026-11-23",
+   "author_n": 13265,
+   "fresh_n_in_range": 13269,
+   "common": 13265,
+   "only_fresh": 4,
+   "only_author": 0,
+   "only_fresh_examples": [
+    "1974-01-15",
+    "1974-01-16",
+    "1974-01-17",
+    "1974-01-18"
+   ],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.9999999999999999,
+   "fresh_last": "2026-11-23",
+   "fred_blank_rows": 572
+  },
+  "GBPUSD": {
+   "label": "GBPUSD FRED DEXUSUK fresh vs author clean",
+   "author_first": "1973-03-19",
+   "author_last": "2026-11-23",
+   "author_n": 13467,
+   "fresh_n_in_range": 13467,
+   "common": 13467,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 1.0,
+   "fresh_last": "2026-11-23",
+   "fred_blank_rows": 566
+  },
+  "USDCHF": {
+   "label": "USDCHF FRED DEXSZUS fresh vs author clean",
+   "author_first": "1973-03-19",
+   "author_last": "2026-11-23",
+   "author_n": 13467,
+   "fresh_n_in_range": 13467,
+   "common": 13467,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.9999999999999999,
+   "fresh_last": "2026-11-23",
+   "fred_blank_rows": 566
+  },
+  "AUDUSD": {
+   "label": "AUDUSD FRED DEXUSAL fresh vs author clean",
+   "author_first": "1983-12-12",
+   "author_last": "2026-11-23",
+   "author_n": 10777,
+   "fresh_n_in_range": 10777,
+   "common": 10777,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.9999999999999999,
+   "fresh_last": "2026-11-23",
+   "fred_blank_rows": 573
+  },
+  "NIKKEI225": {
+   "label": "NIKKEI225 FRED NIKKEI225 fresh vs author clean",
+   "author_first": "1949-05-16",
+   "author_last": "2026-12-04",
+   "author_n": 19236,
+   "fresh_n_in_range": 19253,
+   "common": 19236,
+   "only_fresh": 17,
+   "only_author": 0,
+   "only_fresh_examples": [
+    "1981-12-29",
+    "1981-12-30",
+    "1981-12-31",
+    "1982-01-01",
+    "1982-12-29"
+   ],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.9999999999999999,
+   "fresh_last": "2026-12-04",
+   "fred_blank_rows": 982
+  },
+  "NASDAQ100": {
+   "label": "NASDAQ100 FRED NASDAQ100 fresh vs author clean",
+   "author_first": "1986-01-02",
+   "author_last": "2026-12-04",
+   "author_n": 10313,
+   "fresh_n_in_range": 10313,
+   "common": 10313,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 1.0,
+   "fresh_last": "2026-12-04",
+   "fred_blank_rows": 362
+  },
+  "SP500": {
+   "label": "SP500 FRED SP500 fresh vs author clean",
+   "author_first": "2016-12-05",
+   "author_last": "2026-12-03",
+   "author_n": 2512,
+   "fresh_n_in_range": 2513,
+   "common": 2512,
+   "only_fresh": 1,
+   "only_author": 0,
+   "only_fresh_examples": [
+    "2020-03-12"
+   ],
+   "only_author_examples": [],
+   "max_abs_logdiff": 0.0,
+   "median_abs_logdiff": 0.0,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 1.0,
+   "fresh_last": "2026-12-03",
+   "fred_blank_rows": 96
+  },
+  "US10Y": {
+   "label": "US10Y synthetic excess-return index rebuilt independently",
+   "author_first": "1962-01-02",
+   "author_last": "2026-12-03",
+   "author_n": 16215,
+   "fresh_n_in_range": 16215,
+   "common": 16215,
+   "only_fresh": 0,
+   "only_author": 0,
+   "only_fresh_examples": [],
+   "only_author_examples": [],
+   "max_abs_logdiff": 4.94474683421231e-10,
+   "median_abs_logdiff": 6.766853744011314e-11,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.999999999999999,
+   "fresh_last": "2026-12-03"
+  },
+  "GOLD": {
+   "label": "GOLD NBU xau/usd fresh vs author clean (after NBU repeat rule)",
+   "author_first": "2001-01-03",
+   "author_last": "2026-12-07",
+   "author_n": 6328,
+   "fresh_n_in_range": 6329,
+   "common": 6328,
+   "only_fresh": 1,
+   "only_author": 0,
+   "only_fresh_examples": [
+    "2022-07-21"
+   ],
+   "only_author_examples": [],
+   "max_abs_logdiff": 4.817959364800117e-10,
+   "median_abs_logdiff": 8.348832736260192e-11,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 0.9999999999999996,
+   "fresh_last": "2026-12-07"
+  },
+  "SILVER": {
+   "label": "SILVER NBU xag/usd fresh vs author clean (after NBU repeat rule)",
+   "author_first": "2001-01-03",
+   "author_last": "2026-12-07",
+   "author_n": 6265,
+   "fresh_n_in_range": 6266,
+   "common": 6265,
+   "only_fresh": 1,
+   "only_author": 0,
+   "only_fresh_examples": [
+    "2022-07-21"
+   ],
+   "only_author_examples": [],
+   "max_abs_logdiff": 4.943054854322781e-10,
+   "median_abs_logdiff": 7.122413769877767e-11,
+   "n_logdiff_gt_1e-6": 0,
+   "corr_1bar_returns": 1.0,
+   "fresh_last": "2026-12-07"
+  },
+  "COPPER_sample_years": {
+   "fresh_rows": 998,
+   "common": 998,
+   "author_rows_in_those_years": 998,
+   "max_abs_logdiff": 0.0
+  }
+ },
+ "lookahead": {
+  "GOLD_nbu_calcdate_lag_days_last400": {
+   "1": 228,
+   "3": 115,
+   "2": 57
+  },
+  "SILVER_nbu_calcdate_lag_days_last400": {
+   "1": 228,
+   "3": 115,
+   "2": 57
+  },
+  "AUDUSD_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.01457,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "BRENT_construction": {
+   "runs_ge3_equal": 10,
+   "share_zero_change": 0.0187,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "COPPER_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.00439,
+   "weekend_bars": 1,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "EUROSTOXX50_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.00169,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "EURUSD_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.00929,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "GBPUSD_construction": {
+   "runs_ge3_equal": 2,
+   "share_zero_change": 0.01077,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "GOLD_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.0,
+   "weekend_bars": 152,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "NASDAQ100_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.00184,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "NATGAS_construction": {
+   "runs_ge3_equal": 2,
+   "share_zero_change": 0.01026,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "NIKKEI225_construction": {
+   "runs_ge3_equal": 4,
+   "share_zero_change": 0.00395,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "NZDUSD_construction": {
+   "runs_ge3_equal": 8,
+   "share_zero_change": 0.01786,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "PLATINUM_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.0,
+   "weekend_bars": 145,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "SILVER_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.0,
+   "weekend_bars": 153,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "SP500_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.0004,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "US10Y_construction": {
+   "runs_ge3_equal": 0,
+   "share_zero_change": 0.00031,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "USDCAD_construction": {
+   "runs_ge3_equal": 4,
+   "share_zero_change": 0.01485,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "USDCHF_construction": {
+   "runs_ge3_equal": 2,
+   "share_zero_change": 0.01307,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "USDJPY_construction": {
+   "runs_ge3_equal": 13,
+   "share_zero_change": 0.01636,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "WTI_construction": {
+   "runs_ge3_equal": 2,
+   "share_zero_change": 0.01204,
+   "weekend_bars": 0,
+   "median_gap_days": 1.0,
+   "monotone_dates": true
+  },
+  "EURUSD_fred_blank_dates_present_in_author_file": 0,
+  "USDJPY_fred_blank_dates_present_in_author_file": 0,
+  "GBPUSD_fred_blank_dates_present_in_author_file": 0,
+  "USDCHF_fred_blank_dates_present_in_author_file": 0,
+  "AUDUSD_fred_blank_dates_present_in_author_file": 0,
+  "NIKKEI225_fred_blank_dates_present_in_author_file": 0,
+  "NASDAQ100_fred_blank_dates_present_in_author_file": 0,
+  "SP500_fred_blank_dates_present_in_author_file": 0
+ }
+}

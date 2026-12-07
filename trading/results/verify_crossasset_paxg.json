@@ -1,0 +1,26 @@
+{
+ "bars": 2292,
+ "first": "2020-08-28",
+ "last": "2026-12-06",
+ "paxg_ohlc_zero": {
+  "n": 80,
+  "mean": 0.27470173438487266
+ },
+ "paxg_closeonly_zero": {
+  "n": 69,
+  "mean": 0.2967124685246592
+ },
+ "paxg_ohlc_realistic": {
+  "n": 80,
+  "mean": 0.21036997347918676
+ },
+ "paxg_closeonly_realistic": {
+  "n": 69,
+  "mean": 0.2287761059615612
+ },
+ "nbu_gold_same_period_realistic": {
+  "n": 41,
+  "mean": 0.8497779874501749,
+  "note": "NBU trades entered in the PAXG window; signals use NBU history before it"
+ }
+}

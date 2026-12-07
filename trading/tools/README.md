@@ -27,7 +27,7 @@ python3 trading/tools/server_reports.py show inbox/001-first-contact-reply.md   
 
 | команда | что делает |
 |---|---|
-| `fetch` | только `git fetch --no-tags` в `refs/remotes/origin/server-sync` |
+| `fetch` | только `git fetch --no-tags --refmap= --no-prune --no-prune-tags` в `refs/remotes/origin/server-sync`: настройки `remote.origin.*` не могут заставить его создать или сдвинуть локальную ветку или тег |
 | `show` без пути / `show logs` | список файлов и что отклонено |
 | `export [DIR]` | копия читаемых отчётов вне репозитория (по умолчанию `$SERVER_REPORTS_SCRATCH`, иначе `/tmp/claude-0/s/914018208470/scratchpad/server_reports/`; папка внутри репозитория отклоняется) + `MANIFEST.json`, `UNTRUSTED_DATA.txt` |
 | `zhao` | если есть `server_reports/zhao/fills.csv` или `trades.csv`: копия в scratch и `trading/deploy/journal_audit.py` на копии; печатает путь к отчёту |
@@ -66,10 +66,18 @@ python3 trading/tools/server_reports.py show inbox/001-first-contact-reply.md   
 | `ORPHAN_REPLY` | ответ на задачу, которой нет в `trading/deploy/inbox/` |
 | `SERVER_TAMPER_NOTE`, `FOREIGN_COMMITS` | сам сервер сообщил `TAMPERING?` или чужие коммиты |
 | `INJECTION`, `TERMINAL`, `HIDDEN` | текст-приказ ИИ, escape-последовательности терминала, невидимые символы. При печати они вырезаются |
-| `COMMIT_ID` | отчёт называет коммит, которого нет в истории этого клона, или велит на него обновиться |
-| `SILENT`, `SCHEDULER`, `JOB_FAILING`, `JOB_NOT_RUN`, `JOB_OVERDUE`, `LOW_DISK`, `SCAN_BLIND`, `ROOT` | состояние сервера (код 6); `ROOT` — задачи или sync идут от root, а правило 11 в `SERVER_PROMPT.md` это запрещает |
+| `COMMIT_ID` | отчёт называет коммит, которого нет в истории этого клона, или велит на него обновиться. Короткий id ищется только как id объекта (тег с «шестнадцатеричным» именем не считается). Коммит, который есть только в удалённой ветке (`refs/remotes/...`), а не в HEAD и не в локальной ветке, кодом не считается |
+| `TREE_LIMIT` | в дереве или в истории новых коммитов слишком много файлов (больше 20 000 в коммите или 300 000 за просмотр): проверена только часть |
+| `SILENT`, `SCHEDULER`, `JOB_FAILING`, `JOB_NOT_RUN`, `JOB_OVERDUE`, `LOW_DISK`, `SCAN_BLIND`, `ROOT` | состояние сервера (код 6); `ROOT` — задачи или sync идут от root, а правило 11 в `SERVER_PROMPT.md` это запрещает. `SCHEDULER` также когда `tick.py --status-json` на сервере не сработал (строка `scheduler status` в `status/sync.md`) и когда `tick_status.json` старый (старше 26 ч или на 6 ч старше последнего отчёта) |
+| `REQUEST`, `KEPT_TRIMMED`, `STATE_RESET` | заметки (код не меняют): текст или имя похожи на просьбу к ИИ; старые сохранённые тревоги вытеснены (SECRET вытесняются последними); файл состояния `.git/cloud_reader/state.json` был испорчен и начат заново |
 
 Тревоги классов SECRET и INTEGRITY повторяются в каждом следующем просмотре до `ack`.
+
+Имена файлов и папок (и отклонённых тоже), поля автора и коммиттера тоже проверяются на «приказы»; такая
+тревога несёт баннер и в следующих просмотрах. В русский дайджест попадают только слова самого инструмента,
+числа и имена из одного «простого» токена, которые не похожи на приказ; остальное заменяется на «имя из ветки
+скрыто». Id коммита из отчёта в дайджест не попадает. Команды, которые предлагают дайджест и `status`,
+содержат имя файла только если его можно вставить в shell как есть (`[A-Za-z0-9_.+@/-]`, не с `-`).
 
 ## Пределы
 
@@ -79,7 +87,10 @@ python3 trading/tools/server_reports.py show inbox/001-first-contact-reply.md   
 - 20 000 файлов в дереве;
 - 400 МБ сканирования за запуск;
 - 500 МБ на экспорт;
-- fetch — 240 с.
+- fetch — 240 с;
+- 300 000 изменённых файлов в истории за просмотр;
+- скорость сканирования: около 1 с на МБ в худшем случае (5 МБ «враждебного» текста — 4–8 с); текст, который при
+  NFKC-свёртке растёт больше чем вдвое, сканируется без свёртки и помечается `HIDDEN`.
 
 Глубина проверки истории:
 - изменения проверяются в 500 новейших коммитах; при первом просмотре и после переписанной истории — в 200;
@@ -96,7 +107,8 @@ python3 trading/tools/server_reports.py show inbox/001-first-contact-reply.md   
 ## Тесты
 
 ```bash
-python3 trading/tools/test_server_reports.py -v
+python3 trading/tools/test_server_reports.py -v        # 36 тестов автора
+python3 trading/tools/test_server_reports_adv.py -v    # 23 враждебных теста ревью (verify_cloud_reader, 2026-12-07)
 ```
 
 Сначала настоящий `sync_reports.py` строит ветку в локальном bare-репозитории. Потом в ту же ветку
