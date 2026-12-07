@@ -9,6 +9,7 @@ in logger v1, OKX rows without usd.
     python3 -m live.analysis.synth --power --reps 24 --workers 2                 # size / power table at the look
     python3 -m live.analysis.synth --schedule-null                               # false positives: daily vs one look
     python3 -m live.analysis.synth --mechanical-null                             # L1/L2 controls: old vs amended
+    python3 -m live.analysis.synth --shuffle-null                                # A9 shuffle placebo vs the old p
 
 Planted effects (all zero for --effect noise):
     bounce   mean reversal (fraction) over the next hour after a real GEX level is touched
@@ -582,6 +583,35 @@ def mechanical_null_study(source="real", window_days=120, seed=3, coin_sets=(("B
     return pd.DataFrame(rows)
 
 
+def shuffle_null_study(worlds=8, days=120, draws=100, seed=3, source="synth", windows=None):
+    """Amendment A9: the liquidation-shuffle placebo under the price-only null. Per world: the observed CONF t of L1/L2
+    (past-only controls, A4), the mean / sd of the placebo t, the equal-tailed shuffle p and, for comparison, the
+    pre-A9 within-set permutation p. source='synth': mechanical_arrays() worlds (a planted price-only continuation after
+    sharp bars, so the A4 controls are biased); the full study on real prices is results/loggers_amend2_null.py."""
+    from . import common as C
+    from . import liq_eval as L
+    rows = []
+    for i in range(worlds):
+        c, bars = mechanical_arrays(days, seed + i)
+        idx = pd.date_range(START, periods=len(c), freq="5min")
+        frame = pd.DataFrame({"open": c, "high": c, "low": c, "close": c}, index=idx)
+        cov = np.ones(len(c), bool)
+        tab = L.cascade_table(bars, cov, {"BTC": frame}, ["BTC"])
+        t0, t1 = idx[0], idx[-1]
+        dr = L.shuffle_placebo(bars, cov, {"BTC": frame}, ["BTC"], C.split_bounds(t0, t1)[1], n_draws=draws)
+        part = C.part_of(tab["t"], t0, t1)
+        for tid, col in (("L1", "y1h"), ("L2", "y4h")):
+            h = L.HORIZONS[col]
+            r = L.cascade_test(tid, "", tab, col, t0, t1, 1.0, days, placebo=dr[(L.Z_CASCADE, h)])
+            ok = np.isfinite((tab[col] - tab[col + "_plac"]).to_numpy()) & (part == "CONF")
+            rows.append({"world": i, "test": tid, "t_day": r["conf"]["t_day"], "p_shuffle": r["conf"]["p"],
+                         "placebo_mean": float(np.nanmean(dr[(L.Z_CASCADE, h)])),
+                         "placebo_sd": float(np.nanstd(dr[(L.Z_CASCADE, h)])),
+                         "p_sets": L._perm_p_sets(list(tab.loc[ok, col + "_set"]), r["conf"]["est"]),
+                         "verdict": r["verdict"]})
+    return pd.DataFrame(rows)
+
+
 def summarize_null(df):
     """Mean / sd of t across windows with Monte-Carlo errors; share of windows with |t| >= 2 and >= 3."""
     out = []
@@ -613,7 +643,14 @@ def main():
     ap.add_argument("--mechanical-null", action="store_true", help="L1/L2 controls under a no-information null (A4)")
     ap.add_argument("--source", default="real", choices=["real", "synth"])
     ap.add_argument("--coin-sets", default="BTC,ETH,SOL", help="';'-separated coin triples for --mechanical-null")
+    ap.add_argument("--shuffle-null", action="store_true", help="A9 liquidation-shuffle placebo under the price-only null")
     a = ap.parse_args()
+    if a.shuffle_null:
+        df = shuffle_null_study()
+        print(df.round(4).to_string(index=False))
+        if a.csv:
+            df.to_csv(a.csv, index=False)
+        return
     if a.schedule_null:
         df = schedule_null_study(a.sims)
         print(df.to_string(index=False))

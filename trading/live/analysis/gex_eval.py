@@ -391,8 +391,11 @@ def regime_frame(df, px, col, hz):
     sec = (C.ns(idx) // 10 ** 9) % 86400
     on_grid = (sec % (hz * C.BAR_S)) == 0
     g = np.flatnonzero(on_grid)
+    ma7 = pd.Series(c).rolling(2016, min_periods=1000).mean().shift(1).to_numpy()   # A9.7: price-only regime, past-only
+    with np.errstate(invalid="ignore"):
+        below = np.where(np.isfinite(ma7) & np.isfinite(o), (o < ma7).astype(float), np.nan)
     out = pd.DataFrame({"t": idx[g], "net": net[g], "rv_f": rv_f[g], "rv_b": rv_b[g], "rv_b24": rv_b24[g],
-                        "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g]})
+                        "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g], "below7": below[g]})
     out["neg"] = np.where(np.isfinite(out["net"]), (out["net"] < 0).astype(float), np.nan)
     win = max(int(14 * 288 / hz), 10)
     prev = out["net"].shift(1)
@@ -466,9 +469,26 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="ne
                     "- keep collecting until the regime changes")
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= econ_thr
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
+    if fit is _rv_prep and res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
+        # amendment A9.7: under the price-only null 'gamma < 0 <=> price below its 7-day mean' the RV test confirms in a
+        # few % of windows - a verdict is not separable from the price trend / volatility regime that the sign tracks
+        res["why"] += "; A9.7: not separable from the price trend (compare with 'price below its 7-day mean')"
+        res["attribution"] = "gamma sign or the price trend / volatility regime it tracks"
+    res["trend_phi"] = _phi(fr["neg"], fr.get("below7"))
     res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=stats["full"]["n"],
                mde=C.mde(stats["conf"]["n"], stats["conf"].get("sd", float("nan"))), good_days=good_days)
     return res
+
+
+def _phi(a, b):
+    """Correlation of two 0/1 series (NaN-safe); NaN when either is constant or missing."""
+    if b is None:
+        return float("nan")
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    ok = np.isfinite(a) & np.isfinite(b)
+    if ok.sum() < 20 or np.ptp(a[ok]) == 0 or np.ptp(b[ok]) == 0:
+        return float("nan")
+    return float(np.corrcoef(a[ok], b[ok])[0, 1])
 
 
 # ------------------------------------------------------------------ IBIT vs Deribit (descriptive)
@@ -578,6 +598,7 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
     out["tests"].append(regime_test("G3", prim[3][1], fr1, t0, t1, _ac_prep, ECON_AC, 12))
 
     d = out["desc"]
+    d["g2_trend_phi"] = out["tests"][2].get("trend_phi", float("nan"))
     if len(eb):
         real = eb[eb["kind"] == "real"]
         d["touches_by_level"] = {f"{b}/{t}": int(n) for (b, t), n in real.groupby(["bucket", "typ"]).size().items()}

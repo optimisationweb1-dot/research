@@ -9,9 +9,10 @@ Prices  5m perp candles: data.binance.vision for history + BingX (ccxt) for the 
 Writes  live/state/analysis_report.md  (< 150 lines, safe to paste into chat: no keys, no account data)
         live/state/analysis_report.json (all numbers)
         live/state/analysis_confirmatory.json (final verdicts, written once per scheduled look - amendment A7)
-Protocol: trading/research/loggers_prereg.md (with the amendment of 2026-12-07). A test gets ONE confirmatory
+Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07, A3-A9). A test gets ONE confirmatory
 verdict, on data up to day 120 of collection (180 / 240 if its minimum is not met earlier); every other number in
-the daily report is exploratory and labelled so. Nothing here places orders or needs API keys.
+the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look). Each look freezes
+the sha256 of the prereg and of the analysis code next to its verdicts. Nothing here places orders or needs API keys.
 """
 import argparse
 import json
@@ -206,11 +207,15 @@ def build_report(res, conf, prices, args, elapsed, now):
         if n_cand:
             L.append(f"- CANDIDATE среди 8 первичных: {n_cand}. Без всякого эффекта хотя бы один CANDIDATE из 8 бывает в "
                      "~10–25% случаев (A9.6) — это не результат, ждать повтора.")
-        for fam, tid, r in fin:
-            if r.get("attribution"):
-                L.append(f"- {tid}: эффект сверх движения самого бара (плацебо-перестановка ликвидаций пройдена, A9); "
-                         "другие черты пути цены (пробой суточного минимума/максимума, часовое движение) не "
-                         "контролируются — причина не обязательно ликвидации.")
+        g2a = [tid for fam, tid, r in fin if r.get("attribution") and fam == "gex"]
+        if g2a:
+            L.append(f"- {', '.join(g2a)}: при нулевой модели «гамма < 0, когда цена ниже 7-дневной средней» такой тест "
+                     "подтверждается в нескольких процентах окон (A9.7) — сначала сравнить с этим ценовым правилом.")
+        attr = [tid for fam, tid, r in fin if r.get("attribution") and fam == "liq"]
+        if attr:
+            L.append(f"- {', '.join(attr)}: эффект любого знака сверх движения самого бара (плацебо-перестановка "
+                     "ликвидаций пройдена, A9); другие черты пути цены (пробой суточного минимума/максимума, часовое "
+                     "движение) не контролируются — причина не обязательно ликвидации.")
     else:
         L.append("Окончательных вердиктов пока нет — когда и по каким данным будет взгляд, написано в строках выше. "
                  "Когда появятся: «кандидат» — не результат (без всякого эффекта хотя бы один кандидат из 8 тестов "
@@ -266,6 +271,9 @@ def build_report(res, conf, prices, args, elapsed, now):
             L.append(f"- GEX стены: «разворот первым» — реальные {C.fmt(g1.get('rev_real'))}, плацебо "
                      f"{C.fmt(g1.get('rev_plac'))}; средняя 1h-доходность реальных касаний против нуля "
                      f"{_est(g1['real_vs0'], 'ret')} (t_day {_t(g1['real_vs0'])})")
+        if dg.get("g2_trend_phi") is not None and np.isfinite(dg.get("g2_trend_phi", np.nan)):
+            L.append(f"- GEX: связь знака гаммы с «цена ниже 7-дневной средней» (корреляция 0/1 на 4-часовой сетке) "
+                     f"{dg['g2_trend_phi']:+.2f}; чем дальше она от нуля, тем меньше G2 говорит о гамме сверх тренда цены (A9.7)")
         L.append("- GEX: доля снимков с отрицательной гаммой all/0dte/1dte: "
                  + " / ".join(C.fmt(dg.get(f"share_neg_{b}")) for b in ("all", "0dte", "1dte"))
                  + "; медианное расстояние уровней all от цены (call/put/zero): "

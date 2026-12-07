@@ -4,7 +4,9 @@
 Fixtures in live/analysis/fixtures/ are REAL logger output collected on 2026-12-07 (logger v1 as deployed on
 2026-10-01 and logger v2), wallet addresses replaced by hashes. SKIP_SLOW=1 skips the truncation and synthetic
 end-to-end parts. Amendment 2026-12-07 of the prereg: A3 late rows, A4 past-only L controls, A5 past-only wallet
-classes, A6/A4/A5 truncation (no look-ahead), A7 one confirmatory look (no verdict before it).
+classes, A6/A4/A5 truncation (no look-ahead), A7 one confirmatory look (no verdict before it); amendment A9: F1
+critical values, F2 exact shifts and the placebo floor, F3 liquidation-shuffle placebo, F4/F5 nothing verdict-like
+before the look, F6 frozen hashes, F7 family-wise line (test_a9_stats, test_a9_shuffle, test_synthetic).
 """
 import gzip
 import json
@@ -443,6 +445,7 @@ def test_synthetic(root):
     sec3 = text.split("## 3.")[1].split("## 4.")[0]
     assert "t посл. 40% (разведка)" in sec3 and "p CONF" not in text and "p плацебо" not in sec3, sec3
     assert "10–25%" in text.split("## 3.")[0]
+    assert "7-дневной средней» (корреляция" in text and abs(res["gex"]["desc"]["g2_trend_phi"]) < 0.5   # A9.7
     # (2) the look is due (now >= T0 + 120 d + 3 d): verdicts on data before T0 + 120 d, frozen to the state folder
     res, text = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
                             now=T0 + pd.Timedelta(days=124))
@@ -459,6 +462,8 @@ def test_synthetic(root):
     assert abs(l1["conf"]["p_floor"] - 2 / 1001) < 1e-12 and l1["conf"]["p"] <= C.P_STAR and l1["attribution"], l1
     assert l1["crit"]["which"] == "day" and l1["crit"]["t_confirm"] >= 3.0 and "A9" in l1["why"]
     assert fz["hl"]["tests"]["W1"]["conf"]["p_floor"] > C.P_STAR                    # 43 shifts: decided by t (F2)
+    assert fz["gex"]["tests"]["G2"]["attribution"] and "A9.7" in text                   # G2 vs the price trend
+    assert "attribution" not in fz["gex"]["tests"]["G3"]
     # A9.5 (F6): the look stores sha256 of the prereg and the five analysis files; the report prints them
     hs = fz["gex"]["looks"]["120"]["hashes"]
     assert set(hs) == {"loggers_prereg.md"} | {f"live/analysis/{n}" for n in C.HASHED} and \
@@ -638,9 +643,16 @@ def test_null_rates():
     sm = synth.summarize_null(mn).set_index(["test", "design"])
     old, new = sm.loc[("L1", "v0")], sm.loc[("L1", "amended")]
     assert old["mean_t"] < -1.5 and new["mean_t"] > old["mean_t"] + 0.8, sm
+    # A9.3: the shuffle placebo world carries the same continuation bias, so its p is not pulled down by it (the old
+    # within-set permutation p is); the full study on real prices: results/loggers_amend2.md
+    sh = synth.shuffle_null_study(worlds=8, draws=100)
+    assert sh["p_shuffle"].notna().all() and sh["placebo_mean"].mean() < -0.2, sh
+    assert sh["p_shuffle"].mean() > sh["p_sets"].mean() and (sh["verdict"] == "CONFIRMED_STAT").sum() == 0, sh
     print(f"ok null rates: one look FPR {100 * r[('sched', 't+p')].fpr:.2f}% +- {100 * r[('sched', 't+p')].mc_se:.2f}% vs "
           f"daily looks {100 * r[('daily', 't+p')].fpr:.1f}% (2 events/day, 20k sims); mechanical null L1 mean t "
-          f"{old['mean_t']:+.2f} (old controls) -> {new['mean_t']:+.2f} (past-only) ({time.time() - t0:.0f}s)")
+          f"{old['mean_t']:+.2f} (old controls) -> {new['mean_t']:+.2f} (past-only); A9 shuffle placebo mean t "
+          f"{sh['placebo_mean'].mean():+.2f}, mean p {sh['p_shuffle'].mean():.2f} vs within-set p "
+          f"{sh['p_sets'].mean():.2f} ({time.time() - t0:.0f}s)")
 
 
 # ------------------------------------------------------------------ amendment A9 (F1-F7 of the verification)
