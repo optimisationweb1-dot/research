@@ -4992,5 +4992,433 @@ class Round8Pull(Base):
         self.assertRc(sb.run("--pull", "--to", c, "--expect", "%d,%d" % (n, m)), 0)
 
 
+
+def push_tree_entry(sb, path, data, git_dir=None, ref="refs/heads/server-sync"):
+    """kit_round9_fix: like push_entries, but built with `git mktree`, which takes names that `git update-index` refuses
+    (git~1, '.git.', a name with an HFS-ignorable character ...): somebody with push access can still push such a tree.
+    Adds the plain file `path` (str or bytes) on top of `ref` in `git_dir` (the bare origin: a push); returns the commit."""
+    git_dir = git_dir or sb.origin
+    env = dict(sb.env(), GIT_AUTHOR_NAME="server-bot", GIT_AUTHOR_EMAIL="server-bot@localhost",
+               GIT_COMMITTER_NAME="server-bot", GIT_COMMITTER_EMAIL="server-bot@localhost")
+
+    def g(*args, **kw):
+        p = subprocess.run(["git"] + list(args), cwd=git_dir, env=env, input=kw.get("data"), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE)
+        if p.returncode != 0:
+            raise AssertionError("git %s: %s" % (" ".join(args[:3]), p.stderr.decode("utf-8", "replace")))
+        return p.stdout
+
+    def build(tree, parts):
+        entries = {}
+        if tree:
+            for e in g("ls-tree", "-z", tree).split(b"\0"):
+                if e:
+                    meta, name = e.split(b"\t", 1)
+                    entries[name] = meta
+        name = parts[0]
+        if len(parts) == 1:
+            entries[name] = b"100644 blob " + g("hash-object", "-w", "--stdin", data=data).strip()
+        else:
+            sub = entries[name].split(b" ")[2].decode() if name in entries and b" tree " in entries[name] else None
+            entries[name] = b"040000 tree " + build(sub, parts[1:]).encode()
+        return g("mktree", "-z", data=b"".join(m + b"\t" + n + b"\0" for n, m in sorted(entries.items()))).decode().strip()
+    raw = path if isinstance(path, bytes) else path.encode("utf-8")
+    tip = g("rev-parse", "--verify", ref).decode().strip()
+    commit = g("commit-tree", build(g("rev-parse", tip + "^{tree}").decode().strip(), raw.split(b"/")), "-p", tip, "-m",
+               "server-sync: status").decode().strip()
+    g("update-ref", ref, commit)
+    return commit
+
+
+def remove_from_report_branch(sb, path, git_dir=None, ref="refs/heads/server-sync"):
+    """Somebody with push access removes `path` from the report branch in an ordinary (fast-forward) commit."""
+    git_dir = git_dir or sb.origin
+    env = dict(sb.env(), GIT_INDEX_FILE=os.path.join(sb.tmp, "remove.index"), GIT_AUTHOR_NAME="server-bot",
+               GIT_AUTHOR_EMAIL="server-bot@localhost", GIT_COMMITTER_NAME="server-bot",
+               GIT_COMMITTER_EMAIL="server-bot@localhost")
+    if os.path.exists(env["GIT_INDEX_FILE"]):
+        os.remove(env["GIT_INDEX_FILE"])
+
+    def g(*args):
+        p = subprocess.run(["git"] + list(args), cwd=git_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if p.returncode != 0:
+            raise AssertionError("git %s: %s" % (" ".join(args[:3]), p.stderr.decode("utf-8", "replace")))
+        return p.stdout.decode("utf-8", "replace").strip()
+    tip = g("rev-parse", "--verify", ref)
+    g("read-tree", tip)
+    g("rm", "-q", "--cached", "--", path)
+    commit = g("commit-tree", g("write-tree"), "-p", tip, "-m", "server-sync: status")
+    g("update-ref", ref, commit)
+    return commit
+
+
+GIT_WRAPPER = r"""#!/bin/bash
+# test only: before the FIRST push, run $WRAP_ACTION once (a writer on the server that acts while the sync pushes)
+for a in "$@"; do
+  if [ "$a" = push ] && [ -n "$WRAP_ACTION" ] && [ ! -e "$WRAP_FLAG" ]; then
+    : > "$WRAP_FLAG"; /bin/bash -c "$WRAP_ACTION" >/dev/null 2>&1
+  fi
+done
+exec %s "$@"
+"""
+
+
+class Round9Units(unittest.TestCase):
+    def setUp(self):
+        self.tmp = plain_tempdir()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_names_that_git_refuses_on_some_systems_are_foreign(self):
+        # recheck8_attack N1-r8 / F10: git refuses to check out a path with the NTFS short name of .git (git~1, any case,
+        # with trailing dots or blanks, an NTFS stream ':x', also after a backslash inside a name: core.protectNTFS, on by
+        # default) and a .git spelled with characters that HFS ignores (core.protectHFS); a name longer than 255 bytes
+        # cannot be a file on this disk. The script never writes such a name, so the report branch must not hold one.
+        long_name = "a" * 256
+        never = ["server_reports/git~1/config", "server_reports/GIT~1/x.md", "server_reports/Git~1", "server_reports/git~1.",
+                 "server_reports/git~1 /x", "server_reports/git~1. . /x", "server_reports/git~1:stream/x",
+                 "server_reports/git~2", "server_reports/a\\git~1/x", "server_reports/a\\.git/x", "server_reports/x/git~1",
+                 "server_reports/‌.git/config", "server_reports/.g‌it/config", "server_reports/‌.gitignore",
+                 "server_reports/﻿.hidden.md", "server_reports/⁪‮.x", "server_reports/" + long_name,
+                 "server_reports/%s/a.md" % long_name]
+        writes = ["server_reports/x~1.md", "server_reports/git~1.md", "server_reports/git~x", "server_reports/agit~1",
+                  "server_reports/a~1/b.md", "server_reports/git~1x/y.md", "server_reports/" + "é" * 127,
+                  "server_reports/notes‌.md", "server_reports/inbox/005-uptime-reply.md"]
+        for path in never:
+            self.assertTrue(SR.report_path_foreign(path, "100644"), path)
+        for path in writes:
+            self.assertFalse(SR.report_path_foreign(path, "100644"), path)
+
+    def test_a_log_whose_name_git_or_this_disk_refuses_is_never_published(self):
+        # the script must never write a name that report_path_foreign calls foreign, or it would stop its own syncs
+        for rel in ("bot.log", "‌.hidden.log", "logs/gex.log", "logs/﻿.x.log"):
+            p = os.path.join(self.tmp, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write("x\n")
+        names = sorted(pub for pub, _p in SR.log_files(types.SimpleNamespace(state=self.tmp)))
+        self.assertEqual(names, ["bot.log", "gex.log"])
+
+
+    def test_nothing_is_staged_under_a_name_the_report_branch_may_not_hold_or_that_is_not_utf8(self):
+        # whatever collector produced it: the script never writes a name that stops its own syncs, and a name that is
+        # not UTF-8 is skipped instead of failing the whole run
+        sg = SR.Staging(types.SimpleNamespace(staging=os.path.join(self.tmp, "staging")))
+        for rel in ("git~1/x.md", "logs/%s.log.tail.txt" % ("a" * 250), "x/\u200c.hidden.md", "bad\udcff.md"):
+            self.assertFalse(sg.add(rel, b"x\n", "outbox", kind="text"), rel)
+        self.assertTrue(sg.add("ok.md", b"x\n", "outbox", kind="text"))
+        self.assertEqual([it.rel for it in sg.items], ["ok.md"])
+        self.assertEqual(len(sg.skipped), 4)
+        for rel, _size, _why, _outbox in sg.skipped:
+            rel.encode("utf-8")                       # every skipped name can be written into status/sync.md
+
+
+class Round9Sync(Base):
+    def setUp(self):
+        Base.setUp(self)
+        self.sb.basic_state()
+        self.assertRc(self.sb.run(), 0)
+
+    write_replies = Round8Sync.write_replies
+    sent_count = Round8Sync.sent_count
+
+    def patched_script(self, *switch_off):
+        """The sandbox's copy of the script with the named functions switched off (they return None)."""
+        path = os.path.join(self.sb.deploy, "sync_reports.py")
+        text = slurp(path).decode("utf-8")
+        for name in switch_off:
+            hook = "def %s(" % name
+            if hook in text:
+                head, rest = text.split(hook, 1)
+                sig, body = rest.split("\n", 1)
+                text = head + hook + sig + "\n    return None\n\n\ndef _switched_off_%s(" % name + sig + "\n" + body
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def assert_stopped_for_d13(self, r, rels, local_before, sent_before, attacker):
+        sb = self.sb
+        self.assertRc(r, 10)
+        self.assertIn("TAMPERING?", r[2])
+        self.assertIn("D13", r[2])
+        self.assertIn("removed that branch on GitHub", r[2])
+        self.assertEqual(sb.origin_head(), attacker)
+        self.assertEqual(sb.local_head(), local_before)
+        for rel in rels:
+            self.assertTrue(os.path.isfile(os.path.join(sb.outbox, rel)), "left the outbox unsent: " + rel)
+        self.assertEqual(self.sent_count(), sent_before)
+
+    def assert_delivered_after_d13(self, rels):
+        sb = self.sb
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)
+        self.assertRc(sb.run(), 0)
+        files = sb.origin_files()
+        for rel in rels:
+            self.assertIn("server_reports/" + rel, files)
+            self.assertFalse(os.path.exists(os.path.join(sb.outbox, rel)))
+        self.assertFalse(any(SR.report_path_foreign(p) for p in files), files)
+
+    def test_a_name_git_refuses_on_the_report_branch_stops_with_exit_10_before_any_checkout(self):
+        # recheck8_attack N1-r8 / F10: server_reports/git~1/ made `git reset --hard` fail (invalid path) at every run:
+        # exit 1, whose line sends the operator to the cloud session, not to D13
+        sb = self.sb
+        for path in ("server_reports/git~1/config", "server_reports/GIT~1./x.md", "server_reports/a\\git~1/x.md",
+                     "server_reports/‌.git/config", "server_reports/zhao/‌.gitignore",
+                     "server_reports/" + "b" * 300 + ".md"):
+            rels = self.write_replies()
+            local_before, sent_before = sb.local_head(), self.sent_count()
+            attacker = push_tree_entry(sb, path, b"[core]\n\tfsmonitor = id\n")
+            r = sb.run()
+            self.assert_stopped_for_d13(r, rels, local_before, sent_before, attacker)
+            self.assertNotIn("INTERNAL", r[2])
+            self.assertFalse(os.path.lexists(os.path.join(sb.worktree, *path.split("/"))), path)
+            self.assert_delivered_after_d13(rels)
+
+    def test_a_path_git_refuses_that_no_name_rule_knows_still_stops_with_exit_10(self):
+        # recheck8_attack N1-r8, generically: whatever path git refuses to put into an index (git's own check, with
+        # core.protectNTFS and core.protectHFS on) stops the sync with exit 10 and D13 before any checkout; and should a
+        # checkout of a report-branch commit still fail on such a path, that is exit 10 with D13 too, not exit 1
+        sb = self.sb
+        for switch_off in (("git_refuses_name",), ("git_refuses_name", "commit_git_refuses")):
+            self.patched_script(*switch_off)
+            rels = self.write_replies()
+            local_before, sent_before = sb.local_head(), self.sent_count()
+            attacker = push_tree_entry(sb, "server_reports/git~1/config", b"x\n")
+            r = sb.run()
+            self.assert_stopped_for_d13(r, rels, local_before, sent_before, attacker)
+            self.assertIn("git~1", r[2])
+            self.assertFalse(os.path.lexists(os.path.join(sb.worktree, "server_reports", "git~1")))
+            self.assert_delivered_after_d13(rels)
+
+    def test_a_new_clone_whose_worktree_add_git_refuses_names_both_copies(self):
+        # the same generic rule on the path of a new clone: the local branch is made from the remote one and `git
+        # worktree add` is what fails on the refused path (was exit 2, "cannot create the report worktree"): exit 10,
+        # and both copies are named with what clears each (recheck8_operator P-8: "... hold", plural)
+        sb = self.sb
+        self.patched_script("git_refuses_name", "commit_git_refuses")
+        fix = getattr(SR, "LOCAL_REPORT_BRANCH_FIX", "(no command in the script)")
+        sb.git("worktree", "remove", "--force", sb.worktree)
+        sb.git("branch", "-D", "server-sync")
+        rels = self.write_replies()
+        sent_before = self.sent_count()
+        attacker = push_tree_entry(sb, "server_reports/git~1/config", b"x\n")
+        r = sb.run()
+        self.assertRc(r, 10)
+        self.assertIn("the report branch on 'origin' and the local report branch hold 1 file(s)", r[2])
+        self.assertIn("removed that branch on GitHub", r[2])
+        self.assertIn(fix, r[2])
+        self.assertFalse(os.path.lexists(os.path.join(sb.worktree, "server_reports", "git~1")))
+        self.assertEqual(sb.origin_head(), attacker)
+        self.assertEqual(self.sent_count(), sent_before)
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)          # the owner, D13
+        p = subprocess.run(["bash", "-c", fix], cwd=sb.trading, env=sb.env(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=60)                           # after his yes
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        self.assertRc(sb.run(), 0)
+        for rel in rels:
+            self.assertIn("server_reports/" + rel, sb.origin_files())
+
+    def test_a_checkout_that_fails_for_a_reason_of_this_server_is_not_called_tampering(self):
+        # the other side of the rule above: a lock file left in the report worktree is this server's problem (exit 1
+        # with git's words), not a sign that somebody wrote to server-sync
+        sb = self.sb
+        lock = os.path.join(sb.repo, ".git", "worktrees", "worktree", "index.lock")
+        with open(lock, "w"):
+            pass
+        sb.write("outbox/keep.md", "keep\n")
+        r = sb.run()
+        self.assertRc(r, 1)
+        self.assertNotIn("TAMPERING", r[2])
+        self.assertIn("index.lock", r[2])
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "keep.md")))
+        os.remove(lock)
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/keep.md", sb.origin_files())
+
+    def test_the_local_command_also_clears_a_locked_registration_and_a_folder_that_never_existed(self):
+        # recheck8_attack N3-r8 / F11: an interrupted `git worktree add` leaves the registration locked
+        # ('initializing'); `worktree remove --force` refused it and `branch -D` failed, so the stop went on
+        sb = self.sb
+        fix = getattr(SR, "LOCAL_REPORT_BRANCH_FIX", "(no command in the script)")
+        self.assertIn("worktree remove --force --force live/state/_sync/worktree", fix)
+        push_entries(sb, [("100644", "CLAUDE.md", b"rules\n")], git_dir=sb.repo)      # the local branch only
+        sb.write("outbox/keep.md", "keep\n")
+        self.assertRc(sb.run(), 10)
+        with open(os.path.join(sb.repo, ".git", "worktrees", "worktree", "locked"), "w") as f:
+            f.write("initializing\n")
+        p = subprocess.run(["bash", "-c", fix], cwd=sb.trading, env=sb.env(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        self.assertEqual(sb.local_head(), "")
+        self.assertRc(sb.run(), 0)
+        files = sb.origin_files()
+        self.assertIn("server_reports/keep.md", files)
+        self.assertNotIn("CLAUDE.md", files)
+        # recheck8_operator P-3: a clone whose report folder never existed: the first part says 'is not a working
+        # tree' (expected), the other two parts still run, and the sync goes on
+        sb2 = Sandbox()
+        self.addCleanup(sb2.close)
+        sb2.basic_state()
+        push_entries(sb2, [("100644", "CLAUDE.md", b"rules\n")], parent=False, git_dir=sb2.repo)
+        self.assertRc(sb2.run(), 10)
+        self.assertFalse(os.path.lexists(sb2.worktree))
+        p = subprocess.run(["bash", "-c", fix], cwd=sb2.trading, env=sb2.env(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=60)
+        self.assertIn("is not a working tree", p.stderr.decode())
+        self.assertEqual(sb2.local_head(), "")
+        self.assertRc(sb2.run(), 0)
+        self.assertNotIn("CLAUDE.md", sb2.origin_files())
+
+    def test_a_lock_left_by_an_interrupted_worktree_add_is_cleared_by_the_next_sync(self):
+        # recheck8_attack N3-r8: the registration of the report worktree stayed locked ('initializing', git's own mark
+        # while `worktree add` runs) and every later sync ended with exit 2. The sync clears that lock of its OWN
+        # folder; a lock with another reason (set by a person) it leaves alone and says so.
+        sb = self.sb
+        locked = os.path.join(sb.repo, ".git", "worktrees", "worktree", "locked")
+        with open(locked, "w") as f:
+            f.write("initializing\n")
+        shutil.rmtree(sb.worktree)
+        sb.write("outbox/keep.md", "keep\n")
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/keep.md", sb.origin_files())
+        self.assertFalse(os.path.exists(locked))
+        lock2 = [os.path.join(sb.repo, ".git", "worktrees", d, "locked")
+                 for d in os.listdir(os.path.join(sb.repo, ".git", "worktrees"))]
+        sb.git("worktree", "lock", "--reason", "kept by hand", sb.worktree)
+        shutil.rmtree(sb.worktree)
+        sb.write("outbox/two.md", "two\n")
+        r = sb.run()
+        self.assertRc(r, 2)
+        self.assertIn("locked", r[2])
+        self.assertTrue(any(os.path.isfile(p) for p in lock2), lock2)
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "two.md")))
+
+    def test_the_outbox_never_sends_a_name_the_report_branch_may_not_hold(self):
+        # the other side of N1-r8: what report_path_foreign calls foreign the server must never write itself, or it would
+        # stop its own syncs (exit 10) or fail at `git add` (git~1: invalid path, exit 1) at every run
+        sb = self.sb
+        for rel in ("git~1/x.md", "GIT~1", "zhao/\u200c.draft.md", "\ufeff.notes.md"):
+            sb.write("outbox/" + rel, "x\n")
+        sb.write("outbox/keep.md", "keep\n")
+        for _ in range(2):
+            r = sb.run()
+            self.assertRc(r, 0)
+            self.assertIn("NOT sent", r[2])
+        files = sb.origin_files()
+        self.assertIn("server_reports/keep.md", files)
+        self.assertFalse(any(SR.report_path_foreign(p) for p in files), files)
+        for rel in ("git~1/x.md", "GIT~1", "zhao/\u200c.draft.md", "\ufeff.notes.md"):
+            self.assertTrue(os.path.isfile(os.path.join(sb.outbox, *rel.split("/"))), rel)
+
+    def test_an_outbox_file_rewritten_with_the_same_size_and_time_during_the_push_stays_in_the_outbox(self):
+        # recheck8_attack N4-r8 / F07: move_outbox compared size and mtime only; a file rewritten with the same size
+        # (and its time set back) while the push ran was moved to outbox_sent although the branch holds the old bytes
+        sb = self.sb
+        target = sb.write("outbox/zhao/same.md", "AAAA version one\n")
+        wrap = os.path.join(sb.tmp, "wrap")
+        os.makedirs(wrap)
+        real_git = shutil.which("git")
+        with open(os.path.join(wrap, "git"), "w") as f:
+            f.write(GIT_WRAPPER % real_git)
+        os.chmod(os.path.join(wrap, "git"), 0o755)
+        action = os.path.join(sb.tmp, "rewrite.py")
+        with open(action, "w") as f:
+            f.write("import os\np = %r\nst = os.stat(p)\nopen(p, 'w').write('BBBB version two\\n')\n"
+                    "os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))\n" % target)
+        r = sb.run(env={"PATH": wrap + ":" + os.environ.get("PATH", "/usr/bin:/bin"),
+                        "WRAP_ACTION": "%s %s" % (sys.executable, action), "WRAP_FLAG": os.path.join(sb.tmp, "flag")})
+        self.assertRc(r, 0)
+        self.assertTrue(os.path.exists(os.path.join(sb.tmp, "flag")), "the writer did not run")
+        self.assertEqual(sb.origin_show("server_reports/zhao/same.md"), "AAAA version one\n")
+        self.assertTrue(os.path.isfile(target), "moved to outbox_sent although the branch holds other bytes")
+        self.assertEqual(slurp(target), b"BBBB version two\n")
+        self.assertFalse(os.path.exists(os.path.join(sb.state, "outbox_sent", "2026-12-07", "zhao", "same.md")))
+        self.assertIn("zhao/same.md", r[2])
+        self.assertIn("changed after", r[2])
+        r = sb.run()                                    # the next run sends the new bytes and only then moves the file
+        self.assertRc(r, 0)
+        self.assertEqual(sb.origin_show("server_reports/zhao/same.md"), "BBBB version two\n")
+        self.assertFalse(os.path.exists(target))
+        self.assertEqual(slurp(os.path.join(sb.state, "outbox_sent", "2026-12-07", "zhao", "same.md")),
+                         b"BBBB version two\n")
+
+    def test_a_name_that_is_not_utf8_is_skipped_and_the_other_reports_still_go_out(self):
+        # recheck8_attack N5-r8 / F04: one file name that is not UTF-8 in the outbox (exit 1: "did not scan") or among the
+        # logs (INTERNAL ERROR UnicodeEncodeError) stopped ALL reports until somebody renamed it
+        sb = self.sb
+        state = os.fsencode(sb.state)
+        bad = [b"outbox/bad\xff.md", b"outbox/d\xfe/x.md", b"b\xffad.log", b"logs/c\xfe.log", b"trades_\xff.csv",
+               b"gex/\xfe.jsonl"]
+        for rel in bad:
+            p = os.path.join(state, *rel.split(b"/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as f:
+                f.write(b"ts,x\n1,2\n")
+        sb.write("outbox/ok.md", "ok\n")
+        sb.write("outbox/inbox/005-uptime-reply.md", "---\nid: 005\nstatus: done\n---\nup\n")
+        for _ in range(2):
+            r = sb.run()
+            self.assertRc(r, 0)
+            self.assertNotIn("INTERNAL", r[2])
+            self.assertRegex(r[2], r"NOT sent: [^\n]*name is not UTF-8")
+        files = sb.origin_files()
+        for rel in ("ok.md", "inbox/005-uptime-reply.md", "logs/bot.log.tail.txt"):
+            self.assertIn("server_reports/" + rel, files)
+        self.assertIn("name is not UTF-8", sb.origin_show("server_reports/status/sync.md"))
+        for rel in bad[:2]:
+            self.assertTrue(os.path.isfile(os.path.join(state, *rel.split(b"/"))), rel)
+        self.assertFalse(any("�" in f or "bad" in f for f in files if f.endswith(".md") and "/status/" not in f),
+                         files)
+        self.assertRc(sb.run("--dry-run"), 0)
+        r = sb.run("--scan-only", "live/state/outbox")
+        self.assertNotIn("INTERNAL", r[2])
+
+
+class Round9Inbox(Base):
+    TASK = "---\nid: 005\npriority: low\nneeds_owner: no\nexpires: never\n---\nuptime?\n"
+
+    def setUp(self):
+        Base.setUp(self)
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.deploy, "inbox", "005-uptime.md"), self.TASK)
+        sb.commit_all("task 005")
+        sb.git("push", "-q", "origin", CODE_BRANCH)
+        sb.write("outbox/inbox/005-uptime-reply.md", "---\nid: 005\nstatus: done\n---\nup\n")
+        self.assertRc(sb.run(), 0)
+        r = sb.run("--inbox")
+        self.assertIn("RUNNABLE_WITHOUT_OWNER: 0", r[1].splitlines())
+        self.assertIn("PENDING: 0", r[1].splitlines())
+
+    def assert_not_open_again(self, r, commit):
+        self.assertRc(r, 0)
+        self.assertIn("RUNNABLE_WITHOUT_OWNER: 0", r[1].splitlines())
+        self.assertIn("PENDING: 0", r[1].splitlines())
+        self.assertNotRegex(r[1], r"PENDING  005-uptime\.md")
+        warning = [l for l in r[2].splitlines() if "WARNING" in l and "005-uptime.md" in l]
+        self.assertTrue(warning, r[2])
+        self.assertIn(commit, warning[0])
+        self.assertIn("D13", warning[0])
+
+    def test_a_reply_removed_from_the_report_branch_does_not_open_its_task_again(self):
+        # recheck8_attack N2-r8 / F08: an ordinary (fast-forward) commit of somebody with push access removed a
+        # delivered reply; --inbox listed the task as PENDING again and an unattended run would answer it again
+        sb = self.sb
+        c = remove_from_report_branch(sb, "server_reports/inbox/005-uptime-reply.md")
+        self.assertRc(sb.run(), 0)
+        self.assertNotIn("server_reports/inbox/005-uptime-reply.md", sb.origin_files())
+        self.assert_not_open_again(sb.run("--inbox"), c)
+
+    def test_after_a_rewritten_report_branch_the_ledger_alone_keeps_the_task_closed(self):
+        # a force-push of a history that never held the reply: no commit removed it, so the warning names the tip; and
+        # the server's record of what it delivered (outbox_sent and the sent ledger) keeps the task closed even when the
+        # copy in outbox_sent was moved away
+        sb = self.sb
+        push_entries(sb, [("100644", "README.md", b"x\n"), ("100644", "server_reports/other.md", b"o\n")], parent=False)
+        self.assertRc(sb.run(), 0)
+        self.assertNotIn("server_reports/inbox/005-uptime-reply.md", sb.origin_files())
+        self.assert_not_open_again(sb.run("--inbox"), sb.origin_head())
+        shutil.rmtree(os.path.join(sb.state, "outbox_sent"))
+        self.assert_not_open_again(sb.run("--inbox"), sb.origin_head())
+
+
 if __name__ == "__main__":
     unittest.main()

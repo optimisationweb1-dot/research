@@ -26,14 +26,19 @@ WHAT IT DOES (default mode)
                  locally, not pushed, exit 5), unless the owner set ALLOW_PUBLIC_REPORTS=yes in
                  deploy/server.env (then a WARNING on every run).
     5. OUTBOX    after a successful push the sent outbox files are moved to
-                 live/state/outbox_sent/<UTC date>/.
+                 live/state/outbox_sent/<UTC date>/, each only if it still holds exactly the bytes that were sent
+                 (sha256; a file changed during the run stays in the outbox and goes out with the next run), and
+                 noted in live/state/_sync/sent.tsv.
 
 USAGE
     python3 deploy/sync_reports.py                  collect, scan, commit, push
     python3 deploy/sync_reports.py --dry-run        collect + scan only; show what would be pushed
     python3 deploy/sync_reports.py --no-push        commit locally, do not push (outbox stays)
     python3 deploy/sync_reports.py --scan-only PATH scan one file or folder as an outgoing file
-    python3 deploy/sync_reports.py --inbox          list cloud tasks (deploy/inbox/NNN-*.md) without a reply
+    python3 deploy/sync_reports.py --inbox          list cloud tasks (deploy/inbox/NNN-*.md) without a reply (a
+                                                    reply this server delivered counts, also if somebody removed
+                                                    it from the report branch: then a WARNING names the task and
+                                                    the commit, and the task is not open again)
     python3 deploy/sync_reports.py --pull           print the FULL id of the running version, list new commits
                                                     (each with its signature: signed by a key pinned in
                                                     deploy/cloud_signers, marked "the prompt's key" or not)
@@ -84,7 +89,8 @@ EXIT CODES
     0   ok (pushed / nothing new / dry-run clean / scan clean / inbox listed / pull done or reported)
     1   unexpected internal error (nothing was pushed). Also "REPORT NOT COMPLETE": the report commit lacks
         a file this run meant to send (checked with git ls-tree before the push): nothing was pushed, the
-        outbox is untouched (nothing moved to outbox_sent); report the line to the cloud session
+        outbox is untouched (nothing moved to outbox_sent). Tell the owner the line and ask him to forward it
+        to the cloud session (a code problem; a note in the outbox would travel by this same sync)
     2   usage or setup error (not a git checkout, state folder not ignored, bad argument ...)
     3   SECRET FOUND: the push is blocked, nothing left the server, the outbox is untouched
     4   the secret scan could not run (unreadable secret file, bad allowlist): nothing is pushed
@@ -109,14 +115,19 @@ EXIT CODES
         anything but README.md and server_reports/..., any name that starts with a dot anywhere (.gitignore,
         .gitattributes, .lfsconfig, .gitmodules, .mcp.json, .claude ...), a CLAUDE.md, CLAUDE.local.md or
         AGENTS.md anywhere, or anything but a plain file (a symbolic link, an executable file, a git
-        sub-module). Nothing of that branch was checked out, nothing was committed or pushed, the outbox is
-        untouched, the reports stay on this server. Somebody with push access wrote to server-sync: tell the
-        owner (deploy/SERVER_RUNBOOK.md, section 11, D13). Every run stops so until the owner has removed that
+        sub-module), or a path that git refuses to check out on some system (git~1, a .git spelled with
+        characters that HFS ignores, a name over 255 bytes; also any other path that git's own check of the
+        commit refuses before any checkout, or that a checkout of it still refuses). Nothing of that branch
+        was checked out, nothing was committed or pushed, the outbox is untouched, the reports stay on this
+        server. Somebody with push access wrote to server-sync: tell the owner (deploy/SERVER_RUNBOOK.md,
+        section 11, D13). Every run stops so until the owner has removed that
         branch on GitHub (a --no-push run asks GitHub nothing: it still sees the copy of the last fetch until
         a full run). When the line names the LOCAL report branch, removing the branch on GitHub does not clear
         it: only after the owner's yes, run from trading/ (it removes this clone's local report branch and its
         folder live/state/_sync/worktree, nothing on GitHub; the next sync starts the branch again):
-            git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; git -c core.hooksPath=/dev/null worktree prune; git -c core.hooksPath=/dev/null branch -D server-sync
+            git -c core.hooksPath=/dev/null worktree remove --force --force live/state/_sync/worktree; git -c core.hooksPath=/dev/null worktree prune; git -c core.hooksPath=/dev/null branch -D server-sync
+        If that folder never existed, its first part prints "fatal: 'live/state/_sync/worktree' is not a
+        working tree": expected, the other two parts still run; then run the full sync.
 
 LAYOUT ON BRANCH 'server-sync'
     README.md                               what this branch is (created once)
@@ -139,7 +150,10 @@ LAYOUT ON BRANCH 'server-sync'
     Nothing else belongs on this branch: plain files (mode 100644) only, no name that starts with a dot.
     Before the report worktree is put on a commit of it, the script lists that commit's files (git ls-tree)
     and stops with exit 10 if one is a file it never writes (see EXIT CODES): such a file, a symbolic link
-    included, never reaches the disk of this server. Every report file of a run is added to the commit by
+    included, never reaches the disk of this server. It also lets git itself put that commit into a scratch
+    index (git read-tree with core.protectNTFS and core.protectHFS on; nothing reaches the disk): a path git
+    refuses is exit 10 too, and so is a checkout of a report-branch commit that git still refuses for a
+    path (trading/results/recheck8_attack.md, N1-r8 / F10). Every report file of a run is added to the commit by
     its name (git add --force: no ignore rule of the clone or of the user can leave it out), and before the
     push the commit is compared with what the run meant to send (git ls-tree; a gap: exit 1, nothing
     pushed, the outbox stays) (trading/results/recheck7_attack.md, N1-r7 / E02).
@@ -157,6 +171,9 @@ OUTBOX (how a free-form report travels)
     Not followed: symbolic links. The eight automatic folder names above are reserved.
     Not sent: a file named CLAUDE.md, CLAUDE.local.md or AGENTS.md (any case), which Claude Code would load
     by itself; such a name is listed as skipped (on the report branch it would stop every sync, exit 10).
+    Not sent either, and listed as skipped: a name that git refuses on some system (git~1, a leading dot
+    behind characters that HFS ignores), and a name that is not UTF-8 ("NOT sent: name is not UTF-8"; the
+    same for a log); the other reports go out.
     Check a file first:  python3 deploy/sync_reports.py --scan-only live/state/outbox/zhao/audit.md
 
 LIMITS
@@ -2121,6 +2138,37 @@ def scrub_blob(data, kind):
 #                                             COLLECT
 # ======================================================================================================
 
+# kit_round9_fix (recheck8_attack N5-r8 / F04): a file name that is not UTF-8 (Python reads it with surrogate escapes)
+# cannot be written into a report or a commit: one such name in the outbox or among the logs stopped ALL reports (exit 1,
+# or INTERNAL ERROR UnicodeEncodeError). Such a file is skipped and named (with U+FFFD for the bytes that are not UTF-8);
+# the other reports go out.
+NOT_UTF8 = "name is not UTF-8"
+
+
+def utf8_name(name):
+    try:
+        name.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def shown_name(name):
+    """A file name as text that can be written anywhere: the bytes that are not UTF-8 become U+FFFD."""
+    try:
+        return name.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    except UnicodeEncodeError:
+        return name.encode("utf-8", "replace").decode("utf-8")
+
+
+def text_bytes(text):
+    """UTF-8 bytes of a report text; whatever cannot be encoded (a name that is not UTF-8) is written as '?'."""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-8", "replace")
+
+
 class Item(object):
     def __init__(self, rel, kind, size, category, outbox_src=None, src_sig=None):
         self.rel = rel
@@ -2128,7 +2176,7 @@ class Item(object):
         self.size = size
         self.category = category
         self.outbox_src = outbox_src
-        self.src_sig = src_sig
+        self.src_sig = src_sig          # outbox: sha256 of the bytes read from outbox_src (kit_round9_fix, N4-r8)
         self.digest = None              # sha256 of the staged bytes after scan + scrub; checked again at publish
 
 
@@ -2153,12 +2201,19 @@ class Staging(object):
 
     def skip(self, rel, size, reason, outbox=False):
         # not printed here: names are shown only after they passed the scan (see scan_staging)
-        self.skipped.append((rel, size, reason, outbox))
+        self.skipped.append((shown_name(rel), size, reason, outbox))
 
     def add(self, rel, data, category, kind=None, outbox_src=None, src_sig=None):
         """Stage one outgoing file. Returns True when staged."""
+        if not utf8_name(rel):                     # kit_round9_fix (N5-r8): never stops the other reports
+            self.skip(rel, None, NOT_UTF8 + "; rename it", outbox_src is not None)
+            return False
+        if report_path_foreign(REPORT_ROOT + "/" + rel):
+            # kit_round9_fix (N1-r8): the script never writes a name that would stop its own syncs (exit 10)
+            self.skip(rel, None, "a name the report branch may not hold; rename it", outbox_src is not None)
+            return False
         if isinstance(data, str):
-            data = data.encode("utf-8")
+            data = text_bytes(data)
         if kind is None:
             kind, why = detect_kind(rel, data)
             if kind is None:
@@ -2341,8 +2396,9 @@ def state_folders(ctx):
     return out
 
 
-def log_files(ctx):
-    """[(published name, absolute path)] of live/state/*.log and live/state/logs/*.log."""
+def log_files(ctx, skipped=None):
+    """[(published name, absolute path)] of live/state/*.log and live/state/logs/*.log. `skipped` (a list) receives the
+    names of logs that are never published because of their name."""
     out, used = [], set()
     for folder, prefix in ((ctx.state, ""), (os.path.join(ctx.state, "logs"), "logs__")):
         try:
@@ -2361,6 +2417,15 @@ def log_files(ctx):
             except OSError:
                 continue
             pub = name if name not in used else prefix + name
+            # kit_round9_fix: a name that is not UTF-8 (N5-r8), or that the report branch may not hold (N1-r8: it would
+            # stop every sync, exit 10), is never published
+            why = (NOT_UTF8 if not utf8_name(name) else
+                   "a name the report branch may not hold" if report_path_foreign("%s/logs/%s.tail.txt"
+                                                                                  % (REPORT_ROOT, pub)) else "")
+            if why:
+                if skipped is not None:
+                    skipped.append(("logs/%s.tail.txt" % pub, why + "; rename it"))
+                continue
             used.add(pub)
             out.append((pub, p))
     return out
@@ -2386,9 +2451,10 @@ def builtin_status(ctx, reason):
             continue
         if stat.S_ISDIR(st.st_mode):
             fs = folders.get(name) or folder_stats(p)
-            L.append("| %s/ | folder | %s | %d | %s |" % (name, human(fs["bytes"]), fs["files"], fs["newest_mtime"] or "-"))
+            L.append("| %s/ | folder | %s | %d | %s |" % (shown_name(name), human(fs["bytes"]), fs["files"],
+                                                         fs["newest_mtime"] or "-"))
         elif stat.S_ISREG(st.st_mode):
-            L.append("| %s | file | %s | | %s |" % (name, human(st.st_size), iso(st.st_mtime)))
+            L.append("| %s | file | %s | | %s |" % (shown_name(name), human(st.st_size), iso(st.st_mtime)))
         else:
             continue
         shown += 1
@@ -2490,7 +2556,11 @@ def collect_state(ctx, sg):
 
 
 def collect_logs(ctx, sg):
-    for pub, p in log_files(ctx):
+    skipped = []
+    files = log_files(ctx, skipped)
+    for rel, why in skipped:
+        sg.skip(rel, None, why)
+    for pub, p in files:
         try:
             st = os.lstat(p)
             lines = tail_lines(p)
@@ -2611,6 +2681,9 @@ def collect_outbox(ctx, sg):
             if os.path.islink(os.path.join(root, d)):
                 rel = os.path.relpath(os.path.join(root, d), ctx.outbox).replace(os.sep, "/")
                 sg.skip(rel + "/", None, "symbolic link (not followed)", True)
+            elif not d.startswith(".") and not utf8_name(d):
+                rel = os.path.relpath(os.path.join(root, d), ctx.outbox).replace(os.sep, "/")
+                sg.skip(rel + "/", None, NOT_UTF8 + "; rename the folder", True)     # kit_round9_fix (N5-r8)
             elif not d.startswith("."):
                 keep.append(d)
             else:
@@ -2621,6 +2694,9 @@ def collect_outbox(ctx, sg):
             rel = os.path.relpath(p, ctx.outbox).replace(os.sep, "/")
             if being_written(fn):
                 skipped.append(rel)                              # being written: ignored on purpose, but named
+                continue
+            if not utf8_name(rel):                               # kit_round9_fix (N5-r8)
+                sg.skip(rel, None, NOT_UTF8 + "; rename it", True)
                 continue
             if BAD_NAME_RE.search(rel) or len(rel) > 200 or ".." in rel.split("/"):
                 sg.skip(rel[:80], None, "file name has control characters, a backslash or is too long", True)
@@ -2635,12 +2711,18 @@ def collect_outbox(ctx, sg):
                 sg.skip(rel, None, "a file name that Claude Code loads by itself (CLAUDE.md, CLAUDE.local.md, AGENTS.md) "
                                    "is never sent; rename it, for example to notes.md", True)
                 continue
+            if report_path_foreign(REPORT_ROOT + "/" + rel):
+                # kit_round9_fix (recheck8_attack N1-r8): a name git refuses on some systems (git~1, a ".git" or a
+                # leading dot behind characters that HFS ignores): `git add` fails on it, or it would stop every sync
+                sg.skip(rel, None, "a name git refuses on some systems (git~1, a hidden leading dot); rename it", True)
+                continue
             data, size, why = read_regular(p)
             if data is None:
                 sg.skip(rel, size, why, True)
                 continue
-            st = os.lstat(p)
-            sg.add(rel, data, "outbox", outbox_src=p, src_sig=(st.st_size, st.st_mtime_ns))
+            # kit_round9_fix (recheck8_attack N4-r8 / F07): the outbox file moves to outbox_sent only if it still holds
+            # exactly these bytes after the push (move_outbox)
+            sg.add(rel, data, "outbox", outbox_src=p, src_sig=hashlib.sha256(data).hexdigest())
     if skipped:
         note_being_written(skipped)
 
@@ -3033,6 +3115,28 @@ def common_dir(git):
 # checkout. purge_links() stays as a second line for odd entries that appear in the worktree folder on this disk.
 REPORT_TOP_FILES = ("README.md",)
 REPORT_FILE_MODE = "100644"
+# kit_round9_fix (recheck8_attack N1-r8 / F10): names that git itself refuses to check out on some systems. Its
+# core.protectNTFS (on by default everywhere since git 2.24) rejects a path component that NTFS reads as ".git": the
+# short name GIT~1 in any case, with trailing dots or blanks or an NTFS stream (":x"), also after a backslash inside a
+# name; core.protectHFS (on by default on macOS) rejects a ".git" spelled with characters that HFS+ ignores (zero-width
+# joiners, direction marks, the byte order mark). server_reports/git~1/ on the branch made every `git reset --hard` fail
+# (exit 1, whose line sends the operator to the cloud session instead of D13). The rule is broader than git on purpose:
+# GIT~<any number>, any name that starts with "." once those ignorable characters are taken out, and a name longer
+# than 255 bytes (no file system of this server holds it). The script never writes such a name: the outbox and the
+# logs skip them (collect_outbox, log_files).
+NTFS_DOTGIT_RE = re.compile(r"(?i)^(?:\.git|git~[0-9]+)[. ]*(?::|\Z)")
+HFS_IGNORABLE_RE = re.compile("[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]")
+NAME_MAX_BYTES = 255
+
+
+def git_refuses_name(part):
+    """True for one path component that git refuses to check out on some system (core.protectNTFS, core.protectHFS),
+    or that is too long for a file name here."""
+    if any(NTFS_DOTGIT_RE.match(piece) for piece in part.split("\\")):
+        return True
+    if HFS_IGNORABLE_RE.sub("", part).startswith("."):
+        return True
+    return len(part.encode("utf-8", "surrogateescape")) > NAME_MAX_BYTES
 
 
 def report_path_foreign(path, mode=REPORT_FILE_MODE):
@@ -3040,8 +3144,8 @@ def report_path_foreign(path, mode=REPORT_FILE_MODE):
     parts = path.split("/")
     if not (path in REPORT_TOP_FILES or (parts[0] == REPORT_ROOT and len(parts) > 1)):
         return True
-    return (mode != REPORT_FILE_MODE or any(p.startswith(".") for p in parts) or claude_loaded(path)
-            or parts[-1].lower() in PULL_RISK_NAMES)
+    return (mode != REPORT_FILE_MODE or any(p.startswith(".") or git_refuses_name(p) for p in parts)
+            or claude_loaded(path) or parts[-1].lower() in PULL_RISK_NAMES)
 
 
 def foreign_report_paths(git, rev):
@@ -3060,24 +3164,78 @@ def foreign_report_paths(git, rev):
     return found
 
 
+# kit_round9_fix (recheck8_attack N1-r8, generically): whatever path git refuses to put into an index, also one that no
+# rule above names, stops the sync the same way. git's own check runs on the commit before any checkout: `git read-tree`
+# into a scratch index file (no file of the commit reaches the disk, no filter or hook runs), with core.protectNTFS and
+# core.protectHFS on. Only git's refusal of a path counts (its words "invalid path", or a name too long); any other failure
+# of that look (a missing object, for one) is no verdict here.
+GIT_REFUSAL_MARKERS = ("invalid path", "file name too long", "filename too long")
+REFUSED_PATH_RE = re.compile(r"invalid path '([^']*)'", re.I)
+
+
+def git_refusal_line(err):
+    """The first line of git's error output that refuses a path of the commit ('' if there is none)."""
+    for line in (err or "").splitlines():
+        if any(m in line.lower() for m in GIT_REFUSAL_MARKERS):
+            return line.strip()
+    return ""
+
+
+def refused_path(line):
+    """The path that a refusal line of git names, else the line itself."""
+    m = REFUSED_PATH_RE.search(line or "")
+    return m.group(1) if m else "(git: %s)" % (line or "").strip()
+
+
+def commit_git_refuses(ctx, rev):
+    """git's refusal line for commit `rev` of the report branch, '' when git puts all its paths into an index."""
+    os.makedirs(ctx.sync_dir, exist_ok=True)
+    d = tempfile.mkdtemp(prefix="probe-", dir=ctx.sync_dir)
+    try:
+        g = Git(ctx.trading)
+        g.env["GIT_INDEX_FILE"] = os.path.join(d, "index")
+        rc, _out, err = g("-c", "core.protectNTFS=true", "-c", "core.protectHFS=true", "read-tree", rev)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return "" if rc == 0 else git_refusal_line(err)
+
+
+def report_branch_problems(ctx, rev):
+    """The paths of commit `rev` of the report branch that this script never writes, or that git refuses."""
+    found = foreign_report_paths(ctx.git, rev)
+    if not found:
+        line = commit_git_refuses(ctx, rev)
+        if line:
+            found = [refused_path(line)]
+    return found
+
+
 # recheck7_attack N2-r7 / E07, recheck7_operator P-7: a LOCAL report branch with such a file (a clone whose default branch
 # was server-sync, a branch made by hand) is not cleared by removing the branch on GitHub. The operator runs this from
 # trading/, only after the owner's yes (runbook, section 11, D13): it removes this clone's local report branch and its
 # folder live/state/_sync/worktree (nothing on GitHub, nothing of the branch is checked out; no hook runs). The next sync
 # starts the local branch again from the remote one (checked as always) or anew. The outbox stays as it is: outbox files
 # move to outbox_sent only after a push, so a local commit that is dropped here loses no report.
-LOCAL_REPORT_BRANCH_FIX = ("git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; "
+# kit_round9_fix (recheck8_attack N3-r8 / F11): `--force --force`, so that a registration that an interrupted
+# `git worktree add` left locked is removed too (with one --force git refused it, and `branch -D` then failed). When the
+# folder never existed (the first sync stopped before it was made), the first part prints "fatal: ... is not a working
+# tree": expected; the other two parts still run.
+LOCAL_REPORT_BRANCH_FIX = ("git -c core.hooksPath=/dev/null worktree remove --force --force live/state/_sync/worktree; "
                            "git -c core.hooksPath=/dev/null worktree prune; "
                            "git -c core.hooksPath=/dev/null branch -D " + SYNC_BRANCH)
 
 
 def refuse_foreign_report_branch(ctx, remote, local):
     """Stop with exit 10 if the remote report branch (commit `remote`) or the local one (commit `local`) holds a file this
-    script never writes; the message says what clears each of them."""
-    found_remote = foreign_report_paths(ctx.git, remote) if remote else []
-    found_local = (found_remote if local == remote else foreign_report_paths(ctx.git, local)) if local else []
-    if not (found_remote or found_local):
-        return
+    script never writes, or one that git refuses; the message says what clears each of them."""
+    found_remote = report_branch_problems(ctx, remote) if remote else []
+    found_local = (found_remote if local == remote else report_branch_problems(ctx, local)) if local else []
+    if found_remote or found_local:
+        raise tampered_report_branch(ctx, found_remote, found_local)
+
+
+def tampered_report_branch(ctx, found_remote, found_local):
+    """The exit-10 error (D13) for files of the remote report branch and/or the local one."""
     found = found_remote or found_local
     where = {(True, True): "the report branch on '%s' and the local report branch" % ctx.remote,
              (True, False): "the report branch on '%s'" % ctx.remote,
@@ -3091,12 +3249,31 @@ def refuse_foreign_report_branch(ctx, remote, local):
                      "run from trading/:  %s  (it removes this clone's local report branch and its folder "
                      "live/state/_sync/worktree, nothing on GitHub; the next sync starts the branch again)"
                      % LOCAL_REPORT_BRANCH_FIX)
-    raise SyncError(EXIT_TAMPERED, "TAMPERING? %s holds %d file(s) that this script never writes (first: %s). Nothing of "
-                                   "that branch was checked out, nothing was committed or pushed; the outbox is "
-                                   "untouched and the reports stay on this server. Somebody with push access wrote to "
-                                   "'%s', or a copy of it was made while it held that file: tell the owner "
-                                   "(deploy/SERVER_RUNBOOK.md, section 11, D13); %s."
-                    % (where, len(found), plain_text(found[0], 120), SYNC_BRANCH, "; and ".join(steps)))
+    return SyncError(EXIT_TAMPERED, "TAMPERING? %s %d file(s) that this script never writes (first: %s). Nothing "
+                                    "of that branch was checked out, nothing was committed or pushed; the outbox is "
+                                    "untouched and the reports stay on this server. Somebody with push access wrote to "
+                                    "'%s', or a copy of it was made while it held that file: tell the owner "
+                                    "(deploy/SERVER_RUNBOOK.md, section 11, D13); %s."
+                     % (where + (" hold" if found_remote and found_local else " holds"), len(found),
+                        plain_text(found[0], 120), SYNC_BRANCH, "; and ".join(steps)))
+
+
+def checkout_failed(ctx, rev, remote, local, rc, err, code, what, default=None):
+    """kit_round9_fix (recheck8_attack N1-r8, generically): `what` (a worktree add or a reset --hard) failed to put the
+    report worktree on commit `rev` of the report branch. If git refused a path of that commit (its own words, or a fresh
+    look at the commit in a scratch index), that is the exit 10 of a tampered branch, with the D13 steps for the copy
+    that holds the commit. Otherwise it is this server's problem (a lock, the disk, permissions): `default`, or `code`
+    with git's words."""
+    line = git_refusal_line(err) or (commit_git_refuses(ctx, rev) if rev else "")
+    if line:
+        found = [refused_path(line)]
+        return tampered_report_branch(ctx, found if rev == remote else [], found if rev == local or rev != remote else [])
+    if default is not None:
+        return default
+    return SyncError(code, "%s failed (exit %d): %s\nNothing of the report branch was sent; the outbox is untouched. git "
+                           "refused no path of that commit (looked at again in a scratch index), so this is about this "
+                           "server (a lock file, the disk, permissions in live/state/_sync/, a damaged clone), not "
+                           "about the branch." % (what, rc, redact_url((err or "").strip()[-600:])))
 
 
 def lost_report_paths(ctx, local, remote):
@@ -3118,10 +3295,30 @@ def lost_report_paths(ctx, local, remote):
     return lost
 
 
+def unlock_stale_worktree(ctx):
+    """kit_round9_fix (recheck8_attack N3-r8 / F11): `git worktree add` locks the new registration with the reason
+    'initializing' until its checkout is done. An add that was cut off (a time-out of the job, a reboot) leaves that lock:
+    then every later add of the report worktree failed (exit 2) and the local command of D13 could not remove it. Only
+    this script adds this folder, and it holds the run lock here, so such a lock on THIS folder is stale: it is lifted. A
+    lock with any other reason (somebody locked it on purpose) stays."""
+    rc, out, _err = ctx.git("worktree", "list", "--porcelain")
+    if rc != 0:
+        return
+    want = os.path.realpath(ctx.worktree)
+    path = None
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            path = line[len("worktree "):]
+        elif line.startswith("locked") and path and os.path.realpath(path) == want:
+            if line[len("locked"):].strip() == "initializing" and ctx.git.ok("worktree", "unlock", path):
+                say("lifted the lock 'initializing' that an interrupted 'git worktree add' left on the report worktree")
+
+
 def ensure_worktree(ctx):
     """Make live/state/_sync/worktree a clean checkout of the local branch 'server-sync' (created if needed)."""
     g = ctx.git
     wt = ctx.worktree
+    unlock_stale_worktree(ctx)
     g("worktree", "prune")
     local = g.out("rev-parse", "--verify", "-q", "refs/heads/" + SYNC_BRANCH)
     remote = g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
@@ -3139,6 +3336,7 @@ def ensure_worktree(ctx):
             commit = g.must("commit-tree", tree, "-m", "server-sync: start the report branch").strip()
             g.must("update-ref", "refs/heads/" + SYNC_BRANCH, commit)
             say("created the new orphan branch %s (it does not exist on %s yet)" % (SYNC_BRANCH, ctx.remote))
+        local = g.out("rev-parse", "--verify", "-q", "refs/heads/" + SYNC_BRANCH)
     wg = Git(wt)
     healthy = False
     if os.path.isfile(os.path.join(wt, ".git")):
@@ -3155,17 +3353,23 @@ def ensure_worktree(ctx):
             # the clone was copied: the registration still points at the report worktree of the original
             rc, out, err = g("worktree", "add", "--force", wt, SYNC_BRANCH)
         if rc != 0:
-            raise SyncError(EXIT_USAGE, "cannot create the report worktree %s: %s\nIf the branch '%s' is checked out "
-                                        "somewhere else, remove that checkout (git worktree list)."
-                            % (wt, redact_url(err.strip()[-400:]), SYNC_BRANCH))
+            # kit_round9_fix (recheck8_attack N1-r8): a path of the commit that git refuses is exit 10 (D13)
+            raise checkout_failed(ctx, local, remote, local, rc, err, EXIT_USAGE, "git worktree add", default=SyncError(
+                EXIT_USAGE, "cannot create the report worktree %s: %s\nIf the branch '%s' is checked out somewhere else, "
+                            "remove that checkout (git worktree list)." % (wt, redact_url(err.strip()[-400:]), SYNC_BRANCH)))
         vsay("created worktree %s" % wt)
-    wg.must("reset", "-q", "--hard", "HEAD")          # leftovers of an interrupted run (our own folder only)
+    head_id = wg.out("rev-parse", "HEAD") or local
+    rc, _out, err = wg("reset", "-q", "--hard", "HEAD")       # leftovers of an interrupted run (our own folder only)
+    if rc != 0:
+        raise checkout_failed(ctx, head_id, remote, local, rc, err, EXIT_INTERNAL, "git reset -q --hard HEAD")
     wg.must("clean", "-q", "-fd")
     if remote:
         local = wg.out("rev-parse", "HEAD")
         if local != remote:
             if wg.ok("merge-base", "--is-ancestor", local, remote):
-                wg.must("reset", "-q", "--hard", remote)
+                rc, _out, err = wg("reset", "-q", "--hard", remote)
+                if rc != 0:
+                    raise checkout_failed(ctx, remote, remote, local, rc, err, EXIT_INTERNAL, "git reset -q --hard")
                 vsay("fast-forwarded the local report branch to %s" % remote[:10])
                 # Only this clone is supposed to write the report branch. (A fresh clone, or a second server
                 # with the same repository, also gets here; anything else means somebody has push access.)
@@ -3180,7 +3384,9 @@ def ensure_worktree(ctx):
                 # and task replies sent earlier are no longer at the tip, and they are on this server only in
                 # live/state/outbox_sent/. apply_staging() names the ones this run does not send again.
                 lost = lost_report_paths(ctx, local, remote)
-                wg.must("reset", "-q", "--hard", remote)
+                rc, _out, err = wg("reset", "-q", "--hard", remote)
+                if rc != 0:
+                    raise checkout_failed(ctx, remote, remote, local, rc, err, EXIT_INTERNAL, "git reset -q --hard")
                 ctx.foreign_commits = True
                 ctx.lost_reports = sorted(set(getattr(ctx, "lost_reports", [])) | set(lost))
                 note = "local report history differed from the remote one and was re-based on the remote"
@@ -3408,7 +3614,7 @@ def apply_staging(ctx, sg, wg, secrets, allow):
         sent_blobs[REPORT_ROOT + "/" + it.rel] = git_blob_id(data, fmt)
     lost = [rel for rel in getattr(ctx, "lost_reports", []) if (REPORT_ROOT + "/" + rel) not in sent_blobs]
     if lost:
-        note = ("the report branch on the remote was replaced by a history that does not hold this clone's (somebody "
+        note = ("the report branch on the remote was replaced by a history that does not hold this clone's commits (somebody "
                 "rewrote it: a force-push; this script never force-pushes). %d file(s) that this server sent earlier are "
                 "not on the remote branch any more (first: %s). They are not sent again: free-form reports and task "
                 "replies are on this server only in live/state/outbox_sent/, older daily status files are gone from the "
@@ -3425,7 +3631,7 @@ def apply_staging(ctx, sg, wg, secrets, allow):
     if rhits:
         raise SecretFound(rhits)
     report, _ = scrub_text(report)
-    report = report.encode("utf-8")
+    report = text_bytes(report)
     if not same_content(os.path.join(root, "status", "sync.md"), report):
         blobs["status/sync.md"] = report
     sent_blobs[REPORT_ROOT + "/status/sync.md"] = git_blob_id(report, fmt)
@@ -3513,8 +3719,9 @@ def check_report_commit(ctx, wg):
         return
     raise SyncError(EXIT_INTERNAL, "REPORT NOT COMPLETE: the report commit %s lacks %d file(s) that this run meant to "
                                    "send (first: %s, %s). Nothing was pushed; the outbox is untouched (nothing was moved "
-                                   "to outbox_sent). Something on this server keeps git from adding these files. Report "
-                                   "this line to the cloud session."
+                                   "to outbox_sent). Something on this server keeps git from adding these files. Tell "
+                                   "the owner this line; he forwards it to the cloud session (a note in the outbox "
+                                   "would travel by this same sync)."
                     % ((rev or "?")[:10], len(gaps), plain_text(gaps[0][0][len(REPORT_ROOT) + 1:]
                                                                 if gaps[0][0].startswith(REPORT_ROOT + "/")
                                                                 else gaps[0][0], 120), gaps[0][1]))
@@ -3603,30 +3810,77 @@ def deploy_key_help(ctx, err, denied=True):
     return "\n".join(lines)
 
 
-def move_outbox(ctx, items):
-    """Move the outbox files that are now on the remote branch to outbox_sent/<UTC date>/."""
+SENT_LEDGER = "sent.tsv"      # live/state/_sync/sent.tsv: one line per outbox file delivered (time, commit, name)
+
+
+def note_sent(ctx, commit, rel):
+    """kit_round9_fix (recheck8_attack N2-r8): the server's own record of what it delivered. --inbox counts a reply in it
+    (or in live/state/outbox_sent/*/inbox/) as delivered, also when somebody removed it from the report branch."""
+    try:
+        os.makedirs(ctx.sync_dir, exist_ok=True)
+        with open(os.path.join(ctx.sync_dir, SENT_LEDGER), "a", encoding="utf-8") as f:
+            f.write("%s\t%s\t%s\n" % (ctx.now.strftime("%Y-%m-%dT%H:%M:%SZ"), commit or "-", rel))
+    except (IOError, OSError) as e:
+        warn("could not note %s in live/state/_sync/%s (%s)" % (rel, SENT_LEDGER, e.strerror or "error"))
+
+
+def outbox_bytes_digest(f):
+    f.seek(0)
+    return hashlib.sha256(f.read(MAX_FILE_BYTES + 1)).hexdigest()
+
+
+def move_outbox(ctx, items, commit=None):
+    """Move the outbox files that are now on the remote branch to outbox_sent/<UTC date>/.
+    kit_round9_fix (recheck8_attack N4-r8 / F07): only a file that still holds exactly the bytes this run read and sent
+    (sha256; size and time are not enough: a rewrite of the same size can keep or restore the time). A file that changed
+    after the read stays in the outbox and goes out with the next run; the moved file is looked at again after the move."""
     moved, left = 0, 0
     for it in items:
         if not it.outbox_src:
             continue
         src = it.outbox_src
+        changed = ("%s changed after this run read it (other bytes now): it stays in the outbox and goes out with the "
+                   "next run" % it.rel)
         try:
-            st = os.lstat(src)
-            if (st.st_size, st.st_mtime_ns) != it.src_sig:
-                left += 1                              # changed while we were running: goes out next time
-                continue
-            dst = os.path.join(ctx.outbox_sent, ctx.today, *it.rel.split("/"))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            n = 0
-            base = dst
-            while os.path.lexists(dst):
-                n += 1
-                dst = "%s.%d" % (base, n)
-            os.replace(src, dst)
-            moved += 1
+            fd = os.open(src, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
         except OSError as e:
             warn("could not move %s to outbox_sent (%s); it will be sent again" % (it.rel, e.strerror or "error"))
             left += 1
+            continue
+        with os.fdopen(fd, "rb") as f:
+            try:
+                st = os.fstat(f.fileno())
+                now = os.lstat(src)
+                if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or (now.st_dev, now.st_ino) != (st.st_dev, st.st_ino)
+                        or outbox_bytes_digest(f) != it.src_sig):
+                    warn("outbox: " + changed)
+                    left += 1
+                    continue
+                dst = os.path.join(ctx.outbox_sent, ctx.today, *it.rel.split("/"))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                n = 0
+                base = dst
+                while os.path.lexists(dst):
+                    n += 1
+                    dst = "%s.%d" % (base, n)
+                os.replace(src, dst)
+                after = os.lstat(dst)
+                if (after.st_dev, after.st_ino) != (st.st_dev, st.st_ino) or outbox_bytes_digest(f) != it.src_sig:
+                    # written in the instant between the look and the move: back to the outbox (never over a new file)
+                    try:
+                        os.link(dst, src)
+                        os.unlink(dst)
+                        warn("outbox: " + changed)
+                    except OSError:
+                        warn("outbox: %s changed while it was moved; live/state/outbox_sent/%s holds bytes that were "
+                             "NOT sent: put it back into the outbox" % (it.rel, os.path.relpath(dst, ctx.outbox_sent)))
+                    left += 1
+                    continue
+                moved += 1
+                note_sent(ctx, commit, it.rel)
+            except OSError as e:
+                warn("could not move %s to outbox_sent (%s); it will be sent again" % (it.rel, e.strerror or "error"))
+                left += 1
     for r, dirs, files in os.walk(ctx.outbox, topdown=False):
         if r not in (ctx.outbox, os.path.join(ctx.outbox, "inbox")) and not os.listdir(r):
             try:
@@ -3659,6 +3913,9 @@ def publish(ctx, sg, secrets, allow, push, hold=False):
             say("no change since the last report: nothing to commit")
         check_report_commit(ctx, wg)          # kit_round8_fix: before any push, before any outbox file moves
         for rel, size, why, outbox in (sg.skipped if attempt == 0 else []):
+            if why.startswith(NOT_UTF8):          # kit_round9_fix (N5-r8): the other reports go out
+                warn("NOT sent: %s: %s (rename it; the other reports go out)" % (NOT_UTF8, rel))
+                continue
             warn("NOT sent: %s (%s): %s" % (rel, human(size) if size is not None else "-", why))
         for it in (deferred if attempt == 0 else []):
             warn("NOT sent this time (per-push budget): %s (%s)" % (it.rel, human(it.size)))
@@ -3690,7 +3947,7 @@ def publish(ctx, sg, secrets, allow, push, hold=False):
                 g("update-ref", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH), local)
                 say("pushed %s to %s/%s" % (local[:10], ctx.remote, SYNC_BRANCH))
         if kind == "ok":
-            moved, left = move_outbox(ctx, sent)
+            moved, left = move_outbox(ctx, sent, local)
             if moved or left:
                 say("outbox: %d file(s) moved to live/state/outbox_sent/%s/%s"
                     % (moved, ctx.today, (", %d left (changed during the run)" % left) if left else ""))
@@ -3801,6 +4058,10 @@ def mode_scan_only(args):
         rel = os.path.relpath(p, base).replace(os.sep, "/")
         nhits, shown = name_findings(rel, secrets, allow)
         hits += nhits
+        if not utf8_name(rel):                          # kit_round9_fix (recheck8_attack N5-r8)
+            say("WOULD NOT BE SENT: %s (%s; rename it)" % (shown_name(shown), NOT_UTF8))
+            problems += 1
+            continue
         data, size, why = read_regular(p, 64 * 1024 * 1024)
         if data is None:
             say("WOULD NOT BE SENT: %s (%s)" % (shown, why))
@@ -3964,6 +4225,53 @@ def parse_utc(s):
 
 TASK_RE = re.compile(r"^(\d{3,})-[^/]+\.md$")
 REPLY_RE = re.compile(r"^(\d{3,})(?:-[^/]*)?-reply\.md$")
+SENT_COPY_RE = re.compile(r"^(.+?)(?:\.[0-9]+)?$")       # outbox_sent keeps a second file of one name as NAME.1, NAME.2
+
+
+def delivered_replies(ctx):
+    """kit_round9_fix (recheck8_attack N2-r8 / F08): {task number: (reply file name, where it is noted)} of the replies
+    this server delivered itself: in live/state/outbox_sent/*/inbox/ and in the sent ledger live/state/_sync/sent.tsv
+    (both only ever written after a successful push). Somebody with push access can remove a reply from the report
+    branch; it was answered all the same, and an unattended run must not answer it again."""
+    out = {}
+    try:
+        days = sorted(os.listdir(ctx.outbox_sent))
+    except OSError:
+        days = []
+    for day in days:
+        d = os.path.join(ctx.outbox_sent, day, "inbox")
+        try:
+            names = sorted(os.listdir(d)) if os.path.isdir(d) and not os.path.islink(d) else []
+        except OSError:
+            names = []
+        for name in names:
+            base = name if REPLY_RE.match(name) else SENT_COPY_RE.match(name).group(1)
+            m = REPLY_RE.match(base)
+            if m and utf8_name(name):
+                out.setdefault(m.group(1), (base, "live/state/outbox_sent/%s/inbox/" % shown_name(day)))
+    try:
+        with open(os.path.join(ctx.sync_dir, SENT_LEDGER), "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except (IOError, OSError):
+        lines = []
+    for line in lines:
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[2].startswith("inbox/"):
+            m = REPLY_RE.match(parts[2][len("inbox/"):])
+            if m:
+                out.setdefault(m.group(1), (parts[2][len("inbox/"):], "live/state/_sync/%s" % SENT_LEDGER))
+    return out
+
+
+def reply_removed_by(ctx, name):
+    """The commit of the report branch that removed server_reports/inbox/<name> ('' when no commit of its history did:
+    then the branch was rewritten)."""
+    for ref in ("refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH), "refs/heads/" + SYNC_BRANCH):
+        rc, out, _err = ctx.git("--literal-pathspecs", "log", "-1", "--format=%H", "--no-renames", "--diff-filter=D", ref,
+                                "--", "%s/inbox/%s" % (REPORT_ROOT, name), cwd=ctx.repo)
+        if rc == 0 and re.match(r"^[0-9a-f]{40,64}$", out.strip()):
+            return out.strip()
+    return ""
 
 
 def mode_inbox(args):
@@ -4007,6 +4315,7 @@ def mode_inbox(args):
             m = REPLY_RE.match(name)
             if m:
                 queued.add(m.group(1))
+    delivered = delivered_replies(ctx)
     say("inbox of code branch %s%s%s" % (branch, " (HEAD is detached)" if detached else "",
                                           "" if fetched else " - NOT fetched, the list may be old"))
     pending = 0
@@ -4022,6 +4331,25 @@ def mode_inbox(args):
         if num in replied:
             if VERBOSE:
                 print("  DONE     %s" % name)
+            continue
+        if num in delivered:
+            # kit_round9_fix (recheck8_attack N2-r8 / F08): delivered by this server, then removed from the branch by
+            # somebody else: answered all the same, never open again (not PENDING, not for the unattended run)
+            reply, where = delivered[num]
+            by = reply_removed_by(ctx, reply)
+            tip = g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH), cwd=ctx.repo)
+            warn("the reply to task %s (%s) was delivered by this server earlier (%s) and is not on the report branch any "
+                 "more: %s. This server never removes a reply. The task is NOT open again (not PENDING, not for an "
+                 "unattended run). Somebody with push access wrote to '%s': tell the owner (deploy/SERVER_RUNBOOK.md, "
+                 "section 11, D13)."
+                 % (plain_text(name, 120), plain_text(reply, 120), where,
+                    ("commit %s removed it" % by) if by else ("no commit of the branch removed it: its history was "
+                                                              "rewritten (a force-push), or the branch was started anew "
+                                                              "after D13 (tip %s)" % (tip or "unknown")),
+                    SYNC_BRANCH))
+            print("  %s %s  (the reply was delivered earlier and removed from the report branch by somebody else: "
+                  "see the WARNING; answered, not open again)" % ("QUEUED  " if num in queued else "SENT    ",
+                                                                  plain_text(name, 120)))
             continue
         flags = []
         exp = parse_utc(meta.get("expires", ""))
@@ -5112,8 +5440,9 @@ def _main(argv=None):
         error_line("interrupted")
         return 130
     except Exception as e:      # never print the message of an unknown error: it may quote scanned content
-        error_line("INTERNAL ERROR %s at %s. Nothing was pushed by this step. Report this line to the cloud "
-                   "session." % (e.__class__.__name__, safe_trace(e)))
+        error_line("INTERNAL ERROR %s at %s. Nothing was pushed by this step. Tell the owner this line; he forwards it "
+                   "to the cloud session (a note in the outbox would travel by this same sync)."
+                   % (e.__class__.__name__, safe_trace(e)))
         return EXIT_INTERNAL
 
 

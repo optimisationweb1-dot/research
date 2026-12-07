@@ -80,6 +80,14 @@ command (N2-r7, recheck7_operator P-7); every reading git command of the cloud c
 show --no-textconv --no-ext-diff, the global git config in the look with the platform's own lines, the platform's
 GIT_CONFIG_KEY/VALUE_0..2, ls through type -a (N3-r7 / E08, P-5, P-8); --to once, only 0,0 at the id, --no-push after D13
 (N4-r7); P-1, P-2, P-6, P-9; a rewritten report branch names what it lost; the STATUS.md paragraph of e2b954c.
+
+Since round 9 (trading/results/kit_round9_fix.md, prompt v14, runbook v0.23) also: a name on server-sync that git refuses
+(git~1, an HFS-ignorable .git, over 255 bytes), any path git's own check refuses, and a failed checkout of a report-branch
+commit that git refuses are exit 10 with D13 (recheck8_attack N1-r8); a delivered reply keeps its task answered, with a
+WARNING (N2-r8); the local command with --force --force, the stale 'initializing' lock, the expected 'is not a working
+tree' (N3-r8, recheck8_operator P-3); outbox files move only with the bytes that were sent (N4-r8); names that are not
+UTF-8 are skipped (N5-r8); fetch first and push only if the new id is not on origin (P-1), gc.auto=0 (P-4), exit 1 goes
+to the owner (P-5), the order after the owner's removal (P-6); the STATUS.md paragraph and public-repo item of 8f052f3.
 """
 from __future__ import print_function
 
@@ -513,9 +521,9 @@ R8_P9 = ("update it only when `git rev-parse HEAD` there prints the same full id
          "and the same two commands (`--pull`, then `--pull --to <full commit id> --expect N,M`, the same numbers) in the "
          "workbench")
 # round 8 (recheck7_attack N1-r7..N4-r7 / E02, E04, E05, E07, E08; recheck7_operator P-1..P-9; kit_round8_fix.md)
-R9_LOCAL_CMD = ("git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; "
+R9_LOCAL_CMD = ("git -c core.hooksPath=/dev/null worktree remove --force --force live/state/_sync/worktree; "   # round 9
                 "git -c core.hooksPath=/dev/null worktree prune; git -c core.hooksPath=/dev/null branch -D server-sync")
-R9_CODE = {"dot names": ('REPORT_FILE_MODE = "100644"', 'any(p.startswith(".") for p in parts)',
+R9_CODE = {"dot names": ('REPORT_FILE_MODE = "100644"', 'any(p.startswith(".") or git_refuses_name(p) for p in parts)',
                          'if name.startswith(".") or not name.endswith(".log")'),
            "add by name": ("def stage_report_paths(", '"--literal-pathspecs", "add", "--force"',
                            "stage_report_paths(wg, getattr(ctx, \"expected_blobs\", {}).keys())"),
@@ -563,18 +571,83 @@ R9_P1 = {"deploy/inbox/README.md": ("does that work again from the owner's descr
          "deploy/OWNER_GUIDE.md": ("по вашему описанию задачи, а не копирует из старого чата",
                                    "Пароль GitHub в этом случае менять не нужно")}
 R9_P1_OLD = "a session opened on the server's full id redoes it"
-R9_P2 = "If the new id is already on the remote branch"
+R9_P2 = "check whether the new id is already on the remote branch"      # round 9 (P-1): was "If the new id is already ..."
 R9_P2b = "push nothing; commits on the remote branch after the new id are not in this range"
 R9_P6 = "a session that started on the last id the server runs or an older id it ran"
 R9_P6_OLD = "a new session is started on the last id the server runs"
 R9_P9 = "With the id (not with the first id of a NEW server, point 1)"
 R9_REWRITE_DOC = "replaced by a history that does not hold this clone's"
-R9_STATUS = ("env -i PATH=/usr/bin:/bin /usr/bin/git config --global --list", "--no-textconv --no-ext-diff",
-             "type -a git env grep ls ssh-keygen", "Если новый номер уже есть на origin, push не нужен",
+R9_STATUS = ("env -i PATH=/usr/bin:/bin HOME=/root /usr/bin/git config --global --list", "--no-textconv --no-ext-diff",
+             "type -a git env grep ls ssh-keygen", "если есть — push не нужен",          # round 9: STATUS of 8f052f3
              "кроме первого номера нового сервера", "по описанию владельца, не копируя diff того чата", ".gitignore",
              "имя с точкой или ссылку")
 R8_STATUS = ("env -i PATH=/usr/bin:/bin /usr/bin/git", "-uall", "--expect N,M", "если этот чат открыт на номере сервера",
              "на диск не раскрывает", "Свои коммиты сессия тоже читает")   # round 8: STATUS of e2b954c
+# round 9 (recheck8_attack N1-r8..N6-r8; recheck8_operator P-1..P-8; STATUS 8f052f3; kit_round9_fix.md)
+R10_CODE = {"names git refuses": ("def git_refuses_name(", 'NTFS_DOTGIT_RE = re.compile(r"(?i)^(?:\\.git|git~[0-9]+)[. ]*(?::|\\Z)")',
+                                  "HFS_IGNORABLE_RE = re.compile(", "NAME_MAX_BYTES = 255"),
+            "git's own check": ("def commit_git_refuses(", '"-c", "core.protectNTFS=true", "-c", "core.protectHFS=true", '
+                                '"read-tree", rev', "line = commit_git_refuses(ctx, rev)"),
+            "failed checkout": ("def checkout_failed(", 'raise checkout_failed(ctx, remote, remote, local, rc, err, '
+                                'EXIT_INTERNAL, "git reset -q --hard")', 'raise checkout_failed(ctx, head_id, remote, '
+                                'local, rc, err, EXIT_INTERNAL, "git reset -q --hard HEAD")',
+                                'raise checkout_failed(ctx, local, remote, local, rc, err, EXIT_USAGE, "git worktree add"'),
+            "stale lock": ("def unlock_stale_worktree(", "    unlock_stale_worktree(ctx)\n", '.strip() == "initializing"'),
+            "delivered reply": ("def delivered_replies(", "def reply_removed_by(", "delivered = delivered_replies(ctx)",
+                                "if num in delivered:", "note_sent(ctx, commit, it.rel)"),
+            "outbox bytes": ("def outbox_bytes_digest(", "src_sig=hashlib.sha256(data).hexdigest()",
+                             "outbox_bytes_digest(f) != it.src_sig", "moved, left = move_outbox(ctx, sent, local)"),
+            "not utf-8": ('NOT_UTF8 = "name is not UTF-8"', "if not utf8_name(rel):", "report = text_bytes(report)",
+                          '"NOT sent: %s: %s (rename it; the other reports go out)"'),
+            "outbox names": ('if report_path_foreign(REPORT_ROOT + "/" + rel):', '"a name the report branch may not hold"')}
+R10_CODE_OLD = ("(st.st_size, st.st_mtime_ns) != it.src_sig", "src_sig=(st.st_size, st.st_mtime_ns)",
+                "Report this line to the cloud", "\"TAMPERING? %s holds %d file(s)", "does not hold this clone's (")
+R10_EXIT10_GIT = {"deploy/SERVER_PROMPT.md": "a name that git refuses to check out such as `git~1`",
+                  "deploy/SERVER_RUNBOOK.md": "a name that git refuses to check out such as `git~1`",
+                  "deploy/inbox/README.md": "a name git refuses to check out such as `git~1`",
+                  "deploy/OWNER_GUIDE.md": "имена, которые git отказывается раскрывать на диске (например `git~1`)",
+                  CODE: "or a path that git refuses to check out on some system (git~1"}
+R10_P3 = {"deploy/SERVER_PROMPT.md": "if that folder does not exist yet, its first part prints `fatal: ... is not a working "
+                                     "tree`: expected, the other two parts still run",
+          "deploy/SERVER_RUNBOOK.md": "If that folder does not exist yet, the first part prints `fatal: "
+                                      "'live/state/_sync/worktree' is not a working tree`: expected, the other two parts "
+                                      "still run",
+          CODE: "If that folder never existed, its first part prints \"fatal: 'live/state/_sync/worktree' is not a"}
+R10_D13_P3 = "if that folder does not exist yet, the first part prints `fatal: 'live/state/_sync/worktree' is not a working tree`"
+R10_P5 = {"deploy/SERVER_PROMPT.md": "Tell the owner the line and ask him to forward it to the cloud session",
+          "deploy/SERVER_RUNBOOK.md": "Tell the owner the line and ask him to forward it to the cloud session",
+          "deploy/inbox/README.md": "nothing was sent, the outbox stays; tell the owner that line, he forwards",
+          "deploy/OWNER_GUIDE.md": "перешлите её облачному Claude как есть",
+          "deploy/headless/INBOX_MODE_PROMPT.md": "the next interactive session tells the owner the line",
+          CODE: "Tell the owner the line and ask him to forward it"}
+R10_P5_OLD = ("Report the line to the cloud session", "report that line to the cloud session",
+              "report the line to the cloud session")
+R10_P6 = ("After the owner says the branch on GitHub is gone, run", "When the line names both branches, his removal on "
+          "GitHub comes first")
+R10_P1 = ("First run `git fetch origin` and check whether the new id is already on the remote branch",
+          "Otherwise push, run `git fetch origin` and the same command again: it must exit 0",
+          "`git fetch origin` first, push only if the id is not on the remote branch yet")
+R10_P1_OLD = ("Push first, and check that the new id is on the remote branch", "push first (nothing to push")
+R10_P4 = "`gc.auto=0`, which is harmless"
+R10_N2 = {"deploy/inbox/README.md": ("Such a person can also delete a reply that the server already delivered",
+                                     "A reply this server delivered counts too"),
+          "deploy/SERVER_RUNBOOK.md": ("The task stays answered (listed as `SENT`, not PENDING",
+                                       "кто-то удалил ответ на задачу `<NNN>`, который сервер уже отправил"),
+          "deploy/SERVER_PROMPT.md": ("the task stays answered (it is listed as `SENT`, not PENDING",),
+          "deploy/OWNER_GUIDE.md": ("из ветки удалили ответ на задачу, который он уже отправил",),
+          "deploy/headless/INBOX_MODE_PROMPT.md": ("lists as `SENT`",),
+          CODE: ("a reply this server delivered counts, also if somebody removed",)}
+R10_N4 = {"deploy/SERVER_RUNBOOK.md": "a file moves to `outbox_sent` only if it still holds exactly what was sent",
+          CODE: "each only if it still holds exactly the bytes that were sent"}
+R10_N5 = {"deploy/SERVER_RUNBOOK.md": "`WARNING: NOT sent: name is not UTF-8:", CODE: "\"NOT sent: name is not UTF-8\""}
+R10_README_STATUS = ("HOME=/root /usr/bin/git config --global --list", "/usr/bin/ls -A .git/hooks",
+                     "`--to` and `--expect` once each; at the server's own id only `0,0`",
+                     "removed there by one local command, after the owner's yes", "`REPORT NOT COMPLETE`")
+R10_STATUS = ("env -i PATH=/usr/bin:/bin HOME=/root /usr/bin/git config --global --list", "/usr/bin/ls -A .git/hooks",
+              "Сначала `git fetch` и проверка, есть ли новый номер на `origin`: если есть — push не нужен",
+              "На самом номере сервера подходит только `0,0`; `--to` и `--expect` — по одному разу",
+              "копию такой ветки в клоне сервера убирает одна локальная команда D13", "REPORT NOT COMPLETE",
+              "может и удалить из `server-sync` уже доставленный ответ")
 
 
 def key_blobs(text):
@@ -1230,17 +1303,94 @@ def round8_problems(texts):
         out.append(("deploy/inbox/README.md", 0, "P-6: the recovery session must be NEW on the server's id"))
     if flat(R9_P9) not in fs3:
         out.append(("deploy/inbox/README.md", 0, "P-9: the count line is not said to be missing for a new server's first id"))
-    # versions
-    if not re.search(r"^# SERVER PROMPT v13 ", prompt, re.M):
-        out.append(("deploy/SERVER_PROMPT.md", 0, "round 8: the prompt is not v13"))
-    if not runbook.startswith("DRAFT v0.22 "):
-        out.append(("deploy/SERVER_RUNBOOK.md", 1, "round 8: the first line is not DRAFT v0.22"))
     status = texts.get(STATUS)
     if status is not None:
         para = flat(section(status, "- **Правило для облачных сессий", "---"))
         for phrase in R9_STATUS:
             if flat(phrase) not in para:
                 out.append((STATUS, 0, "round 8: the STATUS.md paragraph lacks '%s' (orchestrator's file)" % phrase))
+    return out
+
+
+def round9_problems(texts):
+    """Round 9 (trading/results/kit_round9_fix.md)."""
+    out = []
+    code = texts.get(CODE, "")
+    usage = code.split('"""', 2)[1] if code.count('"""') >= 2 else ""
+    prompt, runbook = texts.get("deploy/SERVER_PROMPT.md", ""), texts.get("deploy/SERVER_RUNBOOK.md", "")
+    inbox = texts.get("deploy/inbox/README.md", "")
+    s3 = section(inbox, "## 3.", "## 4.")
+    fs3 = flat(s3)
+    s5 = section(runbook, "## 5.", "## 6.")
+    d13 = [l for l in runbook.splitlines() if l.startswith("| D13 |")]
+    d13 = d13[0] if d13 else ""
+
+    def doc_text(doc):
+        return usage if doc == CODE else texts.get(doc, "")
+    # N1-r8..N5-r8: the code
+    for what, phrases in R10_CODE.items():
+        for phrase in phrases:
+            if phrase not in code:
+                out.append((CODE, 0, "round 9 %s: the code lacks '%s'" % (what, phrase[:50])))
+    for phrase in R10_CODE_OLD:
+        if phrase in code:
+            out.append((CODE, 0, "round 9: the code still has '%s'" % phrase[:50]))
+    # N1-r8: exit 10 names what git refuses
+    for doc, phrase in R10_EXIT10_GIT.items():
+        if flat(phrase) not in flat(doc_text(doc)):
+            out.append((doc, 0, "N1-r8: exit 10 does not name a name that git refuses (git~1)"))
+    # N3-r8 / P-3: the expected 'is not a working tree' of the local command
+    for doc, phrase in R10_P3.items():
+        if flat(phrase) not in flat(s5 if doc == "deploy/SERVER_RUNBOOK.md" else doc_text(doc)):
+            out.append((doc, 0, "P-3: the local command's 'is not a working tree' is not called expected"))
+    if flat(R10_D13_P3) not in flat(d13):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "P-3: D13 does not call 'is not a working tree' expected"))
+    # P-5: exit 1 goes to the owner, never as an outbox note
+    for doc, phrase in R10_P5.items():
+        if flat(phrase) not in flat(doc_text(doc)):
+            out.append((doc, 0, "P-5: exit 1 is not sent to the owner (the note cannot travel by the broken sync)"))
+    for doc in ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md", "deploy/inbox/README.md", CODE):
+        for phrase in R10_P5_OLD:
+            if flat(phrase) in flat(doc_text(doc)):
+                out.append((doc, 0, "P-5: the old '%s' is back" % phrase))
+    # P-6: the order after the owner's removal
+    for phrase in R10_P6:
+        if flat(phrase) not in flat(prompt):
+            out.append(("deploy/SERVER_PROMPT.md", 0, "P-6: the prompt lacks '%s'" % phrase[:50]))
+    # P-1, P-4: README point 2 as STATUS says it
+    for phrase in R10_P1:
+        if flat(phrase) not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "P-1: point 2 lacks '%s'" % phrase[:50]))
+    for phrase in R10_P1_OLD:
+        if flat(phrase) in fs3:
+            out.append(("deploy/inbox/README.md", 0, "P-1: 'push first' is back: '%s'" % phrase[:50]))
+    if flat(R10_P4) not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P-4: gc.auto=0 is not named in the local config of point 2"))
+    # N2-r8: a delivered reply keeps its task answered
+    for doc, phrases in R10_N2.items():
+        for phrase in phrases:
+            if flat(phrase) not in flat(doc_text(doc)):
+                out.append((doc, 0, "N2-r8: a removed delivered reply is not explained ('%s')" % phrase[:40]))
+    for doc, phrase in R10_N4.items():
+        if flat(phrase) not in flat(doc_text(doc)):
+            out.append((doc, 0, "N4-r8: the outbox move by content is not explained"))
+    for doc, phrase in R10_N5.items():
+        if flat(phrase) not in flat(doc_text(doc)):
+            out.append((doc, 0, "N5-r8: a name that is not UTF-8 is not explained"))
+    for phrase in R10_README_STATUS:
+        if flat(phrase) not in flat(inbox):
+            out.append(("deploy/inbox/README.md", 0, "STATUS 8f052f3: README lacks '%s'" % phrase[:50]))
+    # versions
+    if not re.search(r"^# SERVER PROMPT v14 ", prompt, re.M):
+        out.append(("deploy/SERVER_PROMPT.md", 0, "round 9: the prompt is not v14"))
+    if not runbook.startswith("DRAFT v0.23 "):
+        out.append(("deploy/SERVER_RUNBOOK.md", 1, "round 9: the first line is not DRAFT v0.23"))
+    status = texts.get(STATUS)
+    if status is not None:
+        para = flat(section(status, "- **Правило для облачных сессий", "---"))
+        for phrase in R10_STATUS:
+            if flat(phrase) not in para:
+                out.append((STATUS, 0, "round 9: STATUS.md lacks '%s' (orchestrator's file)" % phrase))
     return out
 
 
@@ -1314,7 +1464,7 @@ def cross_problems(texts):
     if fp and (not m or m.group(1) != fp):
         out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
     return (out + round4_problems(texts) + round4r2_problems(texts) + round5_problems(texts) + round5r2_problems(texts)
-            + round6_problems(texts) + round7_problems(texts) + round8_problems(texts))
+            + round6_problems(texts) + round7_problems(texts) + round8_problems(texts) + round9_problems(texts))
 
 
 CONTROL = """DRAFT x
@@ -1753,10 +1903,69 @@ def control():
         ("P-2", "P-2: no push when", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P2, "If it is there"))),
         ("P-6", "P-6: the recovery session", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P6, R9_P6_OLD))),
         ("P-9", "P-9: the count line", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P9, "With the id"))),
-        ("prompt v13", "round 8: the prompt is not v13", planted(
-            "deploy/SERVER_PROMPT.md", lambda t: t.replace("# SERVER PROMPT v13 ", "# SERVER PROMPT v12 ", 1))),
-        ("runbook v0.22", "round 8: the first line is not DRAFT v0.22", planted(
-            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("DRAFT v0.22 ", "DRAFT v0.21 ", 1))),
+        ("prompt v14", "round 9: the prompt is not v14", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t.replace("# SERVER PROMPT v14 ", "# SERVER PROMPT v13 ", 1))),
+        ("runbook v0.23", "round 9: the first line is not DRAFT v0.23", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("DRAFT v0.23 ", "DRAFT v0.22 ", 1))),
+        # round 9
+        ("N1-r8 code names", "round 9 names git refuses: the code lacks", planted(
+            CODE, lambda t: t.replace("def git_refuses_name(", "def name_rule_off(", 1))),
+        ("N1-r8 code rule used", "round 8 dot names: the code lacks", planted(
+            CODE, lambda t: t.replace(" or git_refuses_name(p) for p in parts)", " for p in parts)", 1))),
+        ("N1-r8 code probe", "round 9 git's own check: the code lacks", planted(
+            CODE, lambda t: t.replace('"-c", "core.protectHFS=true", ', "", 1))),
+        ("N1-r8 code fallback", "round 9 failed checkout: the code lacks", planted(
+            CODE, lambda t: t.replace('raise checkout_failed(ctx, head_id, remote, local, rc, err, EXIT_INTERNAL, '
+                                      '"git reset -q --hard HEAD")', 'raise SyncError(EXIT_INTERNAL, "reset")', 1))),
+        ("N3-r8 code lock", "round 9 stale lock: the code lacks", planted(
+            CODE, lambda t: t.replace("    unlock_stale_worktree(ctx)\n", "\n", 1))),
+        ("N2-r8 code", "round 9 delivered reply: the code lacks", planted(
+            CODE, lambda t: t.replace("if num in delivered:", "if False:", 1))),
+        ("N4-r8 code", "round 9 outbox bytes: the code lacks", planted(
+            CODE, lambda t: t.replace("outbox_bytes_digest(f) != it.src_sig", "False"))),
+        ("N4-r8 old code", "round 9: the code still has", planted(
+            CODE, lambda t: t + "\n# if (st.st_size, st.st_mtime_ns) != it.src_sig:\n")),
+        ("N5-r8 code", "round 9 not utf-8: the code lacks", planted(
+            CODE, lambda t: t.replace("report = text_bytes(report)", 'report = report.encode("utf-8")', 1))),
+        ("N1-r8 prompt", "N1-r8: exit 10 does not name a name that git refuses", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R10_EXIT10_GIT["deploy/SERVER_PROMPT.md"], "a name"))),
+        ("N1-r8 owner", "N1-r8: exit 10 does not name a name that git refuses", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R10_EXIT10_GIT["deploy/OWNER_GUIDE.md"], "имена"))),
+        ("N3-r8 cmd", "N2-r7: LOCAL_REPORT_BRANCH_FIX is not", planted(
+            CODE, lambda t: t.replace("worktree remove --force --force live/state", "worktree remove --force live/state",
+                                      1))),
+        ("N3-r8 D13 cmd", "N2-r7: the local command is missing", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(R9_LOCAL_CMD, R9_LOCAL_CMD.replace("--force --force",
+                                                                                               "--force"), 1))),
+        ("P-3 prompt", "P-3: the local command's 'is not a working tree'", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R10_P3["deploy/SERVER_PROMPT.md"], "it may fail"))),
+        ("P-3 D13", "P-3: D13 does not call", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R10_D13_P3, "it may fail"))),
+        ("P-5 runbook", "P-5: exit 1 is not sent to the owner", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R10_P5["deploy/SERVER_RUNBOOK.md"], "Report it"))),
+        ("P-5 old", "P-5: the old", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t + "\nReport the line to the cloud session (a code problem).\n")),
+        ("P-6", "P-6: the prompt lacks", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R10_P6[1], "Both are named"))),
+        ("P-1 README", "P-1: point 2 lacks", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R10_P1[0], "Push first"))),
+        ("P-1 old", "P-1: 'push first' is back", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("## 4.", R10_P1_OLD[0] + "\n## 4.", 1))),
+        ("P-4", "P-4: gc.auto=0 is not named", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R10_P4, "a line"))),
+        ("N2-r8 README", "N2-r8: a removed delivered reply", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R10_N2["deploy/inbox/README.md"][0], "Such a person"))),
+        ("N2-r8 D13", "N2-r8: a removed delivered reply", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R10_N2["deploy/SERVER_RUNBOOK.md"][1], "кто-то"))),
+        ("N4-r8 runbook", "N4-r8: the outbox move by content", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R10_N4["deploy/SERVER_RUNBOOK.md"], "it moves"))),
+        ("N5-r8 runbook", "N5-r8: a name that is not UTF-8", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(R10_N5["deploy/SERVER_RUNBOOK.md"], "`NOT sent:", 1))),
+        ("STATUS README", "STATUS 8f052f3: README lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("HOME=/root /usr/bin/git config --global --list",
+                                                          "/usr/bin/git config --global --list"))),
+        ("round 9 STATUS", "round 9: STATUS.md lacks", planted(
+            STATUS, lambda t: ws_sub(t, R10_STATUS[2], "Сначала push"))),
         ("round 8 STATUS", "round 8: the STATUS.md paragraph lacks", planted(
             STATUS, lambda t: t.replace("--no-textconv --no-ext-diff", "--no-textconv"))),
         ("changelog version", "the newest changelog entry does not name", planted(

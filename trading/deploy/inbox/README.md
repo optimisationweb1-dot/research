@@ -154,15 +154,19 @@ python3 deploy/sync_reports.py                                   # scan, commit,
                                      # be checked; the reports stay in the outbox until the owner decides, D12;
                                      # a network error of that check is exit 5: committed locally, not pushed;
                                      # exit 10 = TAMPERING?: server-sync holds a file the server never writes,
-                                     # also a .gitignore, any name that starts with a dot or a link; nothing was
-                                     # checked out or sent; tell the owner, D13;
+                                     # also a .gitignore, any name that starts with a dot or a link, or a name
+                                     # git refuses (git~1); nothing was checked out or sent; tell the owner, D13;
                                      # exit 1 with REPORT NOT COMPLETE: a report did not get into the commit;
-                                     # nothing was sent, the outbox stays; report that line to the cloud session)
+                                     # nothing was sent, the outbox stays; tell the owner that line, he forwards
+                                     # it to the cloud session: a note in the outbox would wait for this same sync)
 ```
 
 A task counts as answered when `server_reports/inbox/NNN-*-reply.md` exists on branch `server-sync`,
 whatever its status: after a `partial` or `blocked` reply the task no longer shows as PENDING. A better
 answer later: write the reply file again; the new version replaces the old one (git keeps both).
+A reply this server delivered counts too (it keeps a record: `live/state/outbox_sent/` and
+`live/state/_sync/sent.tsv`): if somebody removed it from `server-sync`, `--inbox` lists the task as `SENT`, not
+PENDING, and prints a WARNING that names the task and the commit that removed it; tell the owner (D13).
 
 If the sync stops with exit 3 (secret found) nothing left the server. Remove the secret from your own
 file. If it sits in a log or a state file, do not edit that file: tell the owner (the key has to be
@@ -231,14 +235,18 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
   new reports and task replies silently not arrive). The server fetches that branch but never checks out a commit of
   it that holds a file the server does not write itself (anything but the plain files `README.md` and
   `server_reports/…`: any name that starts with a dot, such a name anywhere, a symbolic link, an executable file, a
-  sub-module): its sync then stops with exit 10 (`TAMPERING?`), nothing of the branch reaches the server's disk and
-  nothing is sent until the owner has removed the branch on GitHub (`SERVER_RUNBOOK.md`, section 11, D13; a copy of
-  such a branch in the server's own clone is removed there by one local command, after the owner's yes). Every git
-  command of the sync runs with git-lfs switched off and without hooks, so no LFS server is asked
-  (`trading/results/recheck6_attack.md`, N2-r6); every report goes into the commit by name, and the server compares
+  sub-module, a name git refuses to check out such as `git~1`): its sync then stops with exit 10 (`TAMPERING?`),
+  nothing of the branch reaches the server's disk and nothing is sent until the owner has removed the branch on
+  GitHub (`SERVER_RUNBOOK.md`, section 11, D13; a copy of such a branch in the server's own clone is removed there by
+  one local command, after the owner's yes). Every git command of the sync runs with git-lfs switched off and without
+  hooks, so no LFS server is asked (`trading/results/recheck6_attack.md`, N2-r6); every report goes into the commit by name, and the server compares
   the commit with what it meant to send before the push, so no ignore rule drops a report while the server counts it
-  as sent (`trading/results/recheck7_attack.md`, E02). So reports that stop arriving can also mean that somebody wrote
-  to `server-sync`.
+  as sent (`trading/results/recheck7_attack.md`, E02; a gap is exit 1, `REPORT NOT COMPLETE`: nothing is sent and
+  nothing counts as sent). So reports that stop arriving can also mean that somebody wrote to `server-sync`.
+  Such a person can also delete a reply that the server already delivered: the server's `--inbox` still counts that
+  task as answered (from its own record of what it sent), so an unattended run does not answer it again, and prints a
+  WARNING that names the task and the commit that removed it (`trading/results/recheck8_attack.md`, F08; D13); if
+  you need that answer, ask again in a new task (`supersedes: NNN`).
 - The server sees a new task file only after it has updated its checkout, and it updates only to a commit id
   that the owner brings from your chat, in an interactive session. So whenever you push something the server
   should use, tell the owner in Russian, in the chat: «Скажите серверному Claude: обнови до версии
@@ -281,8 +289,8 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
      possible only as a normal range check from the baseline (points 0 to 4, the baseline standing for `<last id>`)
      in that same chat. A new cloud session cannot produce a first id on its own: listing the whole history instead
      is no way out (the history is long and grows with every commit, and point 3 would apply to every one of them).
-     For the baseline itself point 2 runs on the whole history: push first (nothing to push if it is already on the
-     remote branch) and check the id on the remote,
+     For the baseline itself point 2 runs on the whole history: `git fetch origin` first, push only if the id is not
+     on the remote branch yet, and check the id on the remote,
      `env -i PATH=/usr/bin:/bin /usr/bin/git rev-parse --is-shallow-repository` prints `false`, the second command with
      `<baseline>` in place of `<last id>..<new id>` prints nothing, and command 1 lists as many commits as
      `env -i PATH=/usr/bin:/bin /usr/bin/git rev-list --count <baseline>` prints (the server's check 4b); the
@@ -320,7 +328,9 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
        unexpected (`trading/results/recheck7_attack.md`, E08: a `diff.<name>.textconv` there hid a line from `git show`);
      - `/usr/bin/ls -A .git/hooks | /usr/bin/grep -v '\.sample$'` must print nothing;
      - `env -i PATH=/usr/bin:/bin /usr/bin/git config --local --list` must hold no `core.fsmonitor`, `core.hooksPath`,
-       `include`, `includeif`, `alias.`, `status.` or `filter.` line and nothing else you cannot explain;
+       `include`, `includeif`, `alias.`, `status.` or `filter.` line and nothing else you cannot explain (seen in a
+       cloud clone on 2026-12-07, besides `core.*` defaults and the `remote.origin.*` / `branch.*` lines of the clone:
+       `gc.auto=0`, which is harmless; who sets it, the platform or an earlier step: проверить);
      - then this must print nothing you did not change yourself (no Claude Code file outside git):
        `env -i PATH=/usr/bin:/bin /usr/bin/git -c core.fsmonitor=false status --porcelain --ignored -uall -- .claude CLAUDE.local.md .mcp.json ':(glob)**/.claude/**' ':(glob)**/CLAUDE.md' ':(glob)**/CLAUDE.local.md'`
 
@@ -329,12 +339,12 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
      K02, K02d; `trading/results/recheck6_attack.md`, M06). This catches only a leftover that does not hide itself from
      these commands: one that ran as root can hide anything here, and so can one that already set the session's
      environment, if it also changed what these commands print (point 3).
-     Push first, and check that the new id is on the remote branch: `git fetch origin`,
-     then `env -i PATH=/usr/bin:/bin /usr/bin/git merge-base --is-ancestor <new id> refs/remotes/origin/claude/serene-cori-jokmev`
-     must exit 0 (a push that git refused leaves the id unknown to the server). If the new id is already on the remote
-     branch (that merge-base command exits 0 after `git fetch origin` without a push, for example a first id from the
-     chat where the kit was built), push nothing; commits on the remote branch after the new id are not in this range
-     and do not concern this id. If git refuses the push, do not merge and do not push yet:
+     First run `git fetch origin` and check whether the new id is already on the remote branch:
+     `env -i PATH=/usr/bin:/bin /usr/bin/git merge-base --is-ancestor <new id> refs/remotes/origin/claude/serene-cori-jokmev`.
+     If it exits 0 (for example a first id from the chat where the kit was built), push nothing; commits on the remote
+     branch after the new id are not in this range and do not concern this id. Otherwise push, run `git fetch origin`
+     and the same command again: it must exit 0 (a push that git refused leaves the id unknown to the server). If git
+     refuses the push, do not merge and do not push yet (the new id is not on the remote branch):
      `git fetch origin`, then list what came in with the pinned key (run the `printf` line of the block below first:
      without that file git shows `U` for every commit),
      `env -i PATH=/usr/bin:/bin /usr/bin/git -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.ssh.allowedSignersFile=/tmp/cloud_signers.pinned log --format='%H %G? %GK %an %s' HEAD..refs/remotes/origin/claude/serene-cori-jokmev`.
@@ -376,7 +386,8 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
      N must equal the number of lines
      command 1 printed; if it does not, give no id (a hook can pass the true count through and hide only the listing:
      `trading/results/recheck5_attack_r2.md`, K01). The server Claude passes both numbers to its update command
-     (`--pull --to <full commit id> --expect N,M`), which counts the same with the server's own git and refuses the
+     (`--pull --to <full commit id> --expect N,M`, `--to` and `--expect` once each; at the server's own id only `0,0`
+     fits), which counts the same with the server's own git and refuses the
      update without that line or on any difference, also after the owner's `--reviewed`: with the rule above, a commit
      hidden from your git shows either here (N and command 1 differ) or in the server's count. No count shows a change that code which ran
      in your container wrote into a commit you made yourself, without hiding anything (point 3).
@@ -530,7 +541,9 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
   line. It is an additional check: it catches a key swapped in the files of the version (`cloud_signers`, the
   prompt's rule 10), not a forged prompt (a forged prompt simply does not compare) and not the shared key. The main
   protection is the full id and the prompt text of exactly that version from this chat: send him the text of
-  `git show <id>:trading/deploy/SERVER_PROMPT.md` in the chat when he asks for the prompt.
+  `git show <id>:trading/deploy/SERVER_PROMPT.md` (under the reading rule above point 0:
+  `env -i PATH=/usr/bin:/bin /usr/bin/git show --no-textconv --no-ext-diff <id>:trading/deploy/SERVER_PROMPT.md`) in
+  the chat when he asks for the prompt.
 - A signature is necessary, not sufficient. The key above is shared by all Claude Code cloud sessions (checked
   2026-12-07, `trading/results/recheck4_attack_r2.md`): anybody with any Claude Code cloud session and push access to
   this repository can sign a commit with it, so "signed G" never replaces "a commit I can account for" (point 3).
