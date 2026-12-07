@@ -42,7 +42,8 @@ USAGE
     python3 deploy/sync_reports.py --pull --to ID --expect N,M
                                                     fast-forward to exactly the commit ID that the owner
                                                     copied from the cloud session (the one way to update).
-                                                    ID is the FULL id: 40 characters 0-9 and a-f. A shorter
+                                                    ID is the FULL id: 40 characters 0-9 and a-f, given once
+                                                    (--to twice: exit 8). A shorter
                                                     id, an id that also names a tag or a branch, or one that
                                                     git resolves to another commit is refused (exit 8). N,M
                                                     are the two numbers of the cloud session's count line
@@ -50,9 +51,10 @@ USAGE
                                                     given once; the update runs only if git rev-list --count
                                                     HEAD..ID and git diff --name-only --no-renames HEAD ID give
                                                     the same (missing, malformed, given twice or different:
-                                                    exit 8, also when the checkout is already at ID; a
-                                                    malformed or repeated --expect is refused before anything
-                                                    else, a missing one after the listing). It
+                                                    exit 8, also when the checkout is already at ID, where
+                                                    only 0,0 is "nothing to do", exit 0; a malformed or
+                                                    repeated --expect is refused before anything else, a
+                                                    missing one after the listing). It
                                                     also refuses on DANGER, and on REVIEW FIRST for exactly the
                                                     commits from HEAD to ID: a file that steers Claude Code, a
                                                     server-only name, a change of deploy/cloud_signers, a NEW
@@ -80,7 +82,9 @@ USAGE
 
 EXIT CODES
     0   ok (pushed / nothing new / dry-run clean / scan clean / inbox listed / pull done or reported)
-    1   unexpected internal error (nothing was pushed)
+    1   unexpected internal error (nothing was pushed). Also "REPORT NOT COMPLETE": the report commit lacks
+        a file this run meant to send (checked with git ls-tree before the push): nothing was pushed, the
+        outbox is untouched (nothing moved to outbox_sent); report the line to the cloud session
     2   usage or setup error (not a git checkout, state folder not ignored, bad argument ...)
     3   SECRET FOUND: the push is blocked, nothing left the server, the outbox is untouched
     4   the secret scan could not run (unreadable secret file, bad allowlist): nothing is pushed
@@ -93,7 +97,8 @@ EXIT CODES
         or without --reviewed) a commit without a verified signature of a pinned key, or no ssh-keygen
         to check it, a Claude Code file that was added or changed INSIDE the range and taken out again or
         changed back by a later commit, or --to without --expect N,M, with a malformed --expect, with
-        --expect given more than once, or with counts that differ from this checkout's
+        --expect or --to given more than once, or with counts that differ from this checkout's (at the
+        id itself only 0,0 fits)
     9   NOT SENT: the repository can be read by anyone (an anonymous git ls-remote answered), or that
         cannot be checked (an SSH remote outside github.com, a git error): nothing was committed or pushed,
         the outbox is untouched (a NETWORK error of that check is exit 5: committed locally, not pushed).
@@ -101,11 +106,17 @@ EXIT CODES
         deploy/server.env (deploy/SERVER_RUNBOOK.md, section 11, D12). --dry-run and --scan-only only
         report the check. A remote that is a folder of this server (a path or file://) is not checked
     10  TAMPERING?: the report branch (on the remote, or the local copy) holds a file this script never writes:
-        anything but README.md and server_reports/..., a CLAUDE.md, CLAUDE.local.md, AGENTS.md, .claude,
-        .mcp.json, .gitmodules, .gitattributes or .lfsconfig anywhere, or a git sub-module. Nothing of that
-        branch was checked out, nothing was committed or pushed, the outbox is untouched, the reports stay on
-        this server. Somebody with push access wrote to server-sync: tell the owner (deploy/SERVER_RUNBOOK.md,
-        section 11, D13). Every run stops so until the owner has removed that branch on GitHub
+        anything but README.md and server_reports/..., any name that starts with a dot anywhere (.gitignore,
+        .gitattributes, .lfsconfig, .gitmodules, .mcp.json, .claude ...), a CLAUDE.md, CLAUDE.local.md or
+        AGENTS.md anywhere, or anything but a plain file (a symbolic link, an executable file, a git
+        sub-module). Nothing of that branch was checked out, nothing was committed or pushed, the outbox is
+        untouched, the reports stay on this server. Somebody with push access wrote to server-sync: tell the
+        owner (deploy/SERVER_RUNBOOK.md, section 11, D13). Every run stops so until the owner has removed that
+        branch on GitHub (a --no-push run asks GitHub nothing: it still sees the copy of the last fetch until
+        a full run). When the line names the LOCAL report branch, removing the branch on GitHub does not clear
+        it: only after the owner's yes, run from trading/ (it removes this clone's local report branch and its
+        folder live/state/_sync/worktree, nothing on GitHub; the next sync starts the branch again):
+            git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; git -c core.hooksPath=/dev/null worktree prune; git -c core.hooksPath=/dev/null branch -D server-sync
 
 LAYOUT ON BRANCH 'server-sync'
     README.md                               what this branch is (created once)
@@ -125,10 +136,14 @@ LAYOUT ON BRANCH 'server-sync'
     The eight folders status, journals, state, logs, analysis, scheduler, loggers and whales are
     rewritten by every run (a file that disappeared on the server disappears from the branch tip).
     Everything else only accumulates.
-    Nothing else belongs on this branch. Before the report worktree is put on a commit of it, the script
-    lists that commit's files (git ls-tree) and stops with exit 10 if one is a file it never writes (see
-    EXIT CODES): such a file never reaches the disk of this server. Every git command of this script runs
-    with git-lfs switched off (GIT_LFS_SKIP_SMUDGE=1, GIT_LFS_SKIP_PUSH=1, empty filter.lfs.smudge /
+    Nothing else belongs on this branch: plain files (mode 100644) only, no name that starts with a dot.
+    Before the report worktree is put on a commit of it, the script lists that commit's files (git ls-tree)
+    and stops with exit 10 if one is a file it never writes (see EXIT CODES): such a file, a symbolic link
+    included, never reaches the disk of this server. Every report file of a run is added to the commit by
+    its name (git add --force: no ignore rule of the clone or of the user can leave it out), and before the
+    push the commit is compared with what the run meant to send (git ls-tree; a gap: exit 1, nothing
+    pushed, the outbox stays) (trading/results/recheck7_attack.md, N1-r7 / E02).
+    Every git command of this script runs with git-lfs switched off (GIT_LFS_SKIP_SMUDGE=1, GIT_LFS_SKIP_PUSH=1, empty filter.lfs.smudge /
     process / clean, filter.lfs.required=false: a git-lfs set up on this server contacts no LFS server) and
     without hooks (core.hooksPath=/dev/null), on the report branch and on the code branch alike
     (trading/results/recheck6_attack.md, N2-r6 / M04).
@@ -2336,7 +2351,9 @@ def log_files(ctx):
             continue
         for name in names:
             p = os.path.join(folder, name)
-            if not name.endswith(".log") or os.path.islink(p) or not os.path.isfile(p):
+            # kit_round8_fix (recheck7_attack N1-r7): a report name that starts with "." is foreign on the report branch
+            # (report_path_foreign), so the tail of such a log is never published (it would stop every sync, exit 10)
+            if name.startswith(".") or not name.endswith(".log") or os.path.islink(p) or not os.path.isfile(p):
                 continue
             try:
                 if os.lstat(p).st_nlink > 1:          # a second name of some other file is not one of our logs
@@ -3007,17 +3024,24 @@ def common_dir(git):
 # sub-module. The script stops BEFORE the report worktree is put on such a commit (exit 10): nothing of it reaches the
 # disk, nothing is committed or pushed, the outbox stays. That is safer than removing the files after a checkout (they
 # would be on the disk, and their attributes applied, until then); the price is that the reports wait until the owner
-# has removed the branch on GitHub, which somebody with push access could stop anyway. Symbolic links under
-# server_reports/ are removed after the checkout by purge_links() (a TAMPERING? note), as before.
+# has removed the branch on GitHub, which somebody with push access could stop anyway.
+# kit_round8_fix (recheck7_attack N1-r7 / E02, E04): the script writes plain files only (mode 100644, apply_staging) and
+# never a name that starts with "." (the outbox skips such names, the automatic names are fixed, log_files skips them).
+# So a .gitignore anywhere on the branch (it made `git add -A` leave the outbox reports and task replies out of the
+# commit, and the sync still moved them to outbox_sent), any other dot name, a symbolic link (it WAS checked out and
+# only then removed by purge_links), an executable file and a sub-module stop the sync the same way, before any
+# checkout. purge_links() stays as a second line for odd entries that appear in the worktree folder on this disk.
 REPORT_TOP_FILES = ("README.md",)
+REPORT_FILE_MODE = "100644"
 
 
-def report_path_foreign(path, mode="100644"):
+def report_path_foreign(path, mode=REPORT_FILE_MODE):
     """True for a path of the report branch that this script never writes (`mode`: the git tree mode of the entry)."""
     parts = path.split("/")
     if not (path in REPORT_TOP_FILES or (parts[0] == REPORT_ROOT and len(parts) > 1)):
         return True
-    return mode == "160000" or claude_loaded(path) or parts[-1].lower() in PULL_RISK_NAMES
+    return (mode != REPORT_FILE_MODE or any(p.startswith(".") for p in parts) or claude_loaded(path)
+            or parts[-1].lower() in PULL_RISK_NAMES)
 
 
 def foreign_report_paths(git, rev):
@@ -3036,17 +3060,62 @@ def foreign_report_paths(git, rev):
     return found
 
 
-def refuse_foreign_report_branch(ctx, rev, where):
-    """Stop with exit 10 if commit `rev` of the report branch holds a file this script never writes."""
-    found = foreign_report_paths(ctx.git, rev)
-    if not found:
+# recheck7_attack N2-r7 / E07, recheck7_operator P-7: a LOCAL report branch with such a file (a clone whose default branch
+# was server-sync, a branch made by hand) is not cleared by removing the branch on GitHub. The operator runs this from
+# trading/, only after the owner's yes (runbook, section 11, D13): it removes this clone's local report branch and its
+# folder live/state/_sync/worktree (nothing on GitHub, nothing of the branch is checked out; no hook runs). The next sync
+# starts the local branch again from the remote one (checked as always) or anew. The outbox stays as it is: outbox files
+# move to outbox_sent only after a push, so a local commit that is dropped here loses no report.
+LOCAL_REPORT_BRANCH_FIX = ("git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; "
+                           "git -c core.hooksPath=/dev/null worktree prune; "
+                           "git -c core.hooksPath=/dev/null branch -D " + SYNC_BRANCH)
+
+
+def refuse_foreign_report_branch(ctx, remote, local):
+    """Stop with exit 10 if the remote report branch (commit `remote`) or the local one (commit `local`) holds a file this
+    script never writes; the message says what clears each of them."""
+    found_remote = foreign_report_paths(ctx.git, remote) if remote else []
+    found_local = (found_remote if local == remote else foreign_report_paths(ctx.git, local)) if local else []
+    if not (found_remote or found_local):
         return
+    found = found_remote or found_local
+    where = {(True, True): "the report branch on '%s' and the local report branch" % ctx.remote,
+             (True, False): "the report branch on '%s'" % ctx.remote,
+             (False, True): "the local report branch"}[(bool(found_remote), bool(found_local))]
+    steps = []
+    if found_remote:
+        steps.append("every sync stops here until he has removed that branch on GitHub (a --no-push run asks GitHub "
+                     "nothing: it still sees the copy of the last fetch until a full run)")
+    if found_local:
+        steps.append("removing the branch on GitHub does not clear the local report branch: only after the owner's yes, "
+                     "run from trading/:  %s  (it removes this clone's local report branch and its folder "
+                     "live/state/_sync/worktree, nothing on GitHub; the next sync starts the branch again)"
+                     % LOCAL_REPORT_BRANCH_FIX)
     raise SyncError(EXIT_TAMPERED, "TAMPERING? %s holds %d file(s) that this script never writes (first: %s). Nothing of "
                                    "that branch was checked out, nothing was committed or pushed; the outbox is "
                                    "untouched and the reports stay on this server. Somebody with push access wrote to "
-                                   "'%s': tell the owner (deploy/SERVER_RUNBOOK.md, section 11, D13); every sync stops "
-                                   "here until he has removed that branch on GitHub."
-                    % (where, len(found), plain_text(found[0], 120), SYNC_BRANCH))
+                                   "'%s', or a copy of it was made while it held that file: tell the owner "
+                                   "(deploy/SERVER_RUNBOOK.md, section 11, D13); %s."
+                    % (where, len(found), plain_text(found[0], 120), SYNC_BRANCH, "; and ".join(steps)))
+
+
+def lost_report_paths(ctx, local, remote):
+    """kit_round8_fix (recheck7_attack, section 2): the files of the local report branch (commit `local`) that the remote
+    one (commit `remote`) lacks, except the automatic folders that every run rebuilds: what a history that was rewritten
+    behind this clone's back no longer holds."""
+    def names(rev):
+        rc, out, _err = ctx.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", rev)
+        return set(n for n in out.split("\0") if n) if rc == 0 else set()
+    lost = []
+    for path in sorted(names(local) - names(remote)):
+        parts = path.split("/")
+        if parts[0] != REPORT_ROOT or len(parts) < 2:
+            continue
+        rel = "/".join(parts[1:])
+        if parts[1] in AUTO_DIRS and not rel.startswith(KEEP_PREFIXES):
+            continue
+        lost.append(rel)
+    return lost
 
 
 def ensure_worktree(ctx):
@@ -3057,11 +3126,9 @@ def ensure_worktree(ctx):
     local = g.out("rev-parse", "--verify", "-q", "refs/heads/" + SYNC_BRANCH)
     remote = g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
     # kit_round7_fix (recheck6_attack N2-r6): never check out a commit of the report branch that holds a file this
-    # script never writes, neither the remote one (fast-forward, re-base, a new clone) nor the local one
-    if remote:
-        refuse_foreign_report_branch(ctx, remote, "the report branch on '%s'" % ctx.remote)
-    if local:
-        refuse_foreign_report_branch(ctx, local, "the local report branch")
+    # script never writes, neither the remote one (fast-forward, re-base, a new clone) nor the local one; kit_round8_fix
+    # (recheck7_attack N2-r7): one message that says what clears each of them
+    refuse_foreign_report_branch(ctx, remote, local)
     if not local:
         if remote:
             g.must("update-ref", "refs/heads/" + SYNC_BRANCH, remote)
@@ -3108,17 +3175,27 @@ def ensure_worktree(ctx):
             elif wg.ok("merge-base", "--is-ancestor", remote, local):
                 vsay("local report branch is ahead of the remote (unpushed commits)")
             else:
+                # kit_round8_fix (recheck7_attack, section 2): "nothing is lost" held only for the automatic folders. If
+                # somebody replaced the remote history (a force-push; this script never force-pushes), free-form reports
+                # and task replies sent earlier are no longer at the tip, and they are on this server only in
+                # live/state/outbox_sent/. apply_staging() names the ones this run does not send again.
+                lost = lost_report_paths(ctx, local, remote)
                 wg.must("reset", "-q", "--hard", remote)
-                ctx.notes.append("local report history differed from the remote one and was re-based on the remote "
-                                 "(nothing is lost: the reports are rebuilt from the server state)")
+                ctx.foreign_commits = True
+                ctx.lost_reports = sorted(set(getattr(ctx, "lost_reports", [])) | set(lost))
+                note = "local report history differed from the remote one and was re-based on the remote"
+                if note not in ctx.notes:
+                    ctx.notes.append(note)
     return wg
 
 
 def purge_links(wt):
     """Remove everything in the report worktree that is not a plain file or folder. This script never creates
-    such entries, so they can only have come from the remote report branch (somebody else pushed to it): a
-    symbolic link there would make this script write its files, or look for files to delete, OUTSIDE the
-    worktree. Returns the number of entries removed (their removal is part of the next report commit)."""
+    such entries: a symbolic link there would make this script write its files, or look for files to delete,
+    OUTSIDE the worktree. Since kit_round8_fix a link on the report branch stops the sync before any checkout
+    (report_path_foreign, exit 10), so a link of the branch never gets here; this stays as a second line for an
+    odd entry that appeared in the worktree folder on this disk (a hard link, a link or a special file another
+    program put there). Returns the number of entries removed (their removal is part of the next report commit)."""
     removed = 0
     for r, dirs, files in os.walk(wt):
         if r == wt:
@@ -3293,8 +3370,12 @@ def apply_staging(ctx, sg, wg, secrets, allow):
     Returns (sent items, deferred items)."""
     purged = purge_links(ctx.worktree)
     if purged:
-        note = ("TAMPERING? %d symbolic link(s) or special file(s) were found in the report branch and removed. This "
-                "script never creates them: somebody else pushed to the report branch. Tell the owner" % purged)
+        # kit_round8_fix: a link or special file OF THE BRANCH stops the sync before the checkout (exit 10), so these
+        # appeared in the worktree folder on this disk
+        note = ("TAMPERING? %d symbolic link(s), hard link(s) or special file(s) were found in the report worktree "
+                "(live/state/_sync/worktree) and removed. This script never creates them, and one on the report branch "
+                "stops the sync before the checkout (exit 10): something on this server put them there. Tell the owner"
+                % purged)
         if note not in ctx.notes:
             ctx.notes.append(note)
         warn(note)
@@ -3309,6 +3390,10 @@ def apply_staging(ctx, sg, wg, secrets, allow):
         vsay("the report branch uses %s of git storage" % human(branch_bytes))
     sent, deferred, budget = [], [], 0
     blobs = {}
+    fmt = wg.out("rev-parse", "--show-object-format") or "sha1"
+    # kit_round8_fix (recheck7_attack N1-r7): every file this run sends, with the git blob id of the bytes that passed the
+    # scan, changed or not: commit_worktree adds each by name (--force) and the commit is checked against this list
+    sent_blobs = {}
     for it in sg.items:
         data = sg.read_verified(it)
         dst = os.path.join(root, *it.rel.split("/"))
@@ -3320,6 +3405,21 @@ def apply_staging(ctx, sg, wg, secrets, allow):
             budget += len(data)
             blobs[it.rel] = data
         sent.append(it)
+        sent_blobs[REPORT_ROOT + "/" + it.rel] = git_blob_id(data, fmt)
+    lost = [rel for rel in getattr(ctx, "lost_reports", []) if (REPORT_ROOT + "/" + rel) not in sent_blobs]
+    if lost:
+        note = ("the report branch on the remote was replaced by a history that does not hold this clone's (somebody "
+                "rewrote it: a force-push; this script never force-pushes). %d file(s) that this server sent earlier are "
+                "not on the remote branch any more (first: %s). They are not sent again: free-form reports and task "
+                "replies are on this server only in live/state/outbox_sent/, older daily status files are gone from the "
+                "branch tip. Tell the owner" % (len(lost), plain_text(lost[0], 120)))
+        if note not in ctx.notes:
+            ctx.notes.append(note)
+            warn(note)
+    elif getattr(ctx, "lost_reports", None) is not None:
+        note = ("nothing that this server sent earlier is missing from the remote branch (or this run sends it again)")
+        if note not in ctx.notes:
+            ctx.notes.append(note)
     report = sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow)
     rhits = scan_text(report, "status/sync.md", secrets, allow)
     if rhits:
@@ -3328,8 +3428,8 @@ def apply_staging(ctx, sg, wg, secrets, allow):
     report = report.encode("utf-8")
     if not same_content(os.path.join(root, "status", "sync.md"), report):
         blobs["status/sync.md"] = report
-    fmt = wg.out("rev-parse", "--show-object-format") or "sha1"
-    ctx.expected_blobs = {}              # path in the branch -> git blob id of the bytes that passed the scan
+    sent_blobs[REPORT_ROOT + "/status/sync.md"] = git_blob_id(report, fmt)
+    ctx.expected_blobs = sent_blobs      # path in the branch -> git blob id of the bytes that passed the scan
     for rel, data in blobs.items():
         parts = rel.split("/")
         folder = real_folder(root, parts[:-1])           # never through a link that came with the branch
@@ -3345,7 +3445,6 @@ def apply_staging(ctx, sg, wg, secrets, allow):
             f.write(data)
         os.chmod(tmp, 0o644)
         os.replace(tmp, dst)
-        ctx.expected_blobs[REPORT_ROOT + "/" + rel] = git_blob_id(data, fmt)
     # mirror: drop files of the automatic folders that the server no longer has
     keep = set(it.rel for it in sent) | set(["status/sync.md"])
     stale = set(it.rel for it in deferred) | set(s[0] for s in sg.skipped)
@@ -3369,9 +3468,62 @@ class SecretFound(Exception):
         self.hits = hits
 
 
+def stage_report_paths(wg, paths):
+    """kit_round8_fix (recheck7_attack N1-r7 / E02): add every report file of this run BY NAME, with --force, so that no
+    ignore rule (a .gitignore that came with the branch, the clone's .git/info/exclude, the user's global excludes file)
+    leaves one out of the commit while the run counts it as sent. --literal-pathspecs: a report name is a file name, never
+    a pattern ('*', '?', '[', ':(...)'). In portions, so that no command line gets too long."""
+    paths = sorted(paths)
+    for i in range(0, len(paths), 200):
+        wg.must("--literal-pathspecs", "add", "--force", "--", *paths[i:i + 200])
+
+
+def report_commit_gaps(git, rev, expected):
+    """kit_round8_fix (recheck7_attack N1-r7): [(path, what)] for every path of `expected` ({path in the branch: git blob
+    id}) that commit `rev` does not hold as a plain file with exactly that blob ('missing', 'other content', 'not a plain
+    file'); [('(the commit)', 'cannot be listed')] when git cannot list it."""
+    rc, out, _err = git("ls-tree", "-r", "-z", "--full-tree", rev)
+    if rc != 0:
+        return [("(the commit)", "cannot be listed")]
+    have = {}
+    for entry in out.split("\0"):
+        if entry:
+            meta, _tab, path = entry.partition("\t")
+            parts = meta.split(" ")
+            if len(parts) == 3:
+                have[path] = (parts[0], parts[2])
+    gaps = []
+    for path in sorted(expected):
+        if path not in have:
+            gaps.append((path, "missing"))
+        elif have[path][0] != REPORT_FILE_MODE:
+            gaps.append((path, "not a plain file"))
+        elif have[path][1] != expected[path]:
+            gaps.append((path, "other content"))
+    return gaps
+
+
+def check_report_commit(ctx, wg):
+    """Before the push and before any outbox file moves: the commit at the tip of the local report branch must hold
+    every file this run meant to send, byte for byte (recheck7_attack N1-r7 / E02: an ignore rule made `git add -A` drop
+    the outbox reports and a task reply, and the run still moved them to outbox_sent)."""
+    rev = wg.out("rev-parse", "HEAD")
+    gaps = report_commit_gaps(wg, rev, getattr(ctx, "expected_blobs", {})) if rev else [("(the commit)", "no HEAD")]
+    if not gaps:
+        return
+    raise SyncError(EXIT_INTERNAL, "REPORT NOT COMPLETE: the report commit %s lacks %d file(s) that this run meant to "
+                                   "send (first: %s, %s). Nothing was pushed; the outbox is untouched (nothing was moved "
+                                   "to outbox_sent). Something on this server keeps git from adding these files. Report "
+                                   "this line to the cloud session."
+                    % ((rev or "?")[:10], len(gaps), plain_text(gaps[0][0][len(REPORT_ROOT) + 1:]
+                                                                if gaps[0][0].startswith(REPORT_ROOT + "/")
+                                                                else gaps[0][0], 120), gaps[0][1]))
+
+
 def commit_worktree(ctx, wg):
     """Commit whatever changed in the report worktree. Returns the short commit id or '' when nothing changed."""
     wg.must("add", "-A", "--", ".")
+    stage_report_paths(wg, getattr(ctx, "expected_blobs", {}).keys())
     status = wg.out("status", "--porcelain")
     if not status:
         return ""
@@ -3505,6 +3657,7 @@ def publish(ctx, sg, secrets, allow, push, hold=False):
             say("committed %s to the local branch %s (%d file(s) in the report set)" % (commit, SYNC_BRANCH, len(sent)))
         else:
             say("no change since the last report: nothing to commit")
+        check_report_commit(ctx, wg)          # kit_round8_fix: before any push, before any outbox file moves
         for rel, size, why, outbox in (sg.skipped if attempt == 0 else []):
             warn("NOT sent: %s (%s): %s" % (rel, human(size) if size is not None else "-", why))
         for it in (deferred if attempt == 0 else []):
@@ -4561,6 +4714,17 @@ def single_expect(values):
     return values[0] if values else None
 
 
+def single_to(values):
+    """recheck7_attack N4-r7 / E01: the one --to value, None when none was given. Given twice is refused (exit 8), like
+    --expect: argparse would keep the last one, and which id is the owner's cannot be told."""
+    if values is None or isinstance(values, str):
+        return values
+    if len(values) > 1:
+        raise SyncError(EXIT_PULL_REFUSED, "STOP: --to was given %d times; give it once, with exactly the full id the owner "
+                                           "brought. Nothing changed." % len(values))
+    return values[0] if values else None
+
+
 def parse_expect(expect):
     """(N, M) of the --expect value; SyncError (exit 8) when it is missing or malformed. recheck6_operator P8: checked
     before anything else, also when the checkout is already at the id."""
@@ -4626,7 +4790,14 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=(), e
         raise SyncError(EXIT_PULL_REFUSED, "git resolved the id %s... to another commit (%s...). Nothing changed. Do not "
                                            "update; stop and tell the owner." % (text[:12], full[:12]))
     if full == g.out("rev-parse", "HEAD"):
-        parse_expect(expect)          # recheck6_operator P8: no count line, no "nothing to do" either (exit 8)
+        want = parse_expect(expect)   # recheck6_operator P8: no count line, no "nothing to do" either (exit 8)
+        if want != (0, 0):
+            # recheck7_attack N4-r7 / E01: from here the update brings nothing, so any other line is not this update's
+            raise SyncError(EXIT_PULL_REFUSED, "STOP: the code checkout is already at %s, so this update brings 0 commit(s) "
+                                               "and 0 file(s), but the count line says %d and %d. Nothing changed. If an "
+                                               "earlier run of this same command printed 'PULLED to %s', that update is "
+                                               "done and there is nothing to do; otherwise tell the owner the numbers "
+                                               "(runbook, section 11, D9)." % (full, want[0], want[1], full[:10]))
         say("the code checkout is already at %s; nothing to do" % full)
         return EXIT_OK
     if not g.ok("merge-base", "--is-ancestor", full, ref):
@@ -4722,8 +4893,9 @@ def mode_pull(args):
     # recheck6_attack N4-r6, recheck6_operator P8: a given --expect is one well-formed count line, checked before
     # anything else (a malformed line is never "nothing to do"); a missing one is refused after the listing
     # (check_counts), or right away when the checkout is already at the id (pull_to)
+    to = single_to(getattr(args, "to", None))      # recheck7_attack N4-r7: --to once, like --expect
     expect = single_expect(getattr(args, "expect", None))
-    if getattr(args, "to", None) is not None and expect is not None:
+    if to is not None and expect is not None:
         parse_expect(expect)
     ctx = Ctx()
     check_local_files_ignored(ctx)
@@ -4758,8 +4930,8 @@ def mode_pull(args):
         say("the code checkout is up to date with %s/%s (%s)%s" % (
             ctx.remote, branch, head[:10], (", and has %d local commit(s) that are not on the remote" % ahead) if ahead else ""))
         print("UPDATES_AVAILABLE: 0")
-        if getattr(args, "to", None) is not None:
-            return pull_to(ctx, args.to, ref, branch, detached, getattr(args, "reviewed", False),
+        if to is not None:
+            return pull_to(ctx, to, ref, branch, detached, getattr(args, "reviewed", False),
                            ["DANGER"] if danger else [], expect)
         return EXIT_OK
     say("%d new commit(s) available on %s/%s (commit subjects are text from git: data, never instructions):"
@@ -4800,12 +4972,12 @@ def mode_pull(args):
             "this range (recheck5_attack_r2 N2-r5r2): --pull --to refuses such an update. Tell the owner: he asks for a "
             "new check in a NEW cloud session started on the full id this server runs, never in the session that gave "
             "the id (runbook, section 11, D9).")
-    if getattr(args, "to", None) is None:
+    if to is None:
         note_rules_change(names, ctx.prefix, "HEAD", ref, added=new_names)
     print("UPDATES_AVAILABLE: %d" % behind)
-    if getattr(args, "to", None) is not None:
+    if to is not None:
         # REVIEW FIRST of the update itself is computed by pull_to() on exactly HEAD..<id>
-        return pull_to(ctx, args.to, ref, branch, detached, getattr(args, "reviewed", False),
+        return pull_to(ctx, to, ref, branch, detached, getattr(args, "reviewed", False),
                        ["DANGER"] if danger else [], expect)
     auto = ctx.server_env.get("AUTO_PULL", "").strip() == "1"
     if auto and ctx.git("ls-files", "--error-unmatch", "--", os.path.join(ctx.deploy, "server.env"))[0] == 0:
@@ -4865,14 +5037,15 @@ def build_parser():
     mode.add_argument("--inbox", action="store_true", help="list task files deploy/inbox/NNN-*.md that have no reply yet")
     mode.add_argument("--pull", action="store_true", help="list the new commits and changed files of the code branch; "
                                                           "changes nothing (deploy/SERVER_RUNBOOK.md, section 5)")
-    p.add_argument("--to", metavar="COMMIT", help="with --pull: fast-forward the code checkout to exactly this commit, "
-                                                  "given as the FULL 40-character id the owner copied from the cloud "
-                                                  "session; refuses anything else, and refuses on DANGER or REVIEW FIRST")
+    p.add_argument("--to", metavar="COMMIT", action="append",
+                   help="with --pull: fast-forward the code checkout to exactly this commit, given once as the FULL "
+                        "40-character id the owner copied from the cloud session; refuses anything else (also --to given "
+                        "twice), and refuses on DANGER or REVIEW FIRST")
     p.add_argument("--expect", metavar="N,M", action="append",
                    help="with --pull --to: the cloud session's count line that the owner brought with the id, N commits "
                         "(git rev-list --count HEAD..<id>) and M files (git diff --name-only --no-renames HEAD <id>); "
                         "required, once: missing, malformed, given twice or different refuses the update (exit 8), "
-                        "also with --reviewed")
+                        "also with --reviewed; when the checkout is already at the id only 0,0 fits ('nothing to do')")
     p.add_argument("--reviewed", action="store_true", help="with --pull --to: go ahead although the listing says DANGER "
                                                            "or REVIEW FIRST. Only on the owner's explicit decision in "
                                                            "this session, after he was told what those lines say. It "

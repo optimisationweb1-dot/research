@@ -1451,20 +1451,34 @@ class RedTeam(Base):
         self.attacker_push(plant)
         sb.write("outbox/x/jobs.local.conf", "pwn periodic every=1m -- python3 -c pass\n")
         sb.write("outbox/abs/planted-by-test.md", "x\n")
+        attacker = sb.origin_head()
         r = sb.run()
-        self.assertRc(r, 0)
+        # kit_round8_fix (recheck7_attack N1-r7 / E04): a link on the report branch now stops the sync BEFORE any
+        # checkout (exit 10, D13), so no link reaches the disk at all (before: checked out, then removed by purge_links)
+        self.assertRc(r, 10)
+        self.assertIn("TAMPERING?", r[2])
+        self.assertEqual(sb.origin_head(), attacker)                                  # nothing pushed
+        for name in ("x", "state", "logs", "abs", "status/sync.md"):
+            self.assertFalse(os.path.islink(os.path.join(sb.worktree, "server_reports", name)), name)
+        self.assertTrue(os.path.isfile(os.path.join(sb.outbox, "x", "jobs.local.conf")))   # the outbox stays
         self.assertFalse(os.path.exists(os.path.join(sb.deploy, "jobs.local.conf")))
         self.assertFalse(os.path.exists("/etc/planted-by-test.md"))
         self.assertEqual(slurp(victim), b"do not touch\n")
         self.assertEqual(slurp(state_file), before)
         self.assertTrue(os.path.exists(os.path.join(sb.live, ".env")))               # the mirror deleted nothing outside
         self.assertTrue(os.path.exists(os.path.join(sb.live, "__init__.py")))
-        self.assertIn("TAMPERING?", r[2])
-        self.assertIn("did not make", r[2])
+        self.assert_nothing_leaked()
+        # the owner removes the branch on GitHub (D13): the next sync starts it again from the server's own copy
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertFalse(os.path.exists(os.path.join(sb.deploy, "jobs.local.conf")))
+        self.assertFalse(os.path.exists("/etc/planted-by-test.md"))
+        self.assertEqual(slurp(victim), b"do not touch\n")
+        self.assertEqual(slurp(state_file), before)
         modes = sb.git("ls-tree", "-r", "server-sync", cwd=sb.origin)
-        self.assertNotIn("120000", modes)                                             # the links are gone from the branch
+        self.assertNotIn("120000", modes)                                             # no link on the branch
         self.assertIn("server_reports/x/jobs.local.conf", sb.origin_files())          # delivered as a plain report file
-        self.assertIn("TAMPERING?", sb.origin_show("server_reports/status/sync.md"))
         self.assertEqual(sb.status(), "?? trading/deploy/victim.txt")                 # nothing else appeared in the checkout
         self.assert_nothing_leaked()
         r = sb.run()                                                                  # quiet again afterwards
@@ -4407,7 +4421,9 @@ class Round7Units(unittest.TestCase):
         for p in writes:
             self.assertFalse(SR.report_path_foreign(p), p)
         self.assertTrue(SR.report_path_foreign("server_reports/sub", "160000"))    # a git sub-module
-        self.assertFalse(SR.report_path_foreign("server_reports/x.md", "120000"))  # a link: purge_links removes it
+        # kit_round8_fix (recheck7_attack E04): a link stops the sync before the checkout too (it was: purge_links removes
+        # it after the checkout)
+        self.assertTrue(SR.report_path_foreign("server_reports/x.md", "120000"))
 
 
 class Round7Sync(Base):
@@ -4663,6 +4679,317 @@ class Round7Pull(Base):
         self.assertRc(sb.run("--pull", "--to", c), 0)
         self.assertEqual(sb.git("rev-parse", "HEAD"), c)
         self.assertFalse(os.path.exists(marks), "hooks ran: %s" % (slurp(marks) or b"").decode()[:200])
+
+
+# ---- round 8 (kit_round8_fix: recheck7_attack N1-r7..N4-r7 / E02, E04, E05, E07; recheck7_operator P-7) ----------------
+
+def push_entries(sb, entries, parent=True, git_dir=None, ref="refs/heads/server-sync"):
+    """Somebody with push access commits `entries` [(mode, path, bytes)] on top of the report branch with git plumbing
+    (any mode: 120000 a symbolic link, 100755 an executable, 160000 a sub-module) and updates `ref` in `git_dir` (the
+    bare origin: a push). parent=False: a new history that shares nothing with the old one (a force-push). Returns the
+    new commit id."""
+    git_dir = git_dir or sb.origin
+    env = dict(sb.env(), GIT_INDEX_FILE=os.path.join(sb.tmp, "attacker.index"), GIT_AUTHOR_NAME="server-bot",
+               GIT_AUTHOR_EMAIL="server-bot@localhost", GIT_COMMITTER_NAME="server-bot",
+               GIT_COMMITTER_EMAIL="server-bot@localhost")
+
+    def g(*args, **kw):
+        p = subprocess.run(["git"] + list(args), cwd=git_dir, env=env, input=kw.get("data"), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE)
+        if p.returncode != 0:
+            raise AssertionError("git %s: %s" % (" ".join(args[:3]), p.stderr.decode("utf-8", "replace")))
+        return p.stdout.decode("utf-8", "replace").strip()
+    if os.path.exists(env["GIT_INDEX_FILE"]):
+        os.remove(env["GIT_INDEX_FILE"])
+    tip = g("rev-parse", "-q", "--verify", ref) if parent else ""
+    if tip:
+        g("read-tree", tip)
+    for mode, path, data in entries:
+        obj = tip if mode == "160000" else g("hash-object", "-w", "--stdin", data=data)
+        g("update-index", "--add", "--cacheinfo", "%s,%s,%s" % (mode, obj, path))
+    commit = g(*(["commit-tree", g("write-tree"), "-m", "server-sync: status"] + (["-p", tip] if tip else [])))
+    g("update-ref", ref, commit)
+    return commit
+
+
+class Round8Units(unittest.TestCase):
+    def setUp(self):
+        self.tmp = plain_tempdir()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_dot_names_links_executables_and_sub_modules_on_the_report_branch_are_foreign(self):
+        # recheck7_attack N1-r7 / E02 / E04: the script writes plain files (mode 100644) with no name that starts with "."
+        never = [("server_reports/.gitignore", "100644"), (".gitignore", "100644"), ("server_reports/x/.gitignore", "100644"),
+                 ("server_reports/.hidden/a.md", "100644"), ("server_reports/.x", "100644"),
+                 ("server_reports/a/.b/c.md", "100644"), ("server_reports/.git/config", "100644"),
+                 ("server_reports/x.md", "120000"), ("README.md", "120000"), ("server_reports/x.md", "100755"),
+                 ("server_reports/sub", "160000"), ("server_reports/..md", "100644")]
+        writes = ["README.md", "server_reports/a.md", "server_reports/logs/bot.log.tail.txt", "server_reports/x/y.z.md",
+                  "server_reports/inbox/001-first-contact-reply.md", "server_reports/a.b/c.md",
+                  "server_reports/status/daily/2026-12-07.md"]
+        for path, mode in never:
+            self.assertTrue(SR.report_path_foreign(path, mode), (path, mode))
+        for path in writes:
+            self.assertFalse(SR.report_path_foreign(path, "100644"), path)
+
+    def test_a_log_whose_name_starts_with_a_dot_is_never_published(self):
+        # the script must never write such a name itself, or it would stop its own syncs (exit 10)
+        for rel in ("bot.log", ".hidden.log", "logs/gex.log", "logs/.x.log"):
+            p = os.path.join(self.tmp, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write("x\n")
+        names = sorted(pub for pub, _p in SR.log_files(types.SimpleNamespace(state=self.tmp)))
+        self.assertEqual(names, ["bot.log", "gex.log"])
+
+    def test_the_report_commit_check_names_a_missing_file_and_one_with_other_content(self):
+        repo = os.path.join(self.tmp, "repo")
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp, "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C"}
+        subprocess.run(["git", "init", "-q", repo], env=env, check=True)
+        for rel, text in (("server_reports/a.md", "a\n"), ("server_reports/b.md", "b\n")):
+            os.makedirs(os.path.join(repo, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(repo, rel), "w") as f:
+                f.write(text)
+        for cmd in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@invalid", "-c", "commit.gpgsign=false",
+                                    "commit", "-qm", "x"]):
+            subprocess.run(["git"] + cmd, cwd=repo, env=env, check=True, stdout=subprocess.PIPE)
+        g = SR.Git(repo)
+        g.env.update(env)
+        rev = g.out("rev-parse", "HEAD")
+        a = SR.git_blob_id(b"a\n", "sha1")
+        gaps = getattr(SR, "report_commit_gaps", lambda *_a: None)
+        self.assertEqual(gaps(g, rev, {"server_reports/a.md": a}), [])
+        self.assertEqual(gaps(g, rev, {"server_reports/a.md": a, "server_reports/b.md": SR.git_blob_id(b"B\n", "sha1"),
+                                       "server_reports/c.md": a}),
+                         [("server_reports/b.md", "other content"), ("server_reports/c.md", "missing")])
+
+
+class Round8Sync(Base):
+    def setUp(self):
+        Base.setUp(self)
+        self.sb.basic_state()
+        self.assertRc(self.sb.run(), 0)
+
+    def write_replies(self):
+        sb = self.sb
+        sb.write("outbox/zhao/audit.md", "audit\n")
+        sb.write("outbox/inbox/005-uptime-reply.md", "---\nid: 005\nstatus: done\n---\nup\n")
+        return ("zhao/audit.md", "inbox/005-uptime-reply.md")
+
+    def sent_count(self):
+        sent = os.path.join(self.sb.state, "outbox_sent")
+        return sum(len(files) for _r, _d, files in os.walk(sent))
+
+    def test_a_gitignore_or_another_dot_name_a_link_or_an_executable_on_the_report_branch_stops_the_sync(self):
+        # recheck7_attack N1-r7 / E02: server_reports/.gitignore ('*.md') made `git add -A` leave the outbox reports and
+        # a task reply out of the commit, and the sync still moved them to outbox_sent (exit 0); --inbox then showed the
+        # task as PENDING again. Now such a branch is never checked out (exit 10, D13) and nothing leaves the outbox.
+        sb = self.sb
+        cases = [[("100644", "server_reports/.gitignore", b"*.md\n")],
+                 [("100644", "server_reports/zhao/.gitignore", b"*\n")],
+                 [("100644", "server_reports/.hidden/x.md", b"x\n")],
+                 [("100644", "server_reports/.x", b"x\n")],
+                 [("120000", "server_reports/link.md", b"../../../../deploy/server.env")],
+                 [("120000", "README.md", b"/etc/hostname")],
+                 [("100755", "server_reports/run.sh", b"#!/bin/sh\nid\n")]]
+        for entries in cases:
+            rels = self.write_replies()
+            local_before, sent_before = sb.local_head(), self.sent_count()
+            attacker = push_entries(sb, entries)
+            r = sb.run()
+            self.assertRc(r, 10)
+            self.assertIn("TAMPERING?", r[2])
+            self.assertEqual(sb.origin_head(), attacker, entries[0][1])
+            self.assertEqual(sb.local_head(), local_before, entries[0][1])
+            for _mode, path, _data in entries:
+                if path != "README.md":
+                    self.assertFalse(os.path.lexists(os.path.join(sb.worktree, path)), path)
+            self.assertFalse(os.path.islink(os.path.join(sb.worktree, "README.md")))
+            for rel in rels:
+                self.assertTrue(os.path.isfile(os.path.join(sb.outbox, rel)), "left the outbox unsent: " + rel)
+            self.assertEqual(self.sent_count(), sent_before)
+            # D13: the owner removes the branch on GitHub; the replies go out, and only then leave the outbox
+            sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)
+            self.assertRc(sb.run(), 0)
+            files = sb.origin_files()
+            for rel in rels:
+                self.assertIn("server_reports/" + rel, files)
+                self.assertFalse(os.path.exists(os.path.join(sb.outbox, rel)))
+            self.assertFalse(any(SR.report_path_foreign(p) for p in files), files)
+            self.assertEqual(set(l.split()[0] for l in sb.git("ls-tree", "-r", "server-sync", cwd=sb.origin).splitlines()),
+                             {"100644"})
+
+    def test_an_ignore_rule_of_the_clone_or_of_the_user_drops_no_report(self):
+        # recheck7_attack N1-r7 (independent of the branch check): ignore rules that no check of the branch sees (the
+        # clone's .git/info/exclude, the server user's global excludes file) made `git add -A` leave reports out of the
+        # commit; the sync now adds every file it sends by name, with --force
+        sb = self.sb
+        with open(os.path.join(sb.repo, ".git", "info", "exclude"), "a") as f:
+            f.write("*.md\n")
+        ignore = sb.write(os.path.join(sb.home, "global-ignore"), "*.csv\n*.txt\n")
+        with open(os.path.join(sb.home, ".gitconfig"), "w") as f:
+            f.write("[core]\n\texcludesFile = %s\n" % ignore)
+        try:
+            rels = self.write_replies()
+            sb.write("outbox/004/trades.csv", "a,b\n1,2\n")
+            sb.write("logs/new.log", "x\n")
+            r = sb.run()
+        finally:
+            os.remove(os.path.join(sb.home, ".gitconfig"))
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        for rel in rels + ("004/trades.csv", "logs/new.log.tail.txt"):
+            self.assertIn("server_reports/" + rel, files)
+        self.assertEqual(sb.origin_show("server_reports/zhao/audit.md"), "audit\n")
+
+    def test_a_report_commit_that_lacks_a_file_pushes_nothing_and_moves_nothing(self):
+        # recheck7_attack N1-r7, the second, independent line: should a report still be left out of the commit (here a
+        # copy of the script whose add-by-name is switched off, and an ignore rule of the clone), the run compares the
+        # commit (git ls-tree) with what it meant to send before the push: exit 1, nothing pushed, nothing moved
+        sb = self.sb
+        path = os.path.join(sb.deploy, "sync_reports.py")
+        text = slurp(path).decode("utf-8")
+        hook = "def stage_report_paths(wg, paths):"
+        if hook in text:
+            text = text.replace(hook, hook + "\n    return\n\n\ndef _stage_report_paths_switched_off(wg, paths):", 1)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(os.path.join(sb.repo, ".git", "info", "exclude"), "a") as f:
+            f.write("*.md\n")
+        rels = self.write_replies()
+        head, sent_before = sb.origin_head(), self.sent_count()
+        r = sb.run()
+        self.assertRc(r, 1)
+        self.assertIn("REPORT NOT COMPLETE", r[2])
+        self.assertIn("inbox/005-uptime-reply.md", r[2])
+        self.assertIn("Nothing was pushed", r[2])
+        self.assertEqual(sb.origin_head(), head)
+        for rel in rels:
+            self.assertTrue(os.path.isfile(os.path.join(sb.outbox, rel)), rel)
+        self.assertEqual(self.sent_count(), sent_before)
+        self.assertRc(sb.run("--no-push"), 1)                       # --no-push checks its commit the same way
+
+    def test_a_foreign_local_report_branch_names_the_local_command_and_that_command_ends_the_stop(self):
+        # recheck7_attack N2-r7 / E07, recheck7_operator P-7: a LOCAL server-sync with a file the script never writes (a
+        # clone whose default branch was server-sync, a branch made by hand) stopped every run with exit 10, and removing
+        # the branch on GitHub (D13) did not end it; nothing said what does
+        sb = self.sb
+        fix = getattr(SR, "LOCAL_REPORT_BRANCH_FIX", "(no command in the script)")
+        push_entries(sb, [("100644", "CLAUDE.md", b"rules\n")], git_dir=sb.repo)      # the local branch only
+        sb.write("outbox/keep.md", "keep\n")
+        remote = sb.origin_head()
+        r = sb.run()
+        self.assertRc(r, 10)
+        self.assertIn("the local report branch", r[2])
+        self.assertIn("does not clear", r[2])
+        self.assertIn(fix, r[2])
+        self.assertEqual(sb.origin_head(), remote)
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)           # D13 alone does not help
+        r = sb.run()
+        self.assertRc(r, 10)
+        self.assertIn(fix, r[2])
+        # the operator, after the owner's yes, runs exactly that command from trading/
+        p = subprocess.run(["bash", "-c", fix], cwd=sb.trading, env=sb.env(), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        self.assertEqual(sb.local_head(), "")
+        r = sb.run()
+        self.assertRc(r, 0)
+        files = sb.origin_files()
+        self.assertIn("server_reports/keep.md", files)
+        self.assertNotIn("CLAUDE.md", files)
+        self.assertFalse(os.path.lexists(os.path.join(sb.worktree, "CLAUDE.md")))
+        self.assertRc(sb.run(), 0)
+
+    def test_the_same_foreign_commit_on_github_and_in_the_local_branch_names_both_steps(self):
+        # a clone made while the branch on GitHub held the foreign file: the owner removes it there AND the operator
+        # runs the local command (after the owner's yes)
+        sb = self.sb
+        fix = getattr(SR, "LOCAL_REPORT_BRANCH_FIX", "(no command in the script)")
+        attacker = push_entries(sb, [("100644", "CLAUDE.md", b"rules\n")])
+        sb.git("fetch", "-q", "origin", "+refs/heads/server-sync:refs/remotes/origin/server-sync")
+        sb.git("update-ref", "refs/heads/server-sync", attacker)                       # as a clone of that moment has it
+        r = sb.run()
+        self.assertRc(r, 10)
+        self.assertIn("removed that branch on GitHub", r[2])
+        self.assertIn(fix, r[2])
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)
+        subprocess.run(["bash", "-c", fix], cwd=sb.trading, env=sb.env(), stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, timeout=60)
+        self.assertRc(sb.run(), 0)
+        self.assertNotIn("CLAUDE.md", sb.origin_files())
+
+    def test_after_the_owner_removed_the_branch_a_no_push_run_says_it_sees_the_old_copy(self):
+        # recheck7_attack N4-r7 / E05: --no-push asks GitHub nothing, so it still sees the copy of the last fetch
+        sb = self.sb
+        push_entries(sb, [("100644", "CLAUDE.md", b"rules\n")])
+        r = sb.run()
+        self.assertRc(r, 10)
+        self.assertIn("a --no-push run asks GitHub nothing", r[2])
+        sb.git("update-ref", "-d", "refs/heads/server-sync", cwd=sb.origin)
+        r = sb.run("--no-push")
+        self.assertRc(r, 10)
+        self.assertIn("a --no-push run asks GitHub nothing", r[2])
+        self.assertRc(sb.run(), 0)
+
+    def test_a_rewritten_report_branch_says_which_earlier_reports_are_not_on_it_any_more(self):
+        # recheck7_attack, section 2 (older behaviour): a force-push of an unrelated clean history took the path
+        # "re-based on the remote ... nothing is lost"; but the reports sent earlier are then only in outbox_sent here
+        sb = self.sb
+        sb.write("outbox/zhao/audit.md", "audit\n")
+        self.assertRc(sb.run(), 0)
+        push_entries(sb, [("100644", "README.md", b"x\n"), ("100644", "server_reports/other.md", b"o\n")], parent=False)
+        r = sb.run()
+        self.assertRc(r, 0)
+        sync_md = sb.origin_show("server_reports/status/sync.md")
+        self.assertNotIn("nothing is lost", r[2] + sync_md)
+        for text in (r[2], sync_md):
+            self.assertIn("not on the remote branch any more", text)
+            self.assertIn("zhao/audit.md", text)
+            self.assertIn("outbox_sent", text)
+        self.assertNotIn("server_reports/zhao/audit.md", sb.origin_files())
+        self.assertTrue(os.path.isfile(os.path.join(sb.state, "outbox_sent", "2026-12-07", "zhao", "audit.md")))
+
+
+@needs_signing
+class Round8Pull(Base):
+    setUp = Round3Pull.setUp
+    commit = Round3Pull.commit
+
+    def test_well_formed_counts_other_than_0_0_are_refused_at_the_id(self):
+        # recheck7_attack N4-r7 / E01: at the id, '5,5' was "nothing to do" (exit 0) although the help promised exit 8
+        sb = self.sb
+        head = sb.git("rev-parse", "HEAD")
+        for pair in ("5,5", "1,1", "0,1", "1,0"):
+            r = sb.run("--pull", "--to", head, "--expect", pair, expect=False)
+            self.assertRc(r, 8)
+            self.assertIn("already at", r[2])
+            self.assertIn("0 commit(s) and 0 file(s)", r[2])
+        r = sb.run("--pull", "--to", head, "--expect", "0,0", expect=False)
+        self.assertRc(r, 0)
+        self.assertIn("nothing to do", r[1])
+        # the same update command once more after it PULLED: refused, and the line says why
+        c = self.commit(self.cloud, {"trading/live/a.py": "a = 1\n"}, "work")
+        n, m = sb.true_counts(c)
+        self.assertRc(sb.run("--pull", "--to", c, "--expect", "%d,%d" % (n, m)), 0)
+        r = sb.run("--pull", "--to", c, "--expect", "%d,%d" % (n, m))
+        self.assertRc(r, 8)
+        self.assertIn("PULLED", r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), c)
+
+    def test_to_given_twice_is_refused(self):
+        # recheck7_attack N4-r7 / E01: argparse kept the last --to
+        sb = self.sb
+        head = sb.git("rev-parse", "HEAD")
+        c = self.commit(self.cloud, {"trading/live/a.py": "a = 1\n"}, "work")
+        n, m = sb.true_counts(c)
+        for first, second in ((head, c), (c, c)):
+            r = sb.run("--pull", "--to", first, "--to", second, "--expect", "%d,%d" % (n, m))
+            self.assertRc(r, 8)
+            self.assertIn("--to was given 2 times", r[2])
+            self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        self.assertRc(sb.run("--to", c, "--to", c), 2)                 # without --pull: a usage error first
+        self.assertRc(sb.run("--pull", "--to", c, "--expect", "%d,%d" % (n, m)), 0)
 
 
 if __name__ == "__main__":

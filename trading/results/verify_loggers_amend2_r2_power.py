@@ -29,7 +29,7 @@ import verify_loggers_amend2_r2_null as N  # noqa: E402
 
 C, R, G, W, L = V.C, V.R, V.G, V.W, V.L
 DAY = pd.Timedelta(days=1)
-CELLS = [("G1", 0.003, 30), ("G1", 0.002, 20), ("G2", 0.25, 25), ("G2", 0.5, 20), ("L1", 0.003, 20), ("L1", 0.002, 16),
+CELLS = [("G1", 0.003, 30), ("G1", 0.002, 20), ("G2", 0.25, 25), ("G2", 0.5, 20), ("L1", 0.003, 16), ("L1", 0.002, 12),
          ("W1", 0.002, 25)]
 
 
@@ -62,7 +62,7 @@ def plant_drift(prices, al, times, signs, size, nbars):
 
 
 def make(cell, size, i):
-    starts = list(pd.date_range("2023-03-01", "2025-11-20", periods=40))
+    starts = list(pd.date_range("2023-03-01", "2025-11-20", periods=40, tz="UTC"))
     t0 = starts[i % len(starts)]
     if cell in ("G1", "G2"):
         lm = ("pivot", "volband", "big5k")[i % 3] if cell == "G1" else "pivot"
@@ -82,7 +82,7 @@ def make(cell, size, i):
     prices = V.AliasPrices(al, t0 - 45 * DAY, t0 + (N.LW + 7) * DAY)
     V.install(fam, world)
     T0 = pd.Timestamp(V.first_record(fam, world))
-    end = T0 + 245 * DAY
+    end = T0 + (N.LW - 1) * DAY
     if cell == "G1":
         px = prices.get("BTC", T0 - 2 * DAY, end)
         ev = G.touch_events(world[world.index < end], px, "deribit_BTC", G.TYPES)
@@ -122,7 +122,7 @@ def one(cell, size, i):
     cnt = {}
     ev = V.make_evaluate(fam, prices, os.path.join(state, fam), cnt)
     try:
-        out = R.confirmatory({fam: {"inventory": {"t0": T0}}}, ev, state, prices, T0 + 244 * DAY, secondary=False)
+        out = R.confirmatory({fam: {"inventory": {"t0": T0}}}, ev, state, prices, T0 + N.LW * DAY, secondary=False)
         sm = out["frozen"]["families"][fam]["tests"].get(cell, {})
     finally:
         shutil.rmtree(state, ignore_errors=True)
@@ -142,7 +142,12 @@ def main():
             done.add((r["cell"], float(r["size"]), int(r["i"])))
     jobs = [(c, s, i) for c, s, n in CELLS for i in range(n)]
     jobs = [j for k, j in enumerate(jobs) if k % nw == wk and (j[0], j[1], j[2]) not in done]
+    if len(sys.argv) > 3 and sys.argv[3] == "rev":
+        jobs = jobs[::-1]
     for c, s, i in jobs:
+        if os.path.exists(path) and any((r["cell"], float(r["size"]), int(r["i"])) == (c, s, i)
+                                        for r in csv.DictReader(open(path))):
+            continue                     # done meanwhile by the other worker
         try:
             row = one(c, s, i)
         except Exception as e:  # noqa: BLE001

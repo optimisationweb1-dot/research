@@ -7,3 +7,7 @@
 - Found: A9.10 code supersedes looks with ANY marker != current RULES (verify_loggers_amend2_r2_supersede.json): a later RULES bump reopens frozen A9r2 verdicts.
 - Found: liq desc.sensitivity_all_rows (full-sample L1/L2 est, t_day) not hidden in D-10 window (run_all.build_report sec.4 + JSON).
 - TODO after nulls: replay.py (136 days), trunc.py, power.py, author tests, summary, report.
+- 20:20 replaced run2.sh by run3.sh chains (waiting on phase-1 PIDs 5648/12921): chain1 hl s2,s3, liq s2 (half 0), replay (WORKDIR scratchpad/replay), gex s2 (half 0); chain2 liq s3 (half 1), trunc, power, gex s3 (half 1).
+- Interim: G2 'wkend' (calendar gamma) mean t -2.0 -> CANDIDATE inflation (G2 has no day-of-week control).
+- 21:27 replay done (results/verify_loggers_amend2_r2_replay.jsonl; reports in scratchpad/replay): no verdict before day 123, no why/attribution leak, hidden 110-122, frozen stable; LEAK: liq sec.4 'Чувствительность A3' + raw_* show full-sample L1/L2 est/t during hidden window (identical to hidden full numbers when no late rows).
+- hl 1536 runs (s1-s3), liq s1 512 + s2 256 done; gex s1 half0 done; running: gex s1 half1 (w2), gex s2 half0 (w1).

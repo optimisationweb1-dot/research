@@ -72,6 +72,14 @@ is the owner's line only after a clean cloud session confirmed it: recheck6_atta
 report branch as a way in (git-lfs inert, no hooks, exit 10 and D13: N2-r6); the stronger, platform-aware look of point
 2 with env -i and /usr/bin/git, -uall, status./filter. keys and type -a (N3-r6, P4); --expect once and checked first
 (N4-r6, P8); the operator items P2-P9 of recheck6_operator; the STATUS.md paragraph of round 6.
+
+Since round 8 (trading/results/kit_round8_fix.md, prompt v13, runbook v0.22) also: a .gitignore, any dot name, a link, an
+executable or a sub-module on server-sync is exit 10, every report goes into the commit by name and the commit is checked
+before the push (REPORT NOT COMPLETE, exit 1: recheck7_attack N1-r7 / E02, E04); the local report branch and its one
+command (N2-r7, recheck7_operator P-7); every reading git command of the cloud check through env -i and /usr/bin/git, git
+show --no-textconv --no-ext-diff, the global git config in the look with the platform's own lines, the platform's
+GIT_CONFIG_KEY/VALUE_0..2, ls through type -a (N3-r7 / E08, P-5, P-8); --to once, only 0,0 at the id, --no-push after D13
+(N4-r7); P-1, P-2, P-6, P-9; a rewritten report branch names what it lost; the STATUS.md paragraph of e2b954c.
 """
 from __future__ import print_function
 
@@ -125,7 +133,8 @@ FOREIGN = set("""--format --date --no-optional-locks --disabled-password --gecos
     --test-telegram --check --serve --daily --mode --live --compact --state --out --only --no-secondary --all-coins
     --prices --days --effect --no-net --upgrade --quiet --branch --calls_per_decision --max_position_size_usd
     --porcelain --show-toplevel --count --api-key --end-of-options --exclude-dir --force-with-lease --squash
-    --unshallow --is-shallow-repository --diff-filter --no-checkout --no-renames --local --ignored""".split())
+    --unshallow --is-shallow-repository --diff-filter --no-checkout --no-renames --local --ignored --global --system
+    --no-textconv --no-ext-diff --literal-pathspecs""".split())
 FLAG_RE = re.compile(r"(?<![\w-])--[A-Za-z][A-Za-z0-9-]*")
 
 
@@ -272,7 +281,7 @@ B1_NEVER = "`--reviewed` never applies to a commit that is not signed by a pinne
 B1_D9 = "это обновление невозможно, что бы ни ответил облачный Claude"
 B1_D9_OLD = "Обновлять до `<номер>`, только если он подтвердит. Решаете вы."
 B1_OWNER = "сервер такое обновление не примет вообще"
-B1_ANCHOR = "git show <last id>:trading/deploy/inbox/README.md"
+B1_ANCHOR = "git show --no-textconv --no-ext-diff <last id>:trading/deploy/inbox/README.md"   # round 8: E08
 B1_ANSWER = "the answer is always не обновляйте : the server refuses such an update anyway"
 B1_EVIDENCE = "at or before the last id"
 B1_OLD_WIP = "the orchestrator's WIP commit of a named agent"
@@ -390,7 +399,9 @@ R6_S12 = {"deploy/SERVER_PROMPT.md": "70 of 70", "deploy/SERVER_RUNBOOK.md": "70
 # round 6 (recheck5_attack_r2 B1-r5r2, N1-N5; recheck5_operator_r2 R1-R12; trading/results/kit_round6_fix.md)
 R7_HOOKS_OLD = "`.claude/settings.json` of the commit the session starts on"
 R7_KEEP = ("a cloud environment can keep the checkout", "K02", "separate claude.ai environment")
-R7_LOOK = ("ls -A .git/hooks | grep -v '\\.sample$'", "git config --local --list", "`core.fsmonitor`", "`core.hooksPath`",
+# round 8 (P-8): the hooks listing runs /usr/bin/ls and /usr/bin/grep (was: ls -A .git/hooks | grep -v ...)
+R7_LOOK = ("/usr/bin/ls -A .git/hooks | /usr/bin/grep -v '\\.sample$'", "git config --local --list", "`core.fsmonitor`",
+           "`core.hooksPath`",
            # round 7 (N3-r6): the look now runs with env -i, /usr/bin/git and -uall
            "git -c core.fsmonitor=false status --porcelain --ignored -uall -- .claude CLAUDE.local.md .mcp.json")
 R7_PRINTF_FIRST = "run the `printf` line of the block below first"
@@ -459,7 +470,7 @@ R8_CODE = {"lfs": ('env["GIT_LFS_SKIP_SMUDGE"] = "1"', 'env["GIT_LFS_SKIP_PUSH"]
                    '"filter.lfs.process="', '"filter.lfs.required=false"', "list(GIT_INERT) + list(args)"),
            "hooks": ('"core.hooksPath=" + os.devnull',),
            "tamper": ("EXIT_TAMPERED = 10", "def foreign_report_paths(", "refuse_foreign_report_branch(ctx, remote,",
-                      "refuse_foreign_report_branch(ctx, local,", "    10  TAMPERING?"),
+                      "def refuse_foreign_report_branch(ctx, remote, local):", "    10  TAMPERING?"),   # round 8: one call
            "outbox": ("is never sent; rename it",),
            "expect": ("def single_expect(", 'action="append"', "--expect was given", "parse_expect(expect)\n    ctx = Ctx()")}
 R8_EXIT10 = {"deploy/SERVER_PROMPT.md": "If the sync ends with exit 10",
@@ -472,7 +483,7 @@ R8_N2_TEXT = {"deploy/inbox/README.md": "never checks out a commit of it that ho
               "deploy/SERVER_RUNBOOK.md": "asked no LFS server"}
 R8_LOOK = ("at the start of the session and again now, before the push",
            "the look finds a leftover, it does not keep it from running once",
-           "/usr/bin/env | /usr/bin/grep -E '^(GIT_|PATH=)'", "type -a git env grep ssh-keygen",
+           "/usr/bin/env | /usr/bin/grep -E '^(GIT_|PATH=)'", "type -a git env grep ls ssh-keygen",   # ls: round 8, P-8
            "env -i PATH=/usr/bin:/bin /usr/bin/git config --local --list", "`status.` or `filter.` line",
            "env -i PATH=/usr/bin:/bin /usr/bin/git -c core.fsmonitor=false status --porcelain --ignored -uall",
            "GIT_CONFIG_COUNT=3", "credential.interactive", "can hide from it and from `git show`")
@@ -501,8 +512,69 @@ R8_P7 = {"deploy/inbox/README.md": "A first id needs no line «Коммитов:
 R8_P9 = ("update it only when `git rev-parse HEAD` there prints the same full id as in the kit",
          "and the same two commands (`--pull`, then `--pull --to <full commit id> --expect N,M`, the same numbers) in the "
          "workbench")
+# round 8 (recheck7_attack N1-r7..N4-r7 / E02, E04, E05, E07, E08; recheck7_operator P-1..P-9; kit_round8_fix.md)
+R9_LOCAL_CMD = ("git -c core.hooksPath=/dev/null worktree remove --force live/state/_sync/worktree; "
+                "git -c core.hooksPath=/dev/null worktree prune; git -c core.hooksPath=/dev/null branch -D server-sync")
+R9_CODE = {"dot names": ('REPORT_FILE_MODE = "100644"', 'any(p.startswith(".") for p in parts)',
+                         'if name.startswith(".") or not name.endswith(".log")'),
+           "add by name": ("def stage_report_paths(", '"--literal-pathspecs", "add", "--force"',
+                           "stage_report_paths(wg, getattr(ctx, \"expected_blobs\", {}).keys())"),
+           "commit check": ("def report_commit_gaps(", "check_report_commit(ctx, wg)", "REPORT NOT COMPLETE",
+                            "ctx.expected_blobs = sent_blobs"),
+           "local branch": ("LOCAL_REPORT_BRANCH_FIX = (", "removing the branch on GitHub does not clear the local report "
+                            "branch", "a --no-push run asks GitHub nothing"),
+           "to once": ("def single_to(", "--to was given", "if want != (0, 0):", 'p.add_argument("--to", metavar="COMMIT", '
+                       'action="append",'),
+           "rewritten": ("def lost_report_paths(", "not on the remote branch any more"),
+           "links": ("a link of the branch never gets here",)}
+R9_CODE_OLD = ("nothing is lost: the reports are rebuilt from the server state",
+               "Symbolic links under\n# server_reports/ are removed after the checkout by purge_links()")
+R9_EXIT10_DOTS = {"deploy/SERVER_PROMPT.md": "`.gitignore`, any other name that starts with a dot, a symbolic link",
+                  "deploy/SERVER_RUNBOOK.md": "any name that starts with a dot anywhere, such as `.gitignore`",
+                  "deploy/inbox/README.md": "also a .gitignore, any name that starts with a dot or a link",
+                  "deploy/OWNER_GUIDE.md": "(в том числе `.gitignore`, любое имя с точкой, ссылка)",
+                  CODE: "any name that starts with a dot anywhere (.gitignore,"}
+R9_INCOMPLETE = {"deploy/SERVER_PROMPT.md": "exit 1 and `REPORT NOT COMPLETE`",
+                 "deploy/SERVER_RUNBOOK.md": "`ERROR: REPORT NOT COMPLETE: the report commit ... lacks N file(s)",
+                 "deploy/inbox/README.md": "exit 1 with REPORT NOT COMPLETE",
+                 "deploy/headless/INBOX_MODE_PROMPT.md": "exits 1 (`REPORT NOT COMPLETE`",
+                 CODE: "Also \"REPORT NOT COMPLETE\": the report commit lacks"}
+R9_LOCAL_DOCS = {"deploy/SERVER_PROMPT.md": "When the line names the LOCAL report branch, removing the branch on GitHub "
+                                            "does not clear it",
+                 "deploy/OWNER_GUIDE.md": "удаление на GitHub её не исправит"}
+R9_P7_OLD = "is the same case: tell the owner and wait for the cloud session"
+R9_NOPUSH = {"deploy/SERVER_RUNBOOK.md": "a `--no-push` run asks GitHub nothing", CODE: "a --no-push run asks GitHub nothing"}
+R9_TO = {"deploy/SERVER_PROMPT.md": "At that id only `--expect 0,0` is \"nothing to do\"",
+         "deploy/SERVER_RUNBOOK.md": "`--to` given twice", "deploy/inbox/README.md": "--to once too",
+         CODE: "only 0,0 is \"nothing to do\""}
+R9_ENV_RULE = ("runs as `env -i PATH=/usr/bin:/bin /usr/bin/git …`, and `git show` always with `--no-textconv "
+               "--no-ext-diff`", "Only `git fetch`, `git push` and your own `git commit` run in the session's own "
+               "environment")
+R9_LOOK = ("type -a git env grep ls ssh-keygen", "env -i PATH=/usr/bin:/bin HOME=/root /usr/bin/git config --global --list",
+           "`push.negotiate=true`", "`safe.directory=*`", "`gpg.ssh.program` set to `/tmp/code-sign`",
+           "/usr/bin/ls -A .git/hooks | /usr/bin/grep -v '\\.sample$'", "GIT_CONFIG_KEY_0=credential.interactive",
+           "GIT_CONFIG_VALUE_2=ssh://git@github.com/", "GIT_CONFIG_COUNT above 3")
+R9_LOOK_OLD = ("any other `GIT_*` variable or `GIT_CONFIG_KEY_*` is unexpected", "type -a git env grep ssh-keygen")
+R9_SIGNERS_LINE = "gpg.ssh.allowedSignersFile="
+R9_ENV_GIT = "env -i PATH=/usr/bin:/bin /usr/bin/git"
+R9_P1 = {"deploy/inbox/README.md": ("does that work again from the owner's description",
+                                    "never by copying the old chat's diff",
+                                    "the password change of the recovery is not needed"),
+         "deploy/OWNER_GUIDE.md": ("по вашему описанию задачи, а не копирует из старого чата",
+                                   "Пароль GitHub в этом случае менять не нужно")}
+R9_P1_OLD = "a session opened on the server's full id redoes it"
+R9_P2 = "If the new id is already on the remote branch"
+R9_P2b = "push nothing; commits on the remote branch after the new id are not in this range"
+R9_P6 = "a session that started on the last id the server runs or an older id it ran"
+R9_P6_OLD = "a new session is started on the last id the server runs"
+R9_P9 = "With the id (not with the first id of a NEW server, point 1)"
+R9_REWRITE_DOC = "replaced by a history that does not hold this clone's"
+R9_STATUS = ("env -i PATH=/usr/bin:/bin /usr/bin/git config --global --list", "--no-textconv --no-ext-diff",
+             "type -a git env grep ls ssh-keygen", "Если новый номер уже есть на origin, push не нужен",
+             "кроме первого номера нового сервера", "по описанию владельца, не копируя diff того чата", ".gitignore",
+             "имя с точкой или ссылку")
 R8_STATUS = ("env -i PATH=/usr/bin:/bin /usr/bin/git", "-uall", "--expect N,M", "если этот чат открыт на номере сервера",
-             "_sync/worktree", "Свои коммиты сессия тоже читает")
+             "на диск не раскрывает", "Свои коммиты сессия тоже читает")   # round 8: STATUS of e2b954c
 
 
 def key_blobs(text):
@@ -1068,6 +1140,110 @@ def round7_problems(texts):
     return out
 
 
+def local_cmd_of_code(code):
+    """The LOCAL_REPORT_BRANCH_FIX command as the code builds it (its string literals joined, SYNC_BRANCH resolved)."""
+    m = re.search(r"^LOCAL_REPORT_BRANCH_FIX = \((.*?)\)\n", code, re.M | re.S)
+    if not m:
+        return None
+    body = m.group(1)
+    cmd = "".join(re.findall(r'"([^"]*)"', body))
+    if "SYNC_BRANCH" in body:
+        cmd += "server-sync"
+    return cmd
+
+
+def round8_problems(texts):
+    """Round 8 (trading/results/kit_round8_fix.md)."""
+    out = []
+    code = texts.get(CODE, "")
+    usage = code.split('"""', 2)[1] if code.count('"""') >= 2 else ""
+    prompt, runbook = texts.get("deploy/SERVER_PROMPT.md", ""), texts.get("deploy/SERVER_RUNBOOK.md", "")
+    inbox, owner = texts.get("deploy/inbox/README.md", ""), texts.get("deploy/OWNER_GUIDE.md", "")
+    s3 = section(inbox, "## 3.", "## 4.")
+    fs3 = flat(s3)
+    # N1-r7 / E02, E04 and the code of N2-r7, N4-r7
+    for what, phrases in R9_CODE.items():
+        for phrase in phrases:
+            if phrase not in code:
+                out.append((CODE, 0, "round 8 %s: the code lacks '%s'" % (what, phrase[:50])))
+    for phrase in R9_CODE_OLD:
+        if phrase in code:
+            out.append((CODE, 0, "round 8: the code still says '%s'" % phrase[:50]))
+    for doc, phrase in R9_EXIT10_DOTS.items():
+        if flat(phrase) not in flat(usage if doc == CODE else texts.get(doc, "")):
+            out.append((doc, 0, "N1-r7: exit 10 does not name a .gitignore, the dot names and the links"))
+    for doc, phrase in R9_INCOMPLETE.items():
+        if flat(phrase) not in flat(usage if doc == CODE else texts.get(doc, "")):
+            out.append((doc, 0, "N1-r7: REPORT NOT COMPLETE (exit 1, the commit check) is not explained"))
+    # N2-r7 / P-7: the local report branch and its one command, the same everywhere
+    cmd = local_cmd_of_code(code)
+    if cmd != R9_LOCAL_CMD:
+        out.append((CODE, 0, "N2-r7: LOCAL_REPORT_BRANCH_FIX is not the documented local command"))
+    d13 = [l for l in runbook.splitlines() if l.startswith("| D13 |")]
+    d13 = d13[0] if d13 else ""
+    s5 = section(runbook, "## 5.", "## 6.")
+    for doc, text in (("deploy/SERVER_RUNBOOK.md D13", d13), ("deploy/SERVER_RUNBOOK.md", s5), (CODE, usage)):
+        if R9_LOCAL_CMD not in text:
+            out.append((doc.split(" ")[0], 0, "N2-r7: the local command is missing or differs (%s)" % doc))
+    for doc, phrase in R9_LOCAL_DOCS.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N2-r7: the local report branch is not explained (removing it on GitHub does not help)"))
+    if flat(R9_P7_OLD) in flat(runbook):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "P-7: the local report branch still says 'wait for the cloud session'"))
+    # N4-r7: --no-push after D13, --to once, 0,0 at the id
+    for doc, phrase in R9_NOPUSH.items():
+        if flat(phrase) not in flat(d13 if doc == "deploy/SERVER_RUNBOOK.md" else code):
+            out.append((doc, 0, "N4-r7: after D13 a --no-push run is not said to see the old copy"))
+    for doc, phrase in R9_TO.items():
+        if flat(phrase) not in flat(usage if doc == CODE else texts.get(doc, "")):
+            out.append((doc, 0, "N4-r7: --to once / only 0,0 at the id is not said"))
+    if flat(R9_REWRITE_DOC) not in flat(s5):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "round 8: the warning about a rewritten report branch is not explained"))
+    # N3-r7 / E08, P-5, P-8: the reading commands and the look
+    for phrase in R9_ENV_RULE:
+        if flat(phrase) not in flat(inbox):
+            out.append(("deploy/inbox/README.md", 0, "N3-r7: the env -i rule for the reading commands lacks '%s'"
+                        % phrase[:50]))
+    for phrase in R9_LOOK:
+        if flat(phrase) not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "N3-r7/P-5/P-8: the look lacks '%s'" % phrase[:50]))
+    for phrase in R9_LOOK_OLD:
+        if flat(phrase) in fs3:
+            out.append(("deploy/inbox/README.md", 0, "N3-r7/P-5: the old wording is back: '%s'" % phrase[:50]))
+    for n, line in enumerate(s3.splitlines(), 1):
+        if R9_SIGNERS_LINE in line and R9_ENV_GIT not in line:
+            out.append(("deploy/inbox/README.md", n, "N3-r7: a signature listing of section 3 without env -i /usr/bin/git"))
+    for cnt in ("/usr/bin/git rev-list --count <last id>..<new id>", "/usr/bin/git diff --name-only --no-renames <last id> "
+                "<new id> | /usr/bin/wc -l"):
+        if R9_ENV_GIT + " " + cnt.split("/usr/bin/git ", 1)[1] not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "N3-r7: a count command without env -i: '%s'" % cnt[:40]))
+    # P-1, P-2, P-6, P-9
+    for doc, phrases in R9_P1.items():
+        for phrase in phrases:
+            if flat(phrase) not in flat(texts.get(doc, "")):
+                out.append((doc, 0, "P-1: '%s' is missing" % phrase[:50]))
+    if flat(R9_P1_OLD) in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P-1: the old 'redoes it' is back"))
+    if flat(R9_P2) not in fs3 or flat(R9_P2b) not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P-2: no push when the new id is already on the remote branch is not said"))
+    if flat(R9_P6) not in fs3 or flat(R9_P6_OLD) in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P-6: the recovery session must be NEW on the server's id"))
+    if flat(R9_P9) not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "P-9: the count line is not said to be missing for a new server's first id"))
+    # versions
+    if not re.search(r"^# SERVER PROMPT v13 ", prompt, re.M):
+        out.append(("deploy/SERVER_PROMPT.md", 0, "round 8: the prompt is not v13"))
+    if not runbook.startswith("DRAFT v0.22 "):
+        out.append(("deploy/SERVER_RUNBOOK.md", 1, "round 8: the first line is not DRAFT v0.22"))
+    status = texts.get(STATUS)
+    if status is not None:
+        para = flat(section(status, "- **Правило для облачных сессий", "---"))
+        for phrase in R9_STATUS:
+            if flat(phrase) not in para:
+                out.append((STATUS, 0, "round 8: the STATUS.md paragraph lacks '%s' (orchestrator's file)" % phrase))
+    return out
+
+
 def cross_problems(texts):
     """texts: {path relative to trading/: text}. Rules that need more than one document."""
     out = []
@@ -1138,7 +1314,7 @@ def cross_problems(texts):
     if fp and (not m or m.group(1) != fp):
         out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
     return (out + round4_problems(texts) + round4r2_problems(texts) + round5_problems(texts) + round5r2_problems(texts)
-            + round6_problems(texts) + round7_problems(texts))
+            + round6_problems(texts) + round7_problems(texts) + round8_problems(texts))
 
 
 CONTROL = """DRAFT x
@@ -1487,7 +1663,7 @@ def control():
         ("N2-r6 owner text", "N2-r6: what the server does with files", planted(
             "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R8_N2_TEXT["deploy/OWNER_GUIDE.md"], "Такой человек"))),
         ("N3-r6 look env", "N3-r6: the look of point 2 lacks", planted(
-            "deploy/inbox/README.md", lambda t: t.replace("type -a git env grep ssh-keygen", "which git"))),
+            "deploy/inbox/README.md", lambda t: t.replace("type -a git env grep ls ssh-keygen", "which git"))),
         ("N3-r6 look -uall", "N3-r6: the look of point 2 lacks", planted(
             "deploy/inbox/README.md", lambda t: t.replace("--ignored -uall --", "--ignored --"))),
         ("N3-r6 look platform", "N3-r6: the look of point 2 lacks", planted(
@@ -1516,6 +1692,73 @@ def control():
             "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R8_P9[0], "update it"))),
         ("round 7 STATUS", "round 7: the STATUS.md paragraph lacks", planted(
             STATUS, lambda t: t.replace("-uall", "-u"))),
+        # round 8
+        ("N1-r7 code dots", "round 8 dot names: the code lacks", planted(
+            CODE, lambda t: t.replace('any(p.startswith(".") for p in parts)', 'False'))),
+        ("N1-r7 code mode", "round 8 dot names: the code lacks", planted(
+            CODE, lambda t: t.replace('REPORT_FILE_MODE = "100644"', 'REPORT_FILE_MODE = "160000"'))),
+        ("N1-r7 code log", "round 8 dot names: the code lacks", planted(
+            CODE, lambda t: t.replace('if name.startswith(".") or not name.endswith(".log")', 'if not name.endswith(".log")'))),
+        ("N1-r7 code add", "round 8 add by name: the code lacks", planted(
+            CODE, lambda t: t.replace('"--literal-pathspecs", "add", "--force"', '"add"'))),
+        ("N1-r7 code check", "round 8 commit check: the code lacks", planted(
+            CODE, lambda t: t.replace("check_report_commit(ctx, wg)", "pass"))),
+        ("N1-r7 old purge text", "round 8: the code still says", planted(
+            CODE, lambda t: t + "\n# nothing is lost: the reports are rebuilt from the server state\n")),
+        ("N1-r7 prompt dots", "N1-r7: exit 10 does not name", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R9_EXIT10_DOTS["deploy/SERVER_PROMPT.md"], "or a link"))),
+        ("N1-r7 owner dots", "N1-r7: exit 10 does not name", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R9_EXIT10_DOTS["deploy/OWNER_GUIDE.md"], ""))),
+        ("N1-r7 incomplete headless", "N1-r7: REPORT NOT COMPLETE", planted(
+            "deploy/headless/INBOX_MODE_PROMPT.md", lambda t: t.replace("REPORT NOT COMPLETE", "an error"))),
+        ("N1-r7 incomplete runbook", "N1-r7: REPORT NOT COMPLETE", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R9_INCOMPLETE["deploy/SERVER_RUNBOOK.md"], "`ERROR`"))),
+        ("N2-r7 code cmd", "N2-r7: LOCAL_REPORT_BRANCH_FIX is not", planted(
+            CODE, lambda t: t.replace('"git -c core.hooksPath=/dev/null worktree prune; "', '"git worktree prune; "'))),
+        ("N2-r7 D13 cmd", "N2-r7: the local command is missing", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(R9_LOCAL_CMD, "git branch -D server-sync", 1))),
+        ("N2-r7 prompt", "N2-r7: the local report branch is not explained", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R9_LOCAL_DOCS["deploy/SERVER_PROMPT.md"], "If it is local"))),
+        ("P-7 old", "P-7: the local report branch still says", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t + "\n- local: is the same case: tell the owner and wait for the cloud "
+                                                      "session.\n")),
+        ("N4-r7 no-push", "N4-r7: after D13 a --no-push run", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("a `--no-push` run asks GitHub nothing", "a run"))),
+        ("N4-r7 to code", "round 8 to once: the code lacks", planted(
+            CODE, lambda t: t.replace("if want != (0, 0):", "if False:"))),
+        ("N4-r7 to prompt", "N4-r7: --to once", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R9_TO["deploy/SERVER_PROMPT.md"], "At that id"))),
+        ("rewritten runbook", "round 8: the warning about a rewritten", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R9_REWRITE_DOC, "rewritten"))),
+        ("N3-r7 env rule", "N3-r7: the env -i rule", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R9_ENV_RULE[0], "runs as git"))),
+        ("N3-r7 global", "N3-r7/P-5/P-8: the look lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("HOME=/root /usr/bin/git config --global --list",
+                                                          "/usr/bin/git config --global --list"))),
+        ("P-8 ls", "N3-r7/P-5/P-8: the look lacks", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("type -a git env grep ls ssh-keygen", "type -a git env grep "
+                                                          "ssh-keygen"))),
+        ("P-5 old", "N3-r7/P-5: the old wording is back", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("## 4.", R9_LOOK_OLD[0] + "\n## 4.", 1))),
+        ("N3-r7 listing", "N3-r7: a signature listing of section 3 without", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("env -i PATH=/usr/bin:/bin /usr/bin/git -c gpg.ssh.program", "git -c "
+                                                          "gpg.ssh.program", 1))),
+        ("N3-r7 count", "N3-r7: a count command without env -i", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("env -i PATH=/usr/bin:/bin /usr/bin/git rev-list --count <last id>",
+                                                          "/usr/bin/git rev-list --count <last id>"))),
+        ("P-1 README", "P-1: 'never by copying", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R9_P1["deploy/inbox/README.md"][1], "by the diff"))),
+        ("P-1 old", "P-1: the old 'redoes it' is back", planted(
+            "deploy/inbox/README.md", lambda t: t.replace("## 4.", R9_P1_OLD + "\n## 4.", 1))),
+        ("P-2", "P-2: no push when", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P2, "If it is there"))),
+        ("P-6", "P-6: the recovery session", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P6, R9_P6_OLD))),
+        ("P-9", "P-9: the count line", planted("deploy/inbox/README.md", lambda t: ws_sub(t, R9_P9, "With the id"))),
+        ("prompt v13", "round 8: the prompt is not v13", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t.replace("# SERVER PROMPT v13 ", "# SERVER PROMPT v12 ", 1))),
+        ("runbook v0.22", "round 8: the first line is not DRAFT v0.22", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("DRAFT v0.22 ", "DRAFT v0.21 ", 1))),
+        ("round 8 STATUS", "round 8: the STATUS.md paragraph lacks", planted(
+            STATUS, lambda t: t.replace("--no-textconv --no-ext-diff", "--no-textconv"))),
         ("changelog version", "the newest changelog entry does not name", planted(
             "deploy/SERVER_PROMPT.md", lambda t: re.sub(r"^# SERVER PROMPT v(\d+)", lambda m: "# SERVER PROMPT v%d"
                                                         % (int(m.group(1)) + 1), t, count=1, flags=re.M))),
