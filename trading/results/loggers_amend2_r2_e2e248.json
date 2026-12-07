@@ -1,0 +1,226 @@
+{
+ "strong": {
+  "gen_s": 17,
+  "total_s": 214,
+  "rows": {
+   "G1": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "G4": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "G2": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "G3": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "g.rv.deribit_BTC.all.1h": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "g.touch.deribit_BTC.walls.y1h.P3": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "g.touch.deribit_BTC.walls.0dte.y1h": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "W1": [
+    "CONFIRMED_STAT",
+    "NO_EFFECT",
+    "NO_EFFECT",
+    false
+   ],
+   "W2": [
+    "CANDIDATE",
+    "NO_EFFECT",
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.S0.24h": [
+    "CONFIRMED_STAT",
+    "NO_EFFECT",
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.top10.24h": [
+    "CONFIRMED_STAT",
+    "NO_EFFECT",
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.S1.24h": [
+    "CONFIRMED_STAT",
+    "NO_EFFECT",
+    "NO_EFFECT",
+    false
+   ],
+   "L1": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "L2": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "l.cascade.majors.z4.1h": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "l.cascade.okx.1h": [
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    "CONFIRMED_STAT",
+    false
+   ],
+   "l.cascade.majors.15m": [
+    "CANDIDATE",
+    "CANDIDATE",
+    "CANDIDATE",
+    false
+   ]
+  },
+  "lines": [
+   114,
+   113
+  ]
+ },
+ "noise": {
+  "gen_s": 17,
+  "total_s": 139,
+  "rows": {
+   "G1": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "G4": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "G2": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "G3": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "g.rv.deribit_ETH.all.4h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "g.rv.deribit_BTC.all.4h.z": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "g.touch.deribit_BTC.walls.y15m": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "W1": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "W2": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.S0.24h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.S1.24h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "h.flow.top10.24h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "L1": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "L2": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "l.cascade.okx.4h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "l.cascade.majors.z4.1h": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ],
+   "l.cascade.majors.15m": [
+    "NO_EFFECT",
+    null,
+    "NO_EFFECT",
+    false
+   ]
+  },
+  "lines": [
+   111,
+   111
+  ]
+ }
+}

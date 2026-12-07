@@ -1,0 +1,33 @@
+{
+ "no_marker": {
+  "superseded_entries": 1,
+  "verdicts_after": {
+   "W1": "NO_EFFECT",
+   "W2": "NO_EFFECT"
+  },
+  "warnings": [
+   "hl: look(s) 120 were frozen by code without rules A9r2 - superseded and recomputed on the same cutoffs (A9.10)"
+  ],
+  "evaluate_calls_second_run": 2
+ },
+ "later_marker": {
+  "superseded_entries": 1,
+  "verdicts_after": {
+   "W1": "NO_EFFECT",
+   "W2": "NO_EFFECT"
+  },
+  "warnings": [
+   "hl: look(s) 120 were frozen by code without rules A9r3 - superseded and recomputed on the same cutoffs (A9.10)"
+  ],
+  "evaluate_calls_second_run": 2
+ },
+ "hash_only": {
+  "superseded_entries": 0,
+  "verdicts_after": {
+   "W1": "CANDIDATE_FROZEN_MARK",
+   "W2": "CANDIDATE_FROZEN_MARK"
+  },
+  "warnings": [],
+  "evaluate_calls_second_run": 1
+ }
+}

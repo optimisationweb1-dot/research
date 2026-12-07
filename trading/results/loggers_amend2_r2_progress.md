@@ -48,3 +48,10 @@
 - 18:39 moved G fallback looks to workerB3.sh (waits for workerB2), killed waiting workerA2.sh
 - 19:00 power g,w done; B3 running g23 d180/240 + g14 d180; A on power l (75/172).
 - 19:01 report: owner tables, §3/§4 narrative, fill.py (scratchpad/amend2r2/fill.py) done; placeholders left: OWNER_POWER_TEXT, FX_FB, G_FB_N, N_TOTAL, N_POWER, FB_TEXT, POWER_TEXT, TEST_RESULT
+- 19:20 worker A all done (power l). B3: g23 d180/240 done, g14 d180 running.
+- 19:32 ALL nulls/power done. Next: summary, A9.14 append, baseline, full tests, report fill.
+- 19:38 A9.14 appended (+24 lines; diff vs b2c0396 +137/-0; prefix byte-identical). Final baseline written
+  (prereg 4f8aca3fc776..., run_all d49cbe66f690..., common dd9dc3681a73..., gex 4d9506f0af8e..., whales/liq unchanged).
+  FULL SUITE: ALL ANALYSIS TESTS PASSED (167 s). run_all empty rc0 57 lines '= база: да'; synth 124 d rc0 116 lines.
+  Report results/loggers_amend2_r2.md filled (no placeholders); e2e script saved as results/loggers_amend2_r2_e2e248.py
+  (+ .json). README numbers + L persistent-regime note. DONE except StructuredOutput.
