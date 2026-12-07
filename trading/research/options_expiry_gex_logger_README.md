@@ -1,5 +1,7 @@
 # options_expiry GEX logger — запуск по cron
 
+> **Устарело (07.12.2026).** Шаги установки и запуска в этом файле не выполнять: на сервере действуют только `trading/deploy/SERVER_PROMPT.md` и `trading/deploy/SERVER_RUNBOOK.md`. Файл оставлен как история.
+
 Скрипт: `trading/strategies/options_expiry_gex_logger.py`. Он использует `trading/gex_levels.py` как библиотеку и не меняет его.
 
 ## Что пишет

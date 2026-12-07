@@ -17,7 +17,7 @@ sent to Telegram or why not). Telegram gets only what passes the anti-spam route
 These are OBSERVATIONS, not validated trading signals (see README.md). Nothing here places orders.
 
 Run:
-    python3 -m live.whales.monitor                 service (systemd unit: whale-monitor.service)
+    python3 -m live.whales.monitor                 service (started by the kit scheduler, trading/deploy/jobs.conf)
     python3 -m live.whales.monitor --check         one-shot connectivity check of every source
     python3 -m live.whales.monitor --test-telegram send one test message
     python3 -m live.whales.monitor --smoke 180     live end-to-end run with low thresholds, Telegram printed

@@ -88,11 +88,12 @@ python3 -m live.reconcile --trades live/state/trades_paper.csv --state live/stat
 
 Комплект раз в час публикует в ветке `server-sync` копии журналов (`server_reports/journals/trades_*.csv`), состояния (`server_reports/state/state_*.json`) и хвост лога (`server_reports/logs/bot.log.tail.txt`). По ним сверка запускается там, где есть репозиторий и сеть до BingX, без команд на сервере:
 
+Ветка `server-sync` — данные с сервера, им не доверяем: её не выписывают в рабочую папку (`git worktree`, `checkout`, `merge`) и ничего из неё не запускают. Копию отчётов берёт только читатель `trading/tools/server_reports.py` (см. `trading/tools/README.md`): он сам проверяет файлы и кладёт их в папку вне репозитория.
+
 ```bash
-git fetch origin server-sync
-git worktree add /tmp/server-sync origin/server-sync     # отдельная папка вне репозитория, рабочую ветку не трогает
-SR=/tmp/server-sync/server_reports
-# вместо ГГГГ-ММ-ДД — дата первого запуска бота на сервере (UTC)
+python3 trading/tools/server_reports.py export          # копия в $SERVER_REPORTS_SCRATCH или <временная папка>/server_reports/
+SR=<папка tree из строки «exported … to <папка>/tree»>/server_reports   # если такой папки нет, смотрите пути в MANIFEST.json
+# вместо ГГГГ-ММ-ДД — дата первого запуска бота на сервере (UTC); запускать из trading/
 python3 -m live.reconcile --trades $SR/journals/trades_paper.csv --state $SR/state/state_paper.json --start ГГГГ-ММ-ДД --refresh
 python3 -m live.reconcile --trades $SR/journals/trades_crowd_paper.csv --state $SR/state/state_crowd_paper.json --start ГГГГ-ММ-ДД --refresh
 ```

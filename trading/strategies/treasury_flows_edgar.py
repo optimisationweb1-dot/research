@@ -16,7 +16,9 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXT = os.path.join(os.path.dirname(HERE), "data", "ext", "treasury_flows", "edgar")
-UA = {"User-Agent": "research-project iangojan@gmail.com"}
+# SEC asks for a contact in the User-Agent. Never hard-code a personal address here (the repository is public):
+# the person who runs the script sets SEC_USER_AGENT, e.g. "research-project contact@your-domain".
+UA = {"User-Agent": os.environ.get("SEC_USER_AGENT", "")}
 CIK = {"MSTR": 1050446, "BMNR": 1829311, "SBET": 1981535, "BTBT": 1710350, "BTCS": 1436229,
        "FGNX": 1591890, "GAME": 1714562, "XXI": 2070457, "NAKA": 1946573, "ASST": 1920406,
        "DJT": 1849635, "GME": 1326380, "MARA": 1507605, "UPXI": 1775194, "DFDV": 1805526,
@@ -100,5 +102,7 @@ def fetch(ticker):
 
 
 if __name__ == "__main__":
+    if not UA["User-Agent"].strip():
+        sys.exit("set SEC_USER_AGENT (name and contact address) before downloading from SEC EDGAR")
     for t in sys.argv[1:] or ["MSTR", "BMNR", "SBET"]:
         fetch(t)
