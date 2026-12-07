@@ -281,6 +281,7 @@ class Attack2(T.Base):
         self.assertIn(r[0], (0, 4), r)
         rc, doc, out, _ = sb.tool_json("status", "--peek")
         self.assertEqual(doc["branch"].get("tip"), new)
+        self.assertIn("REF_FLOOD", self.codes(doc, "integrity"))         # cloud_reader_fix2: the flood is reported
 
     # ---- R5: a name that is short in characters but long in bytes -----------------------------------------------
     def test_long_utf8_name_does_not_crash_the_export(self):

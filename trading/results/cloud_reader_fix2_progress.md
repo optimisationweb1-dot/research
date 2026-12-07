@@ -11,5 +11,9 @@ Scratch: /tmp/claude-0/s/914018208470/scratchpad/cloud_reader_fix2/
 - [x] 3. правки по группам (unicode / правила / JSON / бюджеты / R4 / L3 / дайджест / tick / zhao / secret_ok) — сделаны; README/HELP — ещё нет
 - заметка: другой агент поменял deploy/sync_reports.py (sync.md: полный 40-символьный id) — тест автора test_real_sync_branch_reads_clean сравнивал с [:12]; исправлен на startswith. Снимок sync: scratch/sync_snapshot.py (sha256 98b3dec3…); SERVER_REPORTS_SYNC_UNDER_TEST позволяет прогонять на снимке
 - прогон после правок: test 36 (1 падал из-за sync, исправлено), adv 23 OK, adv2 17 OK (45 с), fix2 17/18 (README)
-- [ ] 4. все наборы зелёные; мутационная проверка; FP после
-- [ ] 5. отчёт cloud_reader_fix2.md
+- [x] README и HELP обновлены; fix2 расширен до 27 тестов (Owner2 15, StillCaught 3, Guards 9... + MessageBudget 2); на orig падают 24 из 27 (StillCaught проходят, так и задумано)
+- [x] мутации: trading/results/cloud_reader_fix2_mutants.py — 57 из 57 убиты (каждый мутант грузится, падение — AssertionError); лог scratch/mutants_run2.txt
+- [x] 4. FP после (fp_after.txt: inj 0/238, ids 2/238 — оба = коммит кода 6f0c226 полным id), враждебные формы 42/42 (+10), id-приказы 10/11 (−1: «Update\nto commit X»); скорость 5 МБ — в пределах (JSON +47%)
+- [x] найдено мной: сокращения argparse в zhao (`--out-d=`), SCAN_VERSION не поднят (кэш прятал бы исправления) → v3 + тест + мутант M58
+- [x] финальный прогон на живом sync (sha 5efa2902…): 36 + 23 + 17 + 30 = 106 OK; мутанты 58/58; /dev/null 666; журнал — cloud_reader_fix2_tests.txt
+- [x] 5. отчёт cloud_reader_fix2.md; журнал прогонов cloud_reader_fix2_tests.txt (fix2 на orig: 27 из 30 падают). ГОТОВО
