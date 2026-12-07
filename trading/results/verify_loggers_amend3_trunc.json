@@ -1,0 +1,286 @@
+{
+ "gex:wkend/round/BTC:2024-03-10": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "INSUFFICIENT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "INSUFFICIENT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_rows_tau90": {
+   "fr4": {
+    "rows": 553,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "fr1": {
+    "rows": 2209,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "touches": {
+    "rows_a": 2796,
+    "rows_b": 2796,
+    "identical_multiset": true
+   }
+  }
+ },
+ "gex:usday/hilo7/ETH:2025-01-20": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_rows_tau90": {
+   "fr4": {
+    "rows": 553,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "fr1": {
+    "rows": 2209,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "touches": {
+    "rows_a": 2917,
+    "rows_b": 2917,
+    "identical_multiset": true
+   }
+  }
+ },
+ "gex:mechzg/maxpain/BTC:2023-09-01": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "INSUFFICIENT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_rows_tau90": {
+   "fr4": {
+    "rows": 553,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "fr1": {
+    "rows": 2209,
+    "decision_cols": [
+     "net",
+     "neg",
+     "rv_b",
+     "rv_b24",
+     "rv_b7d",
+     "below7",
+     "zneg",
+     "slot",
+     "dow",
+     "open"
+    ],
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0
+   },
+   "touches": {
+    "rows_a": 1223,
+    "rows_b": 1223,
+    "identical_multiset": true
+   }
+  }
+ },
+ "hl:wmom/BTC+ETH+SOL:2024-06-01": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  }
+ },
+ "liq:brk/ADA+AVAX+LINK:2023-06-20": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "L1": "CANDIDATE",
+    "L2": "CANDIDATE"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  }
+ },
+ "liq:pdl/BTC+ETH+SOL:2025-02-01": {
+  "A_look120": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "CANDIDATE"
+   }
+  },
+  "C_rep120_240": {
+   "n_diffs": 0,
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  }
+ },
+ "P_positive_control_lookahead_gamma": {
+  "fr4": {
+   "rows": 553,
+   "decision_cols": [
+    "net",
+    "neg",
+    "rv_b",
+    "rv_b24",
+    "rv_b7d",
+    "below7",
+    "zneg",
+    "slot",
+    "dow",
+    "open"
+   ],
+   "bad_decision_cells": 3,
+   "bad_outcome_cells": 0
+  },
+  "fr1": {
+   "rows": 2209,
+   "decision_cols": [
+    "net",
+    "neg",
+    "rv_b",
+    "rv_b24",
+    "rv_b7d",
+    "below7",
+    "zneg",
+    "slot",
+    "dow",
+    "open"
+   ],
+   "bad_decision_cells": 6,
+   "bad_outcome_cells": 0
+  },
+  "touches": {
+   "rows_a": 2796,
+   "rows_b": 2796,
+   "identical_multiset": true
+  }
+ }
+}

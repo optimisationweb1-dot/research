@@ -454,9 +454,12 @@ def code_hashes():
     return out
 
 
-# Amendment A9, second round (A9.9-A9.12, 2026-12-07). RULES is stored with every look and replication; a frozen look
-# without it was computed by older code (rules A7/A8 or A9 round 1) and is recomputed once on the same cutoff (A9.10).
-RULES = "A9r2"
+# Amendment A9, second round (A9.9-A9.12) and its continuation (A9.15-A9.20, rules A9r3), 2026-12-07. RULES is stored
+# with every look and replication. A frozen look WITHOUT a marker (or with one of PRE_A9R2_RULES) was computed by code
+# before A9r2 and is recomputed once on the same cutoff (A9.10 / A9.17); a look with any other marker (e.g. A9r2 under
+# A9r3) stays frozen and is recorded as a deviation (A9.17, F15).
+RULES = "A9r3"
+PRE_A9R2_RULES = ("A7", "A8", "A9", "A9r1")   # labels of rule sets before the marker existed (code never wrote them)
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "A9_BASELINE.sha256")
 REP_DAYS = (120, 180, 240)                  # A9.9: replication window (cutoff, cutoff + d]; 180 / 240 only if the minimum
 HIDE_DAYS = 10                              # A9.12: CONF numbers of the exploratory pass are hidden from look day - 10
@@ -487,12 +490,13 @@ def hash_diff(hashes, ref):
 
 def final_verdict(look, rep=None):
     """A9.9 (F9): final verdict of one test. look: (verdict, CONF estimate) of the scheduled look; rep: (verdict, CONF
-    estimate) of its replication look, or None while the replication is pending. Returns (verdict, why, pending)."""
+    estimate) of its replication look, or None while the replication is pending. Returns (verdict, why, pending);
+    A9.18 (F16): verdict 'PENDING' while a CONFIRMED_STAT / CANDIDATE of the look waits for its replication."""
     v, est = look
     if v not in ("CONFIRMED_STAT", "CANDIDATE"):
         return v, "final at the look", False
-    if rep is None:
-        return v, "look verdict - waits for the replication look (A9.9)", True
+    if rep is None:                                       # A9.18 (F16): no final verdict while the replication is due
+        return "PENDING", f"look verdict {v} - waits for the replication look (A9.9)", True
     rv, rest = rep
     same = est is not None and rest is not None and np.isfinite(est) and np.isfinite(rest) and est != 0 and \
         np.sign(rest) == np.sign(est)

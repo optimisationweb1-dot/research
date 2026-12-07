@@ -9,7 +9,10 @@ critical values, F2 exact shifts and the placebo floor, F3 liquidation-shuffle p
 before the look, F6 frozen hashes, F7 family-wise line (test_a9_stats, test_a9_shuffle, test_synthetic); amendment A9
 second round (rules A9r2): F8 weekly price controls in G2 (test_a9r2_f8), F9 replication before a final CONFIRMED_STAT,
 F10 superseded looks / stored thresholds, F12 CONF numbers hidden before the look (test_a9r2_replication), F10 baseline
-of the frozen code (test_a9r2_baseline).
+of the frozen code (test_a9r2_baseline); continuation A9.15-A9.20 (rules A9r3): F13 hiding at any depth and in the
+descriptive block (test_a9r3_hiding_supersede, test_synthetic), F14 day-of-week control in G2 (test_a9r3_f14), F15 only
+looks without marker are recomputed, other markers stay frozen as a deviation, F16 final verdict PENDING until the
+replication (test_a9r3_hiding_supersede).
 """
 import gzip
 import json
@@ -454,6 +457,13 @@ def test_synthetic(root):
     assert "t посл. 40% (разведка)" in sec3 and "p CONF" not in text and "p плацебо" not in sec3, sec3
     assert sec3.count(f"| {run_all.HIDDEN_CELL} ") >= 8 * 6 and run_all.HIDDEN in sec3, sec3
     assert all(not {"est", "t_day"} & set(t.get(part) or {}) for t in ex for part in ("full", "exp")), ex
+    # A9.15 (F13): no estimate / t / p anywhere in the hidden families - nested blocks (whales 'follow', liquidations
+    # 'raw') and the descriptive block (liquidations 'sensitivity_all_rows', 'raw_*') included; none in section 4
+    leak = _est_paths(full["exploratory_results"])
+    assert not leak, leak[:10]
+    assert full["hidden_before_look"]["liq"]["desc_keys_removed"] > 0
+    sec4 = text.split("## 4.")[1].split("## 5.")[0]
+    assert "t_day" not in sec4 and "(t " not in sec4 and "Чувствительность A3" in sec4 and run_all.HIDDEN in sec4, sec4
     assert "10–25%" in text.split("## 3.")[0]
     assert "7-дневной средней» (корреляция" in text and abs(res["gex"]["desc"]["g2_trend_phi"]) < 0.5   # A9.7
     # (2) the look is due (now >= T0 + 120 d + 3 d): verdicts on data before T0 + 120 d, frozen to the state folder
@@ -468,7 +478,7 @@ def test_synthetic(root):
     assert fz["hl"]["tests"]["W1"]["full"]["est"] > 0 and fz["liq"]["tests"]["L1"]["full"]["est"] > 0.004
     assert "Окончательные вердикты" in text and "| CONFIRMED_STAT | расчёт после 2027-01-30 | ждёт повтора |" in text, text
     # A9.9 (F9): a CONFIRMED_STAT of the look is not final - it waits for the replication on (cutoff, cutoff + 120 d]
-    assert all(r["final"]["pending"] and r["replication"]["due"][:10] == "2027-01-30"
+    assert all(r["final"]["pending"] and r["replication"]["due"][:10] == "2027-01-30" and r["final"]["verdict"] == "PENDING"
                for f in fz.values() for r in f["tests"].values() if r["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"))
     assert "ждут повтора (A9.9, пока не результат)" in text and "**CONFIRMED_STAT**" not in text
     # A9: L1/L2 decided with the liquidation-shuffle placebo (1000 draws, floor 2/1001); critical values stored
@@ -485,7 +495,7 @@ def test_synthetic(root):
     assert "Версия при взгляде" in text and hs["loggers_prereg.md"][:12] in text
     assert fz["gex"]["looks"]["120"]["rules"] == C.RULES and f"**{C.RULES}**" in text
     if C.baseline_hashes() and not C.hash_diff(C.code_hashes(), C.baseline_hashes()):
-        assert "отличается от базы" not in text and "текущий код = база A9r2: да" in text, text
+        assert "отличается от базы" not in text and f"текущий код = база {C.RULES}: да" in text, text
     stamp = {k: r["computed_at"] for f in fz.values() for k, r in f["tests"].items()}
     time.sleep(1.1)
     res2, _t = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
@@ -499,7 +509,7 @@ def test_synthetic(root):
     json.dump(d, open(fzp, "w"))
     _r, text2 = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
                             now=T0 + pd.Timedelta(days=131))
-    assert "код взгляда отличается от базы A9r2" in text2 and json.load(open(fzp))["families"]["gex"]["tests"]["G1"][
+    assert f"код взгляда отличается от базы {C.RULES}" in text2 and json.load(open(fzp))["families"]["gex"]["tests"]["G1"][
         "computed_at"] == stamp["G1"], text2
     # A9.10: a look frozen without the rules marker (older code) is superseded and recomputed on the same cutoff - the
     # recomputation is deterministic: the same numbers as the first computation
@@ -854,6 +864,7 @@ def test_a9r2_replication(root):
     fv = C.final_verdict
     assert fv(("NO_EFFECT", 0.1)) == ("NO_EFFECT", "final at the look", False)
     assert fv(("CONFIRMED_STAT", 0.1))[2] and fv(("CANDIDATE", -0.1))[2]                      # pending
+    assert fv(("CONFIRMED_STAT", 0.1))[0] == "PENDING" == fv(("CANDIDATE", -0.1))[0]             # A9.18 (F16)
     assert fv(("CONFIRMED_STAT", 0.1), ("CANDIDATE", 0.02))[0] == "CONFIRMED_STAT"
     assert fv(("CONFIRMED_STAT", 0.1), ("CONFIRMED_STAT", -0.2))[0] == "NO_EFFECT"              # other sign
     assert fv(("CONFIRMED_STAT", 0.1), ("NO_EFFECT", 0.2))[0] == "NO_EFFECT"
@@ -884,6 +895,8 @@ def test_a9r2_replication(root):
     fz = conf["frozen"]["families"]["gex"]
     assert calls == [("look", 120)] and fz["looks"]["120"]["rules"] == C.RULES
     assert fz["tests"]["G3"]["final"]["verdict"] == "NO_EFFECT" and fz["tests"]["G1"]["final"]["pending"]
+    assert fz["tests"]["G1"]["final"]["verdict"] == "PENDING" and fz["tests"]["G1"]["final"]["look_verdict"] == \
+        "CONFIRMED_STAT"
     assert fz["tests"]["G1"]["replication"]["due"][:10] == "2027-06-01", fz["tests"]["G1"]["replication"]
     s = conf["status"]["gex"]
     assert "окончательно: G3 NO_EFFECT" in s and "ждут повтора" in s and "G1 CONFIRMED_STAT (расчёт после 2027-06-01)" in s, s
@@ -925,7 +938,7 @@ def test_a9r2_replication(root):
     text = run_all.build_report(empty, conf, fp, A, 1.0, T0 + pd.Timedelta(days=401))
     assert "≥ 9.99" in text
     base_ok = not C.hash_diff(C.code_hashes(), C.baseline_hashes()) if C.baseline_hashes() else False
-    assert ("текущий код = база A9r2: да" in text) == base_ok, text.split("## 2.")[1][:300]
+    assert (f"текущий код = база {C.RULES}: да" in text) == base_ok, text.split("## 2.")[1][:300]
     # (4) F12: hidden from look day - 10 until the look is frozen, per family, only tests not yet frozen
     def ex(ids):
         return {"tests": [{"id": i, "verdict": C.EXPLORATORY, "conf": {"n": 9, "est": 0.1, "t_day": 2.5, "p": 0.01,
@@ -936,7 +949,7 @@ def test_a9r2_replication(root):
     assert run_all.hide_before_look(r, fr, T0 + pd.Timedelta(days=109, hours=23)) == {}
     assert r["gex"]["tests"][0]["conf"]["t_day"] == 2.5
     h = run_all.hide_before_look(r, fr, T0 + pd.Timedelta(days=110))
-    assert h == {"gex": {"look_day": 120, "tests": 5}}, h
+    assert h == {"gex": {"look_day": 120, "tests": 5, "desc_keys_removed": 0}}, h
     assert all(set(t["conf"]) == {"n"} and t["hidden_conf"] for t in r["gex"]["tests"] + r["gex"]["secondary"])
     r2 = {"gex": {"tests": [{"id": "G1", "verdict": C.EXPLORATORY, "real_vs0": {"est": 1.0}, "full": {"n": 5, "est": 0.2,
                                                                                              "t_day": 3.0},
@@ -957,14 +970,173 @@ def test_a9r2_replication(root):
           "thresholds printed; CONF numbers hidden from day D-10 until the look")
 
 
+# ------------------------------------------------------------------ amendment A9 continuation (rules A9r3, A9.15-A9.18)
+
+def _est_paths(o, path=""):
+    """Paths of every estimate key (run_all.HIDE_KEYS) holding a finite number, at any depth (A9.15 check)."""
+    out = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            p = f"{path}.{k}" if path else str(k)
+            if k in run_all.HIDE_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v):
+                out.append(p)
+            out += _est_paths(v, p)
+    elif isinstance(o, (list, tuple)):
+        for i, v in enumerate(o):
+            out += _est_paths(v, f"{path}[{i}]")
+    return out
+
+
+def test_a9r3_f14():
+    """F14 (A9.16): day-of-week fixed effects in G2 and the gamma -> RV variants remove a weekly-calendar confound."""
+    rng = np.random.default_rng(14)
+    n = 30 * 288
+    idx = pd.date_range("2026-10-01", periods=n, freq="5min", tz="UTC")          # 2026-10-01 is a Thursday
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.001, n)))
+    px = pd.DataFrame({"open": c, "high": c, "low": c, "close": c}, index=idx)
+    ts = idx[::3] + pd.Timedelta(seconds=30)
+    df = pd.DataFrame({"x.net": rng.choice([-1.0, 1.0], len(ts))}, index=ts)
+    fr = gex_eval.regime_frame(df, px, "x.net", 48)
+    t = pd.DatetimeIndex(fr["t"])
+    assert "dow" in fr and (fr["dow"].to_numpy() == np.asarray([d.weekday() for d in t])).all(), fr[["t", "dow"]].head()
+    assert fr.loc[0, "dow"] == 3                                                  # Thursday, Monday = 0
+    # mechanism: ln RV forward lower on Sat/Sun; gamma negative from Friday 08:00 to Monday 00:00 UTC (15% flipped);
+    # over 40 seeds: t -11.2 on average without the control, -0.24 (sd 0.88) with it
+    rng = np.random.default_rng(1)
+    m = 6 * 7 * 20
+    t = pd.date_range("2026-10-05", periods=m, freq="4h", tz="UTC")              # a Monday
+    dow = np.asarray([d.weekday() for d in t])
+    how = dow * 24 + np.asarray([d.hour for d in t])
+    neg = (how >= 4 * 24 + 8).astype(float)
+    neg = np.where(rng.random(m) < 0.15, 1 - neg, neg)
+    lw = -9 - 0.6 * (dow >= 5) - 0.2 * (dow == 4) + 0.3 * rng.normal(0, 1, m)
+    fake = pd.DataFrame({"t": t, "rv_f": np.exp(lw), "rv_b": np.exp(-9 + 0.3 * rng.normal(0, 1, m)),
+                         "rv_b24": np.exp(-9 + 0.1 * rng.normal(0, 1, m)), "rv_b7d": np.exp(-9 + 0.01 * rng.normal(0, 1, m)),
+                         "below7": (rng.random(m) < 0.5) * 1.0, "slot": np.arange(m) % 6, "neg": neg, "dow": dow})
+    with_f14 = gex_eval._rv_prep(fake)()
+    without = gex_eval._rv_prep(fake.drop(columns=["dow"]))()
+    assert without["t_day"] < -4 and abs(with_f14["t_day"]) < 2.5, (without["t_day"], with_f14["t_day"])
+    phi = gex_eval._phi(fake["neg"], (fake["dow"] >= 5).astype(float))
+    assert 0.4 < phi < 0.9, phi
+    res = gex_eval.regime_test("G2", "x", fake.assign(rv_f=np.exp(lw)), t[0], t[-1], gex_eval._rv_prep, gex_eval.ECON_RV, 48)
+    assert abs(res["wkend_phi"] - phi) < 1e-9, res.get("wkend_phi")
+    print(f"ok A9.16 (F14): day of week on the grid (Monday = 0); calendar gamma t {without['t_day']:+.1f} without -> "
+          f"{with_f14['t_day']:+.1f} with day-of-week effects; phi(gamma, weekend) {phi:+.2f} reported")
+
+
+def test_a9r3_hiding_supersede(root):
+    """F13 (A9.15) hiding at any depth incl. desc; F15 (A9.17) only looks without marker / pre-A9r2 are recomputed,
+    other markers stay frozen with a deviation; F16 (A9.18) final.verdict = PENDING until the replication."""
+    T0 = pd.Timestamp("2026-10-01 00:07", tz="UTC")
+    # (1) F13: nested blocks (whales 'follow', liquidations 'raw') and the family's desc are stripped too
+    nested = {"n": 40, "est": 0.01, "t_day": 2.2, "t_week": 2.0, "sd": 0.02, "t": 2.5}
+    part = {"n": 40, "est": 0.1, "t_day": 3.1, "p": 0.01, "p_floor": 0.02, "follow": dict(nested), "raw": dict(nested),
+            "deeper": {"x": [{"est": 0.3, "n": 2}]}}
+    def fam_res(ids):
+        return {"tests": [{"id": i, "verdict": C.EXPLORATORY, "mde": 0.01, "n": 40, "follow_full": dict(nested),
+                           "full": json.loads(json.dumps(part)), "exp": json.loads(json.dumps(part)),
+                           "conf": json.loads(json.dumps(part))} for i in ids],
+                "secondary": [{"id": "x.sec", "verdict": C.EXPLORATORY, "conf": json.loads(json.dumps(part))}],
+                "desc": {"cascades": 12, "sensitivity_all_rows": {"L1": {"est": 0.002, "t_day": 1.9, "n": 30, "cascades": 31}},
+                         "raw_long_y1h": dict(nested), "matched_share": 0.8}}
+    fr = {"frozen": {"families": {f: {"t0": T0.isoformat(), "tests": {}, "looks": {}, "secondary_read": []}
+                                  for f in ("hl", "liq")}}}
+    r = {"hl": fam_res(run_all.PRIMARY["hl"]), "liq": fam_res(run_all.PRIMARY["liq"])}
+    assert run_all.hide_before_look(r, fr, T0 + pd.Timedelta(days=109)) == {} and _est_paths(r)
+    h = run_all.hide_before_look(r, fr, T0 + pd.Timedelta(days=112))
+    assert set(h) == {"hl", "liq"} and not _est_paths(r), _est_paths(r)
+    assert r["liq"]["desc"]["sensitivity_all_rows"]["L1"] == {"n": 30, "cascades": 31} and r["liq"]["desc"]["cascades"] == 12
+    assert r["hl"]["tests"][0]["conf"]["follow"] == {"n": 40} and "follow_full" not in r["hl"]["tests"][0]
+    # frozen tests keep their exploratory numbers (A9.12: only tests not yet frozen are hidden)
+    fr["frozen"]["families"]["liq"]["tests"] = {"L1": {}}
+    r = {"liq": fam_res(run_all.PRIMARY["liq"])}
+    run_all.hide_before_look(r, fr, T0 + pd.Timedelta(days=112))
+    left = _est_paths(r)
+    assert left and all(p.startswith("liq.tests[0].") for p in left), left
+    # report section 4 while hidden: the liquidation sensitivity / cascade-return lines carry no numbers
+    rp = {f: {"inventory": {}, "tests": [], "secondary": [], "desc": {}, "warnings": []} for f in ("gex", "hl")}
+    rp["liq"] = fam_res(run_all.PRIMARY["liq"])
+    rp["liq"]["desc"].update({f"raw_{sd}_{c}": dict(nested) for sd in ("long", "short") for c in ("y15m", "y1h", "y4h")})
+    for t in rp["liq"]["tests"]:
+        t["label"] = t["id"]
+    frz = {"frozen": {"families": {"liq": {"t0": T0.isoformat(), "tests": {}, "looks": {}, "secondary_read": []}}},
+           "status": {}, "warnings": []}
+    A = type("A", (), {"state": root})
+    txt = run_all.build_report(rp, dict(frz, hidden={}), _FakePrices(), A, 1.0, T0 + pd.Timedelta(days=100))
+    s4 = txt.split("## 4.")[1].split("## 5.")[0]
+    assert "(t_day +1.90" in s4 and "(t +2.20)" in s4, s4                          # before the window: visible
+    frz["hidden"] = run_all.hide_before_look(rp, frz, T0 + pd.Timedelta(days=112))
+    txt = run_all.build_report(rp, frz, _FakePrices(), A, 1.0, T0 + pd.Timedelta(days=112))
+    s4 = txt.split("## 4.")[1].split("## 5.")[0]
+    assert "t_day" not in s4 and "(t " not in s4 and "%" not in s4 and run_all.HIDDEN in s4, s4
+    assert not _est_paths(rp["liq"]) and "## 3." in txt and txt.split("## 3.")[1].count(run_all.HIDDEN_CELL) >= 12
+    # (2) F15: looks frozen under other rules stay frozen (deviation recorded once); pre-A9r2 ones are recomputed
+    st = os.path.join(root, "a9r3")
+    os.makedirs(st)
+    calls = []
+
+    def evaluate(fam, cutoff, start):
+        calls.append((fam, start is None))
+        return {"tests": [_fake_test(i, "NO_EFFECT", 0.01) for i in run_all.PRIMARY["gex"]], "secondary": []}
+    res = {"gex": {"inventory": {"t0": T0}}}
+    fp = _FakePrices()
+    path = os.path.join(st, run_all.FROZEN_NAME)
+    look = {"cutoff": (T0 + pd.Timedelta(days=120)).isoformat(), "computed_at": "2027-02-01T01:30:00+00:00",
+            "finalized": ["G1", "G4", "G2", "G3"], "hashes": {}}
+    tests = {i: dict(_fake_test(i, "CONFIRMED_STAT" if i == "G2" else "NO_EFFECT", 0.2), look_day=120,
+                     cutoff=look["cutoff"]) for i in run_all.PRIMARY["gex"]}
+    for i in tests:
+        run_all._set_final(tests[i])
+    assert tests["G2"]["final"]["verdict"] == "PENDING" and tests["G2"]["final"]["look_verdict"] == "CONFIRMED_STAT"
+    for rules, kept in (("A9r2", True), ("A9r1", False), (None, False), ("", False), ("A8", False)):
+        lk = dict(look, **({"rules": rules} if rules is not None else {}))
+        json.dump({"families": {"gex": {"t0": T0.isoformat(), "tests": json.loads(json.dumps(tests)),
+                                        "secondary_read": [], "looks": {"120": lk}}}}, open(path, "w"))
+        n0 = len(calls)
+        conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=130), secondary=False)
+        fz = conf["frozen"]["families"]["gex"]
+        if kept:
+            assert len(calls) == n0 and fz["tests"]["G2"]["verdict"] == "CONFIRMED_STAT" and "superseded" not in fz, fz
+            assert fz["deviations"] == [dict(fz["deviations"][0], look="120", rules="A9r2", current=C.RULES)]
+            assert any("kept frozen" in w for w in conf["warnings"]), conf["warnings"]
+            conf2 = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=131), secondary=False)
+            assert len(conf2["frozen"]["families"]["gex"]["deviations"]) == 1 and len(calls) == n0   # recorded once
+            text = run_all.build_report({f: {"inventory": {}, "tests": [], "secondary": [], "desc": {}, "warnings": []}
+                                         for f in ("gex", "hl", "liq")}, conf2, fp, type("A", (), {"state": st}), 1.0,
+                                        T0 + pd.Timedelta(days=131))
+            sec7 = text.split("## 7.")[1].split("## 8.")[0]
+            assert "A9r2" in sec7 and "A9.17" in sec7 and "не пересчитан" in sec7, sec7
+            assert "ждёт повтора" in text and "**CONFIRMED_STAT**" not in text
+        else:
+            assert len(calls) == n0 + 1 and fz["superseded"] and fz["looks"]["120"]["rules"] == C.RULES, (rules, fz)
+            assert all(r["verdict"] == "NO_EFFECT" for r in fz["tests"].values()) and not fz.get("deviations")
+    # the next bump (A9r3 -> A9r4) keeps A9r3 looks frozen as well
+    old_rules = C.RULES
+    try:
+        json.dump({"families": {"gex": {"t0": T0.isoformat(), "tests": json.loads(json.dumps(tests)), "secondary_read": [],
+                                        "looks": {"120": dict(look, rules=old_rules)}}}}, open(path, "w"))
+        C.RULES = "A9r4"
+        n0 = len(calls)
+        conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=130), secondary=False)
+        fz = conf["frozen"]["families"]["gex"]
+        assert len(calls) == n0 and fz["deviations"][0]["rules"] == old_rules and fz["deviations"][0]["current"] == "A9r4"
+    finally:
+        C.RULES = old_rules
+    shutil.rmtree(st)
+    print("ok A9.15-A9.18: estimates hidden at any depth and in desc (frozen tests keep theirs); looks frozen under another "
+          "marker stay frozen with one deviation record (also at the next bump), unmarked / pre-A9r2 looks recomputed; "
+          "final.verdict PENDING until the replication")
+
+
 def test_a9r2_baseline():
-    """F10: live/analysis/A9_BASELINE.sha256 pins the prereg and the five analysis files of rules A9r2. A failure means
+    """F10: live/analysis/A9_BASELINE.sha256 pins the prereg and the five analysis files of the current rules (A9r3). A
+    failure means
     the code that decides verdicts (or the protocol) changed after the freeze: record the change under 'Отклонения от
     предрегистрации' (A9.5) and only then write a new baseline (sha256sum, paths relative to trading/)."""
     base = C.baseline_hashes()
     assert base, f"missing {C.BASELINE}"
     diff = C.hash_diff(C.code_hashes(), base)
-    assert not diff, f"analysis code / prereg differ from the A9r2 baseline: {diff}"
+    assert not diff, f"analysis code / prereg differ from the {C.RULES} baseline: {diff}"
     print(f"ok A9.10 baseline: prereg + {len(base) - 1} analysis files equal live/analysis/A9_BASELINE.sha256")
 
 
@@ -984,6 +1156,8 @@ def main():
         test_a9_shuffle()
         test_a9r2_f8()
         test_a9r2_replication(root)
+        test_a9r3_f14()
+        test_a9r3_hiding_supersede(root)
         test_null_rates()
         if os.environ.get("SKIP_SLOW") != "1":
             test_truncation(root)

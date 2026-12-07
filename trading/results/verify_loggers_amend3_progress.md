@@ -1,0 +1,6 @@
+# verify_loggers_amend3 progress
+- 22:43 UTC 2026-12-07 start. No previous-verifier processes running (ps empty).
+- 22:55 hash proof (results/verify_loggers_amend3_hash.json): whales_eval/liq_eval same file; common: RULES, PRE_A9R2_RULES, final_verdict; run_all: confirmatory unchanged; gex changed. Launched chain1 (gex null 0/2, run1.sh) and ident.py (hl/liq sample rerun). Own G lib: results/verify_loggers_amend3_lib.py, driver _null.py (1014 worlds, step 6, fb every 4th start). Next: trunc, supersede, replay, null 1/2, power.
+- 23:15 supersede test done (results/verify_loggers_amend3_supersede.json: OK). Launched run2.sh (waits ident -> trunc -> replay WORKDIR scratchpad/a3/replay -> null 1/2) and run3.sh (waits null 0/2 -> power). Resume: rerun run1/run2/run3 (skip done). Next: prereg diff, owner docs review.
+- 23:25 moved my scratch to scratchpad/va3 (a3 belongs to the author). Chains relaunched: run2 (ident wait -> trunc -> replay -> null 1/2), run3 (null 0/2 wait -> power -> peek; peek appended to run3.sh after launch: bash reads appended lines, check it ran).
+- 23:05 ident: 238/238 identical (hl 116, liq 122; results/verify_loggers_amend3_ident.csv). trunc: 0 diffs A/C on 6 worlds, B rows 0 bad, positive control caught (results/verify_loggers_amend3_trunc.json). replay running.

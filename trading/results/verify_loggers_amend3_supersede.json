@@ -1,0 +1,220 @@
+{
+ "no_marker": {
+  "marker": null,
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [
+   [
+    "2027-05-01",
+    null
+   ]
+  ],
+  "rep_calls": [],
+  "superseded": 1,
+  "deviations": null,
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CONFIRMED_STAT",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CONFIRMED_STAT - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CONFIRMED_STAT",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [
+   "gex: look(s) 120 were frozen by code before rules A9r2 (no marker) - superseded and recomputed on the same cutoffs (A9.10, A9.17)"
+  ],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 130; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CONFIRMED_STAT (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "A9r1_label": {
+  "marker": "A9r1",
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [
+   [
+    "2027-05-01",
+    null
+   ]
+  ],
+  "rep_calls": [],
+  "superseded": 1,
+  "deviations": null,
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CONFIRMED_STAT",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CONFIRMED_STAT - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CONFIRMED_STAT",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [
+   "gex: look(s) 120 were frozen by code before rules A9r2 (no marker) - superseded and recomputed on the same cutoffs (A9.10, A9.17)"
+  ],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 130; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CONFIRMED_STAT (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "A9r2_under_A9r3": {
+  "marker": "A9r2",
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [],
+  "rep_calls": [],
+  "superseded": 0,
+  "deviations": [
+   {
+    "look": "120",
+    "rules": "A9r2",
+    "current": "A9r3",
+    "noted_at": "2027-05-11T00:00:00+00:00",
+    "rule": "A9.17"
+   }
+  ],
+  "look_rules": "A9r2",
+  "G2_look_verdict": "CANDIDATE",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CANDIDATE - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CANDIDATE",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [
+   "gex: look day 120 was frozen under rules A9r2, current code A9r3 - kept frozen, not recomputed (A9.17); recorded under '\u041e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0438\u044f \u043e\u0442 \u043f\u0440\u0435\u0434\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438'"
+  ],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 131; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CANDIDATE (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "A9r3_under_A9r3": {
+  "marker": "A9r3",
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [],
+  "rep_calls": [],
+  "superseded": 0,
+  "deviations": null,
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CANDIDATE",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CANDIDATE - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CANDIDATE",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 130; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CANDIDATE (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "A9r3_under_bump_A9r4": {
+  "marker": "A9r3",
+  "rules_now": "A9r4",
+  "now_day": 130,
+  "look_calls": [],
+  "rep_calls": [],
+  "superseded": 0,
+  "deviations": [
+   {
+    "look": "120",
+    "rules": "A9r3",
+    "current": "A9r4",
+    "noted_at": "2027-05-11T00:00:00+00:00",
+    "rule": "A9.17"
+   }
+  ],
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CANDIDATE",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CANDIDATE - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CANDIDATE",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [
+   "gex: look day 120 was frozen under rules A9r3, current code A9r4 - kept frozen, not recomputed (A9.17); recorded under '\u041e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0438\u044f \u043e\u0442 \u043f\u0440\u0435\u0434\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438'"
+  ],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 131; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CANDIDATE (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "odd_marker_a9r2_lower": {
+  "marker": "a9r2",
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [],
+  "rep_calls": [],
+  "superseded": 0,
+  "deviations": [
+   {
+    "look": "120",
+    "rules": "a9r2",
+    "current": "A9r3",
+    "noted_at": "2027-05-11T00:00:00+00:00",
+    "rule": "A9.17"
+   }
+  ],
+  "look_rules": "a9r2",
+  "G2_look_verdict": "CANDIDATE",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CANDIDATE - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CANDIDATE",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [
+   "gex: look day 120 was frozen under rules a9r2, current code A9r3 - kept frozen, not recomputed (A9.17); recorded under '\u041e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u0438\u044f \u043e\u0442 \u043f\u0440\u0435\u0434\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438'"
+  ],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 130; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CANDIDATE (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "fresh_pending_day130": {
+  "marker": null,
+  "rules_now": "A9r3",
+  "now_day": 130,
+  "look_calls": [
+   [
+    "2027-05-01",
+    null
+   ]
+  ],
+  "rep_calls": [],
+  "superseded": 0,
+  "deviations": null,
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CONFIRMED_STAT",
+  "G2_final": {
+   "verdict": "PENDING",
+   "why": "look verdict CONFIRMED_STAT - waits for the replication look (A9.9)",
+   "pending": true,
+   "look_verdict": "CONFIRMED_STAT",
+   "due": "2027-09-01T00:00:00+00:00"
+  },
+  "warn": [],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 130; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G3 NO_EFFECT; \u0436\u0434\u0443\u0442 \u043f\u043e\u0432\u0442\u043e\u0440\u0430 (A9.9, \u043f\u043e\u043a\u0430 \u043d\u0435 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442): G2 CONFIRMED_STAT (\u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01); \u043f\u043e\u0432\u0442\u043e\u0440 G2: \u0434\u0430\u043d\u043d\u044b\u0435 2027-05-01\u20262027-08-29, \u0440\u0430\u0441\u0447\u0451\u0442 \u043f\u043e\u0441\u043b\u0435 2027-09-01"
+ },
+ "fresh_after_rep_day250": {
+  "marker": null,
+  "rules_now": "A9r3",
+  "now_day": 250,
+  "look_calls": [
+   [
+    "2027-05-01",
+    null
+   ]
+  ],
+  "rep_calls": [
+   [
+    "2027-08-29",
+    "2027-05-01"
+   ]
+  ],
+  "superseded": 0,
+  "deviations": null,
+  "look_rules": "A9r3",
+  "G2_look_verdict": "CONFIRMED_STAT",
+  "G2_final": {
+   "verdict": "CONFIRMED_STAT",
+   "why": "replicated: CANDIDATE with the same sign on new data (A9.9)",
+   "pending": false,
+   "look_verdict": "CONFIRMED_STAT"
+  },
+  "warn": [],
+  "status": "\u0441\u0431\u043e\u0440 \u0441 2027-01-01 (T0), \u0441\u0435\u0433\u043e\u0434\u043d\u044f \u0434\u0435\u043d\u044c 250; \u043e\u043a\u043e\u043d\u0447\u0430\u0442\u0435\u043b\u044c\u043d\u043e: G1 NO_EFFECT, G4 NO_EFFECT, G2 CONFIRMED_STAT, G3 NO_EFFECT"
+ }
+}

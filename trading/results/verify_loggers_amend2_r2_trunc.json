@@ -1,0 +1,263 @@
+{
+ "gex:ema14/pivot:BTC:2024-03-10": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "fr4": {
+    "rows_before_tau": 553,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 552
+   },
+   "fr1": {
+    "rows_before_tau": 2209,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 2208
+   },
+   "touches": {
+    "rows_before_tau": 3268,
+    "unmatched": 0,
+    "bad_decision_cells": 34,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 3299
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  }
+ },
+ "gex:wkend/big5k:BTC:2025-01-20": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "INSUFFICIENT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "fr4": {
+    "rows_before_tau": 553,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 552
+   },
+   "fr1": {
+    "rows_before_tau": 2209,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 2208
+   },
+   "touches": {
+    "rows_before_tau": 2776,
+    "unmatched": 0,
+    "bad_decision_cells": 80,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 2856
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "INSUFFICIENT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  }
+ },
+ "gex:rv1d/volband:ETH:2023-09-01": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "fr4": {
+    "rows_before_tau": 553,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 552
+   },
+   "fr1": {
+    "rows_before_tau": 2209,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 2208
+   },
+   "touches": {
+    "rows_before_tau": 2289,
+    "unmatched": 0,
+    "bad_decision_cells": 20,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 2305
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "G1": "NO_EFFECT",
+    "G4": "NO_EFFECT",
+    "G2": "NO_EFFECT",
+    "G3": "NO_EFFECT"
+   }
+  }
+ },
+ "hl:wmom:BTC+ETH+SOL:2024-03-10": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "panel24": {
+    "rows_before_tau": 270,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 267
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  }
+ },
+ "hl:wrebal:XRP+DOGE+BNB:2025-01-20": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "panel24": {
+    "rows_before_tau": 270,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 267
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "W1": "NO_EFFECT",
+    "W2": "NO_EFFECT"
+   }
+  }
+ },
+ "liq:brk:BTC+ETH+SOL:2024-03-10": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "cascades": {
+    "rows_before_tau": 421,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 421
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  }
+ },
+ "liq:pdl:ADA+AVAX+LINK:2025-01-20": {
+  "A_look120": {
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  },
+  "B_tables_tau90": {
+   "cascades": {
+    "rows_before_tau": 371,
+    "unmatched": 0,
+    "bad_decision_cells": 0,
+    "bad_outcome_cells": 0,
+    "rows_outcome_checked": 371
+   }
+  },
+  "C_rep120_240": {
+   "diffs": [],
+   "verdicts": {
+    "L1": "NO_EFFECT",
+    "L2": "NO_EFFECT"
+   }
+  }
+ },
+ "D1_positive_control_signal": {
+  "fr4": {
+   "rows_before_tau": 553,
+   "unmatched": 0,
+   "bad_decision_cells": 5,
+   "bad_outcome_cells": 0,
+   "rows_outcome_checked": 552
+  },
+  "fr1": {
+   "rows_before_tau": 2209,
+   "unmatched": 0,
+   "bad_decision_cells": 16,
+   "bad_outcome_cells": 0,
+   "rows_outcome_checked": 2208
+  },
+  "touches": {
+   "rows_before_tau": 3268,
+   "unmatched": 0,
+   "bad_decision_cells": 34,
+   "bad_outcome_cells": 0,
+   "rows_outcome_checked": 3299
+  }
+ },
+ "D2_positive_control_old_matcher": {
+  "cascades": {
+   "rows_before_tau": 421,
+   "unmatched": 0,
+   "bad_decision_cells": 403,
+   "bad_outcome_cells": 788,
+   "rows_outcome_checked": 421
+  }
+ }
+}

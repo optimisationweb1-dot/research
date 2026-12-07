@@ -9,12 +9,15 @@ Prices  5m perp candles: data.binance.vision for history + BingX (ccxt) for the 
 Writes  live/state/analysis_report.md  (< 150 lines, safe to paste into chat: no keys, no account data)
         live/state/analysis_report.json (all numbers)
         live/state/analysis_confirmatory.json (final verdicts, written once per scheduled look - amendment A7)
-Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07, A3-A9). A test gets ONE confirmatory
-verdict, on data up to day 120 of collection (180 / 240 if its minimum is not met earlier); every other number in
-the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look; A9.12: the numbers of
-the last 40% are hidden from 10 days before the look). Each look freezes the sha256 of the prereg and of the analysis
-code and the rules marker (A9r2) next to its verdicts; a look frozen without the marker is recomputed (A9.10).
-A9.9: a CONFIRMED_STAT / CANDIDATE of the look is final only after one replication look on the next 120 days.
+Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07, A3-A9 and A9.15-A9.20). A test gets ONE
+confirmatory verdict, on data up to day 120 of collection (180 / 240 if its minimum is not met earlier); every other
+number in the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look; A9.12 /
+A9.15: from 10 days before the look every estimate / t / p of the open tests and of the family's descriptive block is
+removed at any depth of the JSON and replaced by "hidden" in the report). Each look freezes the sha256 of the prereg and
+of the analysis code and the rules marker (A9r3) next to its verdicts; a look frozen without a marker (code before A9r2)
+is recomputed (A9.10), a look with another marker stays frozen and is recorded as a deviation (A9.17).
+A9.9: a CONFIRMED_STAT / CANDIDATE of the look is final only after one replication look on the next 120 days; until
+then final.verdict is PENDING (A9.18).
 Nothing here places orders or needs API keys.
 """
 import argparse
@@ -141,7 +144,7 @@ def _lag_lines(q):
 def build_report(res, conf, prices, args, elapsed, now):
     L = []
     L.append(f"# Отчёт по логгерам — {pd.Timestamp(now):%Y-%m-%d %H:%M} UTC")
-    L.append("Протокол: `trading/research/loggers_prereg.md` с поправками от 07.12.2026 (A3–A9, второй раунд A9r2). "
+    L.append(f"Протокол: `trading/research/loggers_prereg.md` с поправками от 07.12.2026 (A3–A9, правила {C.RULES}). "
              "**Вердикт по каждому "
              f"тесту выносится один раз** — по данным до дня {C.LOOK_DAYS[0]} сбора (если данных мало — до дня "
              f"{C.LOOK_DAYS[1]}, затем {C.LOOK_DAYS[2]}); пороги вердикта — только в разделе 2. "
@@ -185,7 +188,7 @@ def build_report(res, conf, prices, args, elapsed, now):
     base = C.baseline_hashes()
     now_h = C.code_hashes()
     diff = C.hash_diff(now_h, base) if base else ["нет файла A9_BASELINE.sha256"]
-    L.append(f"- Правила анализа: **{C.RULES}** (поправка A9, второй раунд); текущий код = база A9r2: "
+    L.append(f"- Правила анализа: **{C.RULES}** (поправка A9 с продолжением A9.15–A9.20); текущий код = база {C.RULES}: "
              + ("да" if not diff else "**нет** (" + ", ".join(d.split("/")[-1] for d in diff) + ")"))
     for fam, name in FAMILIES:
         L.append(f"- {fam}: {conf['status'].get(fam, 'нет данных')}")
@@ -232,8 +235,9 @@ def build_report(res, conf, prices, args, elapsed, now):
                      "хотя бы один CANDIDATE из 8 бывает примерно в 12% случаев (10–25%, A9.11) — это не результат.")
         g2a = [tid for fam, tid, r in fin if r.get("attribution") and fam == "gex"]
         if g2a:
-            L.append(f"- {', '.join(g2a)}: эффект гаммы сверх RV за 4 ч, 24 ч и 7 суток и недельного тренда цены (A9.8); "
-                     "другие черты пути цены не контролируются — перед стратегией сравнить с ценовыми правилами.")
+            L.append(f"- {', '.join(g2a)}: эффект гаммы сверх RV за 4 ч, 24 ч и 7 суток, недельного тренда цены и дня "
+                     "недели (A9.8, A9.16); другие черты пути цены не контролируются, а гамму, совпадающую с календарём, "
+                     "G2 от календаря не отличает — перед стратегией сравнить с ценовыми правилами.")
         attr = [tid for fam, tid, r in fin if r.get("attribution") and fam == "liq"]
         if attr:
             L.append(f"- {', '.join(attr)}: эффект любого знака сверх движения самого бара (плацебо-перестановка "
@@ -253,12 +257,12 @@ def build_report(res, conf, prices, args, elapsed, now):
             dif = C.hash_diff(hs, base) if base else ["base?"]
             hl.append(f"{fam} день {day}: {lk.get('rules', 'без маркера')}, prereg {hs.get('loggers_prereg.md', 'n/a')[:12]}, "
                       f"код {_digest([v for k, v in sorted(hs.items()) if k != 'loggers_prereg.md'])[:12]}"
-                      + ("" if not dif else " — **код взгляда отличается от базы A9r2** (A9.10; записать в «Отклонения»)"))
+                      + ("" if not dif else f" — **код взгляда отличается от базы {C.RULES}** (A9.10; записать в «Отклонения»)"))
         for sp in fzf.get("superseded") or []:
             olds = ", ".join(f"{tid} {r.get('verdict')}" for tid, r in (sp.get("tests") or {}).items())
-            L.append(f"- {fam}: взгляд(ы) дня {', '.join(sorted(sp.get('looks') or {}))} посчитаны кодом до {C.RULES} "
-                     f"(правила A7/A8 или первый раунд A9) — **не действуют**, пересчитаны текущим кодом на те же срезы "
-                     f"(A9.10); прежние вердикты: {olds or 'нет'}")
+            L.append(f"- {fam}: взгляд(ы) дня {', '.join(sorted(sp.get('looks') or {}))} посчитаны кодом до A9r2 "
+                     f"(без маркера правил: A7/A8 или первый раунд A9) — **не действуют**, пересчитаны текущим кодом на те "
+                     f"же срезы (A9.10, A9.17); прежние вердикты: {olds or 'нет'}")
     if hl:
         L.append("- Версия при взгляде (sha256, A9.5/A9.10): " + "; ".join(hl))
     L.append("")
@@ -267,7 +271,8 @@ def build_report(res, conf, prices, args, elapsed, now):
     L.append("## 3. Разведка по всем данным на сегодня — НЕ результат")
     L.append("Числа пересчитываются каждый день на скользящем делении 60/40. Решения по ним не принимаются: "
              "при ежедневном пересмотре случайный «эффект» появляется в ~5% случаев (поправка A7). За 10 дней до "
-             "взгляда числа последних 40% скрыты до его расчёта (A9.12).")
+             "взгляда оценки, t и p незамороженных тестов (всей выборки, EXP и последних 40%, со вложенными блоками) и "
+             "описательные числа исходов их семейства скрыты до его расчёта (A9.12, A9.15).")
     L.append("| id | n | оценка (всё) | t_day | t_week | EXP | посл. 40% | t посл. 40% (разведка) | MDE | статус |")
     L.append("|---|---|---|---|---|---|---|---|---|---|")
     why = []
@@ -290,7 +295,8 @@ def build_report(res, conf, prices, args, elapsed, now):
                 why.append(f"- {t['id']}: {t.get('label', '')}. разведка, не результат")
     L += why
     if any(t.get("hidden_conf") for fam, _ in FAMILIES for t in res[fam]["tests"]):
-        L.append(f"«{HIDDEN_CELL}» — {HIDDEN}: за 10 дней до взгляда оценки и t не показываются ни здесь, ни в JSON.")
+        L.append(f"«{HIDDEN_CELL}» — {HIDDEN}: за 10 дней до взгляда оценки, t и p незамороженных тестов и описательные "
+                 "числа исходов их семейства не показываются ни здесь, ни в разделе 4, ни в JSON (A9.15).")
     L.append("Единицы: G1, G4, L1, L2 — разница доходности «событие минус контроль» (>0 = отскок/разворот); "
              "G2 — коэффициент при «гамма < 0» в ln RV; G3 — добавка к автокорреляции при гамма < 0; "
              "W1, W2 — доходность за 24 ч на 1σ сигнала. MDE — минимальный эффект, который такая выборка "
@@ -298,17 +304,24 @@ def build_report(res, conf, prices, args, elapsed, now):
     L.append("")
     L.append("## 4. Описательно (без вердикта)")
     dg, dh, dl = (res[f].get("desc") or {} for f in ("gex", "hl", "liq"))
+    hid = conf.get("hidden") or {}
     if dg:
         L.append(f"- GEX, касания реальных уровней по (корзина/тип): {dg.get('touches_by_level', {})}; "
                  f"плацебо-касаний {dg.get('touches_placebo', 0)}")
         g1 = next((t for t in res["gex"]["tests"] if t["id"] == "G1"), {})
-        if g1.get("real_vs0"):
+        if g1.get("hidden_conf"):
+            L.append(f"- GEX стены: «разворот первым» и 1h-доходность касаний — {HIDDEN}")
+        elif g1.get("real_vs0"):
             L.append(f"- GEX стены: «разворот первым» — реальные {C.fmt(g1.get('rev_real'))}, плацебо "
                      f"{C.fmt(g1.get('rev_plac'))}; средняя 1h-доходность реальных касаний против нуля "
                      f"{_est(g1['real_vs0'], 'ret')} (t_day {_t(g1['real_vs0'])})")
         if dg.get("g2_trend_phi") is not None and np.isfinite(dg.get("g2_trend_phi", np.nan)):
             L.append(f"- GEX: связь знака гаммы с «цена ниже 7-дневной средней» (корреляция 0/1 на 4-часовой сетке) "
                      f"{dg['g2_trend_phi']:+.2f}; чем дальше она от нуля, тем меньше G2 говорит о гамме сверх тренда цены (A9.7)")
+        if dg.get("g2_weekend_phi") is not None and np.isfinite(dg.get("g2_weekend_phi", np.nan)):
+            L.append(f"- GEX: связь знака гаммы с выходными (сб/вс UTC, корреляция 0/1 на 4-часовой сетке) "
+                     f"{dg['g2_weekend_phi']:+.2f}; G2 сравнивает гамму внутри одного дня недели (A9.16): чем ближе к ±1, "
+                     "тем меньше G2 может отличить гамму от календаря")
         L.append("- GEX: доля снимков с отрицательной гаммой all/0dte/1dte: "
                  + " / ".join(C.fmt(dg.get(f"share_neg_{b}")) for b in ("all", "0dte", "1dte"))
                  + "; медианное расстояние уровней all от цены (call/put/zero): "
@@ -334,17 +347,24 @@ def build_report(res, conf, prices, args, elapsed, now):
         if nets:
             L.append("- Киты сейчас, нетто/брутто $ млн (первичная популяция): " + "; ".join(nets))
         w1 = next((t for t in res["hl"]["tests"] if t["id"] == "W1"), {})
-        if w1.get("follow_full"):
+        if w1.get("hidden_conf"):
+            L.append(f"- Киты W1 «следовать за потоком при |z| ≥ 1»: {HIDDEN}")
+        elif w1.get("follow_full"):
             L.append(f"- Киты W1 «следовать за потоком при |z| ≥ 1»: средняя 24h-доходность "
                      f"{_est(w1['follow_full'], 'ret')} (n {w1['follow_full'].get('n', 0)}, t_day {_t(w1['follow_full'])})")
     if dl:
         L.append(f"- Ликвидации: каскадов {dl.get('cascades', 0)} {dl.get('cascades_by', {})}; с парой из прошлого "
                  f"(≥ {liq_eval.MATCH_MIN} контроля) {C.fmt(dl.get('matched_share'))}")
         sens = dl.get("sensitivity_all_rows") or {}
-        if sens:
+        if "liq" in hid:                                           # A9.15 (F13): outcome numbers of the family hidden
+            L.append(f"- Чувствительность A3 (все строки по времени получения) и доходности лонг-/шорт-каскадов — {HIDDEN}"
+                     + (f"; каскадов по всем строкам {max(v.get('cascades', 0) for v in sens.values())}" if sens else ""))
+        elif sens:
             L.append("- Чувствительность A3 (все строки по времени получения, как до поправки; без вердикта): "
                      + "; ".join(f"{k} {_est(v, 'ret')} (t_day {_t(v)}, n {v.get('n', 0)})" for k, v in sens.items()))
         for side, nm in (("long", "лонг-каскады"), ("short", "шорт-каскады")):
+            if "liq" in hid:
+                break
             if f"raw_{side}_y1h" in dl:
                 L.append(f"- {nm}: доходность в сторону разворота 15m / 1h / 4h "
                          + " / ".join(f"{_est(dl[f'raw_{side}_{c}'], 'ret')} (t {_t(dl[f'raw_{side}_{c}'])})"
@@ -394,6 +414,11 @@ def build_report(res, conf, prices, args, elapsed, now):
            "вторичный вариант «вход после конца каскада» не реализован",
            "вторичные варианты с альтернативным знаком гаммы ждут данных логгера v2"]
     dev += [w for w in warn if "FLIPPED" in w]
+    for fam, _ in FAMILIES:                                       # A9.17 (F15): looks kept frozen under older rules
+        for dv in (conf["frozen"].get("families", {}).get(fam, {}).get("deviations") or []):
+            dev.append(f"{fam}: взгляд дня {dv.get('look')} посчитан правилами {dv.get('rules')}, код сейчас "
+                       f"{dv.get('current')} — вердикт оставлен замороженным, не пересчитан (A9.17; отмечено "
+                       f"{str(dv.get('noted_at'))[:10]})")
     L += [f"- {d}" for d in dev]
     L.append("")
     L.append("## 8. Что не удалось проверить")
@@ -477,24 +502,44 @@ def _set_final(sm):
     rp = sm.get("replication") or {}
     rep = (rp["verdict"], (rp.get("conf") or {}).get("est")) if "verdict" in rp else None
     v, why, pending = C.final_verdict((sm["verdict"], (sm.get("conf") or {}).get("est")), rep)
-    sm["final"] = {"verdict": v, "why": why, "pending": pending}
+    sm["final"] = {"verdict": v, "why": why, "pending": pending, "look_verdict": sm["verdict"]}   # A9.18: PENDING
     if pending:
         sm["final"]["due"] = rp.get("due")
     return sm
 
 
+def _pre_a9r2(rules):
+    """A9.17 (F15): a look frozen by code before rules A9r2 (no marker, or a label from C.PRE_A9R2_RULES)."""
+    return rules in (None, "") or rules in C.PRE_A9R2_RULES
+
+
 def _supersede(fz, now, warns, fam):
-    """A9.10: looks frozen by code without the current rules marker are not looks under this protocol - keep them under
-    'superseded' (printed, not used) and let the current code recompute every due look on the same cutoffs."""
-    old = {k: lk for k, lk in (fz.get("looks") or {}).items() if lk.get("rules") != C.RULES}
+    """A9.10 / A9.17 (F15): looks frozen by code before A9r2 (no rules marker) are not looks under this protocol - keep
+    them under 'superseded' (printed, not used) and let the current code recompute every due look on the same cutoffs.
+    A look frozen under any OTHER marker than the current one (e.g. A9r2 under A9r3) stays frozen: its verdicts are not
+    recomputed; a warning is printed and the deviation is recorded once in fz['deviations']. Returns True if fz changed."""
+    looks = fz.get("looks") or {}
+    changed = False
+    for k in sorted(looks):
+        r = looks[k].get("rules")
+        if _pre_a9r2(r) or r == C.RULES:
+            continue
+        warns.append(f"{fam}: look day {k} was frozen under rules {r}, current code {C.RULES} - kept frozen, not "
+                     "recomputed (A9.17); recorded under 'Отклонения от предрегистрации'")
+        devs = fz.setdefault("deviations", [])
+        if not any(d.get("look") == k and d.get("rules") == r and d.get("current") == C.RULES for d in devs):
+            devs.append({"look": k, "rules": r, "current": C.RULES, "noted_at": pd.Timestamp(now).isoformat(),
+                         "rule": "A9.17"})
+            changed = True
+    old = {k: lk for k, lk in looks.items() if _pre_a9r2(lk.get("rules"))}
     if not old:
-        return False
+        return changed
     fz.setdefault("superseded", []).append({"moved_at": pd.Timestamp(now).isoformat(), "looks": fz.get("looks", {}),
                                             "tests": fz.get("tests", {}),
                                             "secondary_read": fz.get("secondary_read", [])})
     fz["looks"], fz["tests"], fz["secondary_read"] = {}, {}, []
-    warns.append(f"{fam}: look(s) {', '.join(sorted(old))} were frozen by code without rules {C.RULES} - superseded and "
-                 "recomputed on the same cutoffs (A9.10)")
+    warns.append(f"{fam}: look(s) {', '.join(sorted(old))} were frozen by code before rules A9r2 (no marker) - superseded "
+                 "and recomputed on the same cutoffs (A9.10, A9.17)")
     return True
 
 
@@ -668,15 +713,35 @@ def _jsonable(o):
 
 HIDDEN = "скрыто до взгляда (A9.12)"
 HIDDEN_CELL = "скрыто"
-# A9.12: the CONF numbers, and also those of the full sample and EXP (CONF could be approximated by subtraction)
-CONF_HIDE = ("est", "t", "t_day", "t_week", "p", "p_floor", "placebo_t_mean", "sd")
+# A9.12 / A9.15 (F13): every estimate, t and p of the open tests (all parts and EVERY nested block, e.g. whales 'follow',
+# liquidations 'raw') and of the family's descriptive block (liquidations 'sensitivity_all_rows', 'raw_*'): CONF could be
+# approximated from the full sample, EXP or a side statistic of the same outcomes
+HIDE_KEYS = ("est", "t", "t_day", "t_week", "p", "p_floor", "placebo_t_mean", "sd")
+CONF_HIDE = HIDE_KEYS                                   # name used by A9r2 code and tests
 HIDE_PARTS = ("full", "exp", "conf")
 HIDE_EXTRA = ("real_vs0", "follow_full", "rev_real", "rev_plac", "q_exp")
 
 
+def _strip(o, keys=HIDE_KEYS):
+    """A9.15 (F13): remove `keys` at any depth of nested dicts / lists (in place). Returns the number removed."""
+    n = 0
+    if isinstance(o, dict):
+        for k in keys:
+            if k in o:
+                del o[k]
+                n += 1
+        for v in o.values():
+            n += _strip(v, keys)
+    elif isinstance(o, (list, tuple)):
+        for v in o:
+            n += _strip(v, keys)
+    return n
+
+
 def hide_before_look(res, conf, now, secondary=True):
-    """A9.12 (F12): from day D - 10 after T0 until the look of day D is frozen (D = the family's next look with tests
-    still open), the exploratory pass shows no CONF estimate / t / p of the tests not yet frozen (JSON and report)."""
+    """A9.12 (F12) / A9.15 (F13): from day D - 10 after T0 until the look of day D is frozen (D = the family's next look
+    with tests still open), the exploratory pass shows no estimate / t / p of the tests not yet frozen - at any depth of
+    their dicts - and none in the family's descriptive block (JSON and report)."""
     hidden = {}
     for fam, _ in FAMILIES:
         fz = conf["frozen"].get("families", {}).get(fam)
@@ -693,14 +758,13 @@ def hide_before_look(res, conf, now, secondary=True):
         for t in res[fam].get("tests", []) + res[fam].get("secondary", []):
             if t.get("id") in done or not isinstance(t.get("conf"), dict):
                 continue
-            for part in HIDE_PARTS:
-                for k in CONF_HIDE:
-                    (t.get(part) or {}).pop(k, None)
             for k in HIDE_EXTRA:
                 t.pop(k, None)
+            _strip(t)                                            # A9.15: every part and every nested block
             t["hidden_conf"] = True
             n += 1
-        hidden[fam] = {"look_day": nxt[0], "tests": n}
+        n_desc = _strip(res[fam].get("desc") or {})              # A9.15: e.g. liq sensitivity_all_rows, raw_*
+        hidden[fam] = {"look_day": nxt[0], "tests": n, "desc_keys_removed": n_desc}
     return hidden
 
 

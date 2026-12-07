@@ -398,9 +398,11 @@ def regime_frame(df, px, col, hz, hist=None):
     rv7, ma7 = _week_controls(hist if hist is not None and len(hist) else px, idx)
     with np.errstate(invalid="ignore"):
         below = np.where(np.isfinite(ma7) & np.isfinite(o), (o < ma7).astype(float), np.nan)
+    # A9.16 (F14): UTC day of week of the grid bar, Monday = 0 (1970-01-01 was a Thursday)
+    dow = ((C.ns(idx[g]) // 10 ** 9 // 86400 + 3) % 7).astype(int)
     out = pd.DataFrame({"t": idx[g], "net": net[g], "rv_f": rv_f[g], "rv_b": rv_b[g], "rv_b24": rv_b24[g],
                         "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g], "below7": below[g],
-                        "rv_b7d": rv7[g]})
+                        "rv_b7d": rv7[g], "dow": dow})
     out["neg"] = np.where(np.isfinite(out["net"]), (out["net"] < 0).astype(float), np.nan)
     win = max(int(14 * 288 / hz), 10)
     prev = out["net"].shift(1)
@@ -434,6 +436,8 @@ def _rv_prep(fr, col="neg"):
             rest += [np.log(fr["rv_b7d"].to_numpy(float)), fr["below7"].to_numpy(float)]
     slots = sorted(fr["slot"].unique())[1:]
     rest += [(fr["slot"].to_numpy() == s).astype(float) for s in slots]
+    if "dow" in fr:                            # A9.16 (F14): day-of-week fixed effects (weekly calendar, e.g. expiries)
+        rest += [(fr["dow"].to_numpy() == d).astype(float) for d in sorted(fr["dow"].unique())[1:]]
     rest = np.column_stack(rest)
     rest[~np.isfinite(rest)] = np.nan
     y[~np.isfinite(y)] = np.nan
@@ -494,12 +498,15 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="ne
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= econ_thr
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
     if fit is _rv_prep and res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
-        # amendments A9.7 / A9.8: the RV regression controls past RV over 4 h, 24 h and 7 days and the weekly price trend
-        # (below7); other features of the price path are not controlled
-        res["why"] += ("; A9.8: beyond past RV 4h/24h/7d and the weekly price trend (below7); other price-path features "
-                       "not controlled")
-        res["attribution"] = "gamma sign beyond past RV (4h, 24h, 7d) and the weekly trend, or other price-path features"
+        # amendments A9.7 / A9.8 / A9.16: the RV regression controls past RV over 4 h, 24 h and 7 days, the weekly price
+        # trend (below7) and the day of week; other features of the price path are not controlled
+        res["why"] += ("; A9.8/A9.16: beyond past RV 4h/24h/7d, the weekly price trend (below7) and the day of week; "
+                       "other price-path features not controlled")
+        res["attribution"] = ("gamma sign beyond past RV (4h, 24h, 7d), the weekly trend and the day of week, or other "
+                              "price-path features")
     res["trend_phi"] = _phi(fr["neg"], fr.get("below7"))
+    if "dow" in fr:                            # A9.16: descriptive link of the gamma sign with the weekend (Sat/Sun UTC)
+        res["wkend_phi"] = _phi(fr["neg"], (fr["dow"].to_numpy() >= 5).astype(float))
     res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=stats["full"]["n"],
                mde=C.mde(stats["conf"]["n"], stats["conf"].get("sd", float("nan"))), good_days=good_days)
     return res
@@ -568,7 +575,7 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
                     "n": int(len(df))})
     prim = [("G1", "GEX walls (Deribit BTC, all+0dte+1dte) as S/R: 1h bounce vs placebo levels"),
             ("G4", "Zero gamma (Deribit BTC) as S/R: 1h bounce vs placebo levels"),
-            ("G2", "Negative gamma -> log RV next 4h (controls: past RV, time of day)"),
+            ("G2", "Negative gamma -> log RV next 4h (controls: past RV 4h/24h/7d, weekly trend, time of day, day of week)"),
             ("G3", "Negative gamma -> 1h return autocorrelation (interaction)")]
     if len(df) == 0:
         msg = "insufficient data: folder state/gex is missing or empty"
@@ -626,6 +633,7 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
 
     d = out["desc"]
     d["g2_trend_phi"] = out["tests"][2].get("trend_phi", float("nan"))
+    d["g2_weekend_phi"] = out["tests"][2].get("wkend_phi", float("nan"))
     if len(eb):
         real = eb[eb["kind"] == "real"]
         d["touches_by_level"] = {f"{b}/{t}": int(n) for (b, t), n in real.groupby(["bucket", "typ"]).size().items()}

@@ -1,0 +1,50 @@
+{
+ "live/analysis/common.py": {
+  "file_sha_head": "dd9dc3681a734469cee8fd7a230b338a6ff668d5a55552e7da3ed27031c700d7",
+  "file_sha_now": "97835ac5c5b146b5d3eeb38e2aabf3f5e9cccf5e68aabecedeacb63ab000c945",
+  "changed": [
+   "=PRE_A9R2_RULES",
+   "=RULES",
+   "final_verdict"
+  ],
+  "n_units": 74
+ },
+ "live/analysis/whales_eval.py": {
+  "file_sha_head": "f7de18f2df40b54c8d68864595f6322a0e583f217f0b964b9dd3f766e4f26ac1",
+  "file_sha_now": "f7de18f2df40b54c8d68864595f6322a0e583f217f0b964b9dd3f766e4f26ac1",
+  "changed": [],
+  "n_units": 28
+ },
+ "live/analysis/liq_eval.py": {
+  "file_sha_head": "2f917dbb62163a4055f7ffdcad6b24cf50c26a4920f22f75621e6ced73f830f0",
+  "file_sha_now": "2f917dbb62163a4055f7ffdcad6b24cf50c26a4920f22f75621e6ced73f830f0",
+  "changed": [],
+  "n_units": 50
+ },
+ "live/analysis/gex_eval.py": {
+  "file_sha_head": "4d9506f0af8ed87ed7d115fab86be7c7a3d368dc3fd117ea0c6f496441637ba8",
+  "file_sha_now": "517cb604efd830e0eedfda88cd099a829a09dd530748cbaf256c811adf773083",
+  "changed": [
+   "_rv_prep",
+   "evaluate",
+   "regime_frame",
+   "regime_test"
+  ],
+  "n_units": 41
+ },
+ "live/analysis/run_all.py": {
+  "file_sha_head": "d49cbe66f6904dbb57d6636714902964441988b24dff66b28d3f242eccf846d5",
+  "file_sha_now": "5bf2db8f091046baa1a7cb4aa3ec06858b2f4fbc98807877f0f9f3329dd8d5a9",
+  "changed": [
+   "=CONF_HIDE",
+   "=HIDE_KEYS",
+   "_pre_a9r2",
+   "_set_final",
+   "_strip",
+   "_supersede",
+   "build_report",
+   "hide_before_look"
+  ],
+  "n_units": 42
+ }
+}
