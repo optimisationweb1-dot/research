@@ -8,7 +8,9 @@
 #
 # deploy/tick.py and deploy/sync_reports.py need NONE of these: they run on the system python3.
 
-ccxt>=4.2            # live/tsmom_bot.py, live/crowd_bot.py, live/analysis: BingX public candles (REST)
+ccxt>=4.5.64         # live/tsmom_bot.py, live/crowd_bot.py, live/analysis: BingX public candles (REST);
+                     # deploy/zhao_fetch_history.py names the same minimum (CCXT_MIN): older releases lack
+                     # BingX endpoints of the audit download
 websockets>=10.4     # live/loggers/liq_logger.py, live/whales: public websocket streams
 numpy>=1.22          # live/crowd_bot.py, live/analysis, bt/
 pandas>=2.0          # live/analysis, bt/, strategies/

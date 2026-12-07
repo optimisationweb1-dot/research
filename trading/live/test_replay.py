@@ -385,6 +385,90 @@ def test_reconcile_roundtrip_and_detects_differences(tb, cb):
         shutil.rmtree(d, ignore_errors=True)
 
 
+def _as_server_sync(d, mode, tail_lines=40):
+    """Rewrite the bot files in d the way deploy/sync_reports.py publishes them: state keys sorted
+    alphabetically, bot.log cut to its last lines under a '# tail of' header. Returns (trades, state, log)."""
+    tr, st, lg = (os.path.join(d, x) for x in (f"trades_{mode}.csv", f"state_{mode}.json", "bot.log"))
+    doc = json.load(open(st))
+    with open(st, "w") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+    lines = open(lg).read().splitlines()
+    tail = os.path.join(d, "bot.log.tail.txt")
+    with open(tail, "w") as f:
+        f.write(f"# tail of live/state/bot.log: last {tail_lines} line(s)\n" + "\n".join(lines[-tail_lines:]) + "\n")
+    return tr, st, tail
+
+
+def test_reconcile_accepts_server_sync_copies(tb, cb):
+    """Copies from branch server-sync: the symbol order of the state is lost, the log is only a tail."""
+    all20 = list(R.ALL20)
+    assert RC.bot_order(sorted(all20), all20)[0] == all20 and RC.bot_order(sorted(all20), all20)[1]
+    assert RC.bot_order(["BTC", "ETH"], all20) == (["BTC", "ETH"], None)
+    assert RC.bot_order(["ETH", "BTC"], all20) == (["ETH", "BTC"], None)        # a customised order is kept
+    assert RC.bot_order(["AAA", "BBB"], all20) == (["AAA", "BBB"], None)        # unknown symbols: untouched
+    w = World(tb)
+    w.close()
+    res = R.replay_tsmom("2026-10-01", symbols=("BTC", "ETH", "SOL"), mode="paper", sim=w.sim, keep_state=True, bots=(tb, cb))
+    d = res["state_dir"]
+    try:
+        full_log = os.path.join(d, "bot.log")
+        tr, st, tail = _as_server_sync(d, "paper")
+        assert RC.is_log_tail(tail) and not RC.is_log_tail(full_log)
+        assert "[paper] equity" in open(tail).read() and RC.read_log_start(tail, "paper") == (None, None)
+        assert RC.read_log_start(full_log, "paper")[0] == START + 7 * MIN
+        out = RC.reconcile_tsmom(tr, st, "paper", log_path=tail, sim=World(tb).sim, bots=(tb, cb))
+        assert "server-sync tail" in out["text"] and "launch 2026-10-01 (earliest entry" in out["text"], out["text"]
+        assert len(out["pairs"]) == len(res["journal"]) and not out["missing"] and not out["extra"], out["text"]
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    # 20 symbols on real candles: the 3% cap makes the outcome depend on the symbol order
+    if not os.path.exists(os.path.join(R.CACHE, "1d", "UNI.csv")):
+        return "order check on 20 symbols skipped (no trading/data/bingx cache)"
+    res = R.replay_tsmom("2026-10-01", symbols=tuple(all20), mode="paper", keep_state=True, bots=(tb, cb))
+    d = res["state_dir"]
+    try:
+        tr, st, tail = _as_server_sync(d, "paper")
+        assert list(json.load(open(st))["last_bar"]) != [R.usym(b) for b in all20]
+        out = RC.reconcile_tsmom(tr, st, "paper", start="2026-10-01", log_path=tail, bots=(tb, cb),
+                                 sim=R.build_sim(all20, START, tfs=("1d",), equity=1000.0))
+        assert "symbol order" in out["text"], out["text"]
+        assert len(out["pairs"]) == len(res["journal"]) and not out["missing"] and not out["extra"], out["text"]
+        wrong = RC.reconcile_tsmom(tr, st, "paper", start="2026-10-01", log_path=tail, bots=(tb, cb), symbols=sorted(all20),
+                                   sim=R.build_sim(sorted(all20), START, tfs=("1d",), equity=1000.0))
+        assert wrong["missing"] or wrong["extra"], "alphabetical order gave the same trades: the order check proves nothing"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_reconcile_crowd_counts_add_up(tb, cb):
+    """Crowd journal against the replay: identical -> all matched; another reading of the ratio stamps ->
+    every trade is either matched, missing or extra (nothing disappears from the counts)."""
+    bases, cs, series = _crowd_world()
+    res = R.replay_crowd("2026-10-01", symbols=tuple(bases), sim=R.SimExchange(cs, MARKETS), ratio_series=series,
+                         keep_state=True, bots=(None, cb))
+    d = res["state_dir"]
+    try:
+        tr, st, lg = (os.path.join(d, x) for x in ("trades_crowd_paper.csv", "state_crowd_paper.json", "bot.log"))
+        same = RC.reconcile_crowd(tr, st, log_path=lg, sim=R.SimExchange(cs, MARKETS), ratio_series=series, bots=(None, cb))
+        n = len(res["journal"])
+        assert len(same["pairs"]) == n and not same["missing"] and not same["extra"], same["text"]
+        assert "launch 2026-10-01 00:07 (bot.log)" in same["text"], same["text"]
+        moved = {b: (ts + 15 * MIN, val) for b, (ts, val) in series.items()}       # the bot would read older snapshots
+        out = RC.reconcile_crowd(tr, st, log_path=lg, sim=R.SimExchange(cs, MARKETS), ratio_series=moved, bots=(None, cb))
+        n_rep = len(out["replay"]["journal"])
+        assert out["missing"] and out["extra"], "moving the stamps by 15 min changed no trade: the check proves nothing"
+        assert len(out["pairs"]) + len(out["extra"]) == n and len(out["pairs"]) + len(out["missing"]) == n_rep, out["text"]
+        assert f"missing in journal {len(out['missing'])} | extra in journal {len(out['extra'])}" in out["text"]
+        # the ratio archive lags the bot: a replay that ends earlier must say so and mark the later journal trades
+        cut = {b: (ts[ts < ts[-1] - 20 * DAY], val[ts < ts[-1] - 20 * DAY]) for b, (ts, val) in series.items()}
+        out = RC.reconcile_crowd(tr, st, log_path=lg, sim=R.SimExchange(cs, MARKETS), ratio_series=cut, bots=(None, cb))
+        assert out["late"] and "NOTE the replay ends at" in out["text"], out["text"]
+        assert all(out["actual"][i]["entry_time"] > out["replay"]["end"] for i in out["late"])
+        assert not [i for i in out["extra"] if i not in out["late"]], out["text"]     # nothing else differs
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def test_real_candles_paper_replay_equals_engine(tb, cb):
     """Only with the BingX cache: BTC+ETH paper replay == frozen backtest started flat on the same candles."""
     if not os.path.exists(os.path.join(R.CACHE, "1d", "BTC.csv")):
@@ -791,7 +875,9 @@ REPLAY_TESTS = [test_sim_precision_matches_ccxt, test_forming_candle_hides_the_f
                 test_rerun_same_candle_is_a_noop, test_live_stop_is_matched_on_mark_candles,
                 test_downtime_does_not_double_enter, test_crowd_tick_loop_equals_one_batch_pass,
                 test_ratio_endpoint_emulation, test_api_round_reproduces_recorded_api_values,
-                test_reconcile_roundtrip_and_detects_differences, test_real_candles_paper_replay_equals_engine]
+                test_reconcile_roundtrip_and_detects_differences, test_reconcile_accepts_server_sync_copies,
+                test_reconcile_crowd_counts_add_up,
+                test_real_candles_paper_replay_equals_engine]
 BUG_TESTS = [bug_env_example_values_keep_their_inline_comments, bug_stop_order_rejected_leaves_naked_position,
              bug_entry_timeout_after_fill_doubles_the_position, bug_zero_lot_size_kills_the_run,
              bug_enters_on_top_of_an_unmanaged_position, bug_crowd_first_run_is_refused_by_binance,

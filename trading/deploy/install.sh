@@ -121,11 +121,13 @@ root_warning() {
         say "note: running as root; allowed by ALLOW_ROOT=1 in deploy/server.env"
         return 0
     fi
-    warn "you are root. The scheduler REFUSES to start jobs as root until you choose one of:"
-    say  "    a) recommended - a dedicated unprivileged user:"
-    say  "         sudo adduser --disabled-password --gecos \"\" trader"
-    say  "         sudo -iu trader      # then clone the repository there and run trading/deploy/install.sh"
-    say  "    b) accept the risk on this server only (the file is not in git):"
+    warn "you are root. The scheduler REFUSES to start jobs as root. This is the OWNER's decision"
+    say  "  (deploy/SERVER_RUNBOOK.md, section 0.1):"
+    say  "    a) recommended - a dedicated unprivileged user that cannot read the exchange keys of other bots:"
+    say  "         adduser --disabled-password --gecos \"\" trader"
+    say  "         then clone the repository as that user and run every kit command as:"
+    say  "         su - trader -c 'cd ~/research-trading/trading && bash deploy/install.sh'"
+    say  "    b) not advised - everything as root, next to the keys (server-only file, not in git):"
     say  "         echo \"ALLOW_ROOT=1\" >> \"$SCRIPT_DIR/server.env\""
 }
 
@@ -327,7 +329,7 @@ do_setup() {
     say "  2. Look at the job table:        python3 deploy/tick.py --list"
     say "  3. Try one job by hand:          python3 deploy/tick.py --run gex"
     say "  4. Start the automation:         deploy/install.sh --cron"
-    say "  5. Scheduler's own tests (optional, about a minute):   python3 deploy/test_tick.py"
+    say "  5. Scheduler's own tests (optional, about a minute, never as root):   python3 deploy/test_tick.py"
     root_warning
     return "$SETUP_RC"
 }
@@ -383,9 +385,12 @@ sh_quote() {     # single-quote a string for /bin/sh
 
 cron_line() {
     # cd fails quietly if the repository was moved; nothing is ever written to cron's own output, so cron
-    # never sends mail. % is special in crontab and must be escaped.
+    # never sends mail. The error output of cd and mkdir is CLOSED (2>&-), not sent to /dev/null: the line must
+    # also work on a server where /dev/null is broken for this user (seen in the install rehearsal: with
+    # "2>/dev/null" the shell then refused the whole line and no job ran). % is special in crontab and must be
+    # escaped.
     local line
-    line="* * * * * cd $(sh_quote "$TRADING") 2>/dev/null && mkdir -p live/state/logs 2>/dev/null && $(sh_quote "$SYS_PY") deploy/tick.py >> live/state/logs/cron.out 2>&1"
+    line="* * * * * cd $(sh_quote "$TRADING") 2>&- && mkdir -p live/state/logs 2>&- && $(sh_quote "$SYS_PY") deploy/tick.py >> live/state/logs/cron.out 2>&1"
     printf '%s\n' "${line//%/\\%}"
 }
 
@@ -499,6 +504,11 @@ do_uninstall() {
         sleep 1
         "$SYS_PY" "$TICK" --stop-all --no-hold > /dev/null 2>&1 || rc=1
         say "all jobs stopped"
+        if ! cron_block_present; then
+            say "The crontab block is gone, so no scheduler tick will start them again."
+            say "For about three minutes 'python3 deploy/tick.py --list' still says 'scheduler: alive': it only"
+            say "knows the time of the last tick. Proof that it is stopped: 'crontab -l' and 'deploy/install.sh --status'."
+        fi
     else
         rc=1
     fi

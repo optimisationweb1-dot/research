@@ -16,7 +16,7 @@ How it works
                    same job never overlap. A run that exceeds its timeout is killed.
     daemon job     a long-running process that is kept alive: started when it is not running,
                    restarted with exponential backoff when it keeps dying, restarted when its
-                   definition or one of its watched files changes (git pull), stopped on request.
+                   definition or one of its watched files changes (an update of the code), stopped on request.
 
 Safety (enforced here, not configurable from git)
     * Refuses to start anything as root unless deploy/server.env (server-side, gitignored) says
@@ -1806,7 +1806,7 @@ def cmd_stop(ctx, names, everything=False, hold=True):
         if kind == "daemon" and hold:
             suffix = "; held until: python3 deploy/tick.py --start %s" % name
         elif kind == "daemon" and result != "not running":
-            suffix = " (not held: a scheduler tick will start it again)"
+            suffix = " (not held: the next scheduler tick starts it again, if the crontab line is installed)"
         print("%-14s %s%s" % (name, result, suffix))
         shown += 1
     if everything and not shown:

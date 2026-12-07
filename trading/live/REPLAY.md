@@ -6,23 +6,29 @@
 |---|---|
 | `live/replay.py` | Проигрывает ботов на истории: TSMOM — день за днём, crowd — свеча за свечой. Вызывает настоящие `live.tsmom_bot.run()` и `live.crowd_bot.run()`; подменены только биржа, часы, Telegram и папка состояния. |
 | `live/reconcile.py` | Сравнивает журнал и состояние бота на сервере с replay: лишние и пропущенные сделки, проскальзывание в б.п., комиссии, разница в R. |
-| `live/test_replay.py` | Тесты replay (12) и тесты найденных ошибок (19): каждый падает на текущих ботах и проходит на копии с патчем. |
+| `live/test_replay.py` | Тесты replay и сверки (14) и тесты найденных ошибок (19): каждый из 19 падает на текущих ботах и проходит на копии с патчем. |
 
 Результаты replay за 01.10–07.12.2026 и разбор ошибок ботов: `results/replay_2026Q4.md`.
 
 Команды ниже запускаются из папки `trading/`. На сервере с комплектом `deploy/` это `~/research-trading/trading`, интерпретатор — `.venv/bin/python`. При старой ручной установке — `~/research/trading` и `python3`. Дальше в примерах написано `python3`.
 
+- Запускает их владелец или серверный Claude в обычной сессии. Автономный режим комплекта (уровень 2) их не выполнит: в его списке разрешённых команд этих модулей нет.
+- Журналы бота, запущенного 01.10 вручную, лежат в старой папке (`~/research/trading/live/state/`), журналы комплекта — в `~/research-trading/trading/live/state/`. Сверять нужно каждую папку отдельно.
+- Самый простой путь при работающем комплекте — раздел 2а: сверка в облачной сессии по копиям из ветки `server-sync`, без команд на сервере.
+
 ## 1. Подготовка (один раз)
 
 ```bash
 cd ~/research-trading/trading
-python3 -m live.test_replay        # ~1 мин, сеть не нужна; в конце должно быть ALL OK
-python3 -m live.replay fetch       # свечи BingX и лимиты рынков -> data/bingx/ (в git не попадает)
+python3 -m live.test_replay        # 1–3 мин, сеть не нужна; в конце должно быть ALL OK
+python3 -m live.replay fetch       # ~40 с: свечи BingX и лимиты рынков -> data/bingx/ (в git не попадает)
 ```
 
 - Нужны библиотеки `ccxt`, `pandas`, `numpy`, `pyarrow`. В `.venv` комплекта они уже стоят.
 - `fetch` качает через ccxt дневные свечи 20 монет (last и mark) и 4h-свечи 10 монет. BingX иногда отвечает `100410` (перегрузка) — скрипт сам повторяет запрос.
-- Два теста из 12 используют данные бэктеста (`strategies/`, `bt/`). Они есть в репозитории, скачивать ничего не нужно.
+- Тесты идут на синтетических данных. Кэш бэктеста (`trading/data/klines`, `metrics`) им не нужен: проверено на чистой копии репозитория без папки `data/`. Две проверки на настоящих свечах BingX выполняются, только если `fetch` уже запускался.
+- В обязательный список тестов сервера (`deploy/SERVER_RUNBOOK.md`) `live.test_replay` не входит. Он нужен перед сверкой и после обновления кода ботов.
+- Проверено 07.12.2026 на Python 3.11 с двумя наборами библиотек: pandas 2.0.3 / numpy 1.24.4 / pyarrow 12.0.1 / ccxt 4.5.64 (нижние границы комплекта) и pandas 3.1.2 / numpy 2.4.6 / pyarrow 26.0.1 / ccxt 4.5.96. Синтаксис файлов подходит для Python 3.7 и новее (проверка `vermin`); на Python 3.8–3.10 и 3.12 тесты не запускались.
 
 ## 2. Сверка: что бот сделал и что должен был сделать
 
@@ -33,11 +39,19 @@ python3 -m live.replay fetch       # свечи BingX и лимиты рынко
 python3 -m live.reconcile --trades live/state/trades_live.csv --state live/state/state_live.json --refresh
 # TSMOM, бумага
 python3 -m live.reconcile --trades live/state/trades_paper.csv --state live/state/state_paper.json --refresh
-# crowd, бумага (первый запуск качает архив Binance, несколько минут)
+# crowd, бумага (первый запуск качает архив Binance: около 1000 файлов, 7 минут в тестовой среде)
 python3 -m live.reconcile --trades live/state/trades_crowd_paper.csv --state live/state/state_crowd_paper.json --refresh
 ```
 
 `--refresh` заново скачивает свечи BingX. Без него берётся кэш от прошлого запуска.
+
+Чтобы вывод ушёл в облачную сессию сам, а не через чат, сохраните его в папку отправки комплекта. Задача `sync_reports` заберёт файл при следующем запуске (раз в час) и опубликует в ветке `server-sync` как `server_reports/replay/...`:
+
+```bash
+mkdir -p live/state/outbox/replay
+python3 -m live.reconcile --trades live/state/trades_paper.csv --state live/state/state_paper.json --refresh \
+    > live/state/outbox/replay/reconcile_tsmom_paper.txt
+```
 
 Что скрипт определяет сам и как это поправить:
 
@@ -51,6 +65,7 @@ python3 -m live.reconcile --trades live/state/trades_crowd_paper.csv --state liv
 | Лимит открытого риска, стоп по просадке | 3 и 15 (значения из `.env.example`) | `--max-open-risk`, `--dd-halt` |
 
 - Если дата запуска взята «по самой ранней сделке», а бот в первый день сигналов не нашёл, replay начнётся позже, чем бот. Тогда задайте `--start` вручную.
+- **Первый запуск в комплекте.** Планировщик запускает каждую задачу сразу после `install.sh --cron`, а не в 00:07 UTC. Бот в этот момент входит по текущей цене, replay — по цене открытия того же дня. У сделок первого дня будут большая разница цены входа и другое количество; сигнал и стоп при этом совпадают. Если в этот день сработал лимит 3%, может отличаться и набор сделок. Это ожидаемо и ошибкой не является.
 - Если файла состояния нет, скрипт не знает список монет: задайте `--symbols` и `--start`. Отсутствие файла состояния само по себе означает, что бот ни разу не дошёл до конца прогона.
 - `--csv файл.csv` сохраняет таблицу сделка-к-сделке.
 - `--patched` проигрывает ботов с патчем из `results/replay_bot_patches.diff` во временной копии. После того как патч применён к файлам ботов, эта опция не нужна: replay и так берёт текущие файлы.
@@ -65,7 +80,30 @@ python3 -m live.reconcile --trades live/state/trades_crowd_paper.csv --state liv
 - `wallet: state ... vs replay ...` — разница баланса с разбивкой: цены, пропущенные сделки, остальное (комиссии, funding, пополнения).
 - `NOTE ... symbol(s) were not processed in the last run` — у части монет `last_bar` отстаёт: прогон оборвался посередине. Ищите traceback в `live/state/cron.log` или `live/state/logs/`.
 - `NOTE the replayed bot CRASHED` — в replay бот упал с исключением. Ту же ошибку ищите в логах сервера.
+- Для crowd: `NOTE the replay ends at ...` — архив long/short Binance отстаёт от бота на 1–2 дня, replay кончается раньше журнала. Сделки журнала после этой даты помечены `(after the replay end)` и расхождением не считаются; баланс за эти дни тоже не сравним.
+- Для crowd: сделки сопоставляются по монете, стороне и точному времени входа (бумажные входы стоят на открытии 4h-свечи).
 - Для crowd: если журнал пуст, а replay ждал сделки, ищите в `live/state/bot.log` строки `data error: HTTP Error 400` (ошибка M5 в отчёте).
+
+## 2а. Сверка в облачной сессии по копиям из ветки `server-sync`
+
+Комплект раз в час публикует в ветке `server-sync` копии журналов (`server_reports/journals/trades_*.csv`), состояния (`server_reports/state/state_*.json`) и хвост лога (`server_reports/logs/bot.log.tail.txt`). По ним сверка запускается там, где есть репозиторий и сеть до BingX, без команд на сервере:
+
+```bash
+git fetch origin server-sync
+git worktree add /tmp/server-sync origin/server-sync     # отдельная папка вне репозитория, рабочую ветку не трогает
+SR=/tmp/server-sync/server_reports
+# вместо ГГГГ-ММ-ДД — дата первого запуска бота на сервере (UTC)
+python3 -m live.reconcile --trades $SR/journals/trades_paper.csv --state $SR/state/state_paper.json --start ГГГГ-ММ-ДД --refresh
+python3 -m live.reconcile --trades $SR/journals/trades_crowd_paper.csv --state $SR/state/state_crowd_paper.json --start ГГГГ-ММ-ДД --refresh
+```
+
+Чем копия отличается от файлов на сервере и что с этим делает скрипт:
+
+- В копии состояния ключи отсортированы по алфавиту, порядок обхода монет потерян. А от порядка зависит, кому достаётся лимит 3%. Скрипт подставляет стандартный порядок бота и пишет об этом строку `symbol order: ...`. Если `SYMBOLS` в `live/.env` меняли, задайте `--symbols` в том же порядке.
+- В копии лога только последние 300 строк. Дата запуска и стартовый капитал из неё не читаются: задайте `--start` (дата первого запуска бота на сервере) и, если капитал не 1000, `--equity`.
+- Кэш long/short в состоянии crowd-бота заменён заглушкой. Сверке он не нужен.
+
+Проверено 07.12.2026 на копиях, собранных функциями самого `deploy/sync_reports.py` из журналов replay: TSMOM, бумага, 20 монет — 53 сделки из 53; crowd — 158 из 158. Настоящих данных ветки `server-sync` в тестовой среде не было.
 
 ## 3. Replay без сверки
 
@@ -87,7 +125,7 @@ python3 -m live.replay all                                                  # в
 - `--mode paper` — бумажный режим бота как есть.
 - `--state-out ПАПКА` — сохранить файлы, которые бот написал бы сам: `state_<mode>.json`, `trades_<mode>.csv`, `bot.log`.
 - `--patched` — боты с применённым `results/replay_bot_patches.diff` (во временной копии; файлы ботов не меняются).
-- Для crowd нужен архив long/short ratio Binance. Если `data/metrics/` нет, replay сам скачает нужные дни с data.binance.vision в `data/bingx/metrics/`. Архив отстаёт на 1–2 дня, поэтому crowd-replay заканчивается раньше TSMOM.
+- Для crowd нужен архив long/short ratio Binance. Если `data/metrics/` нет, replay сам скачает нужные дни с data.binance.vision в `data/bingx/metrics/` (около 6 МБ, 7 минут в тестовой среде; повторный запуск — 1,5 минуты). Архив отстаёт на 1–2 дня, поэтому crowd-replay заканчивается раньше TSMOM.
 - `xcheck` и `all` на сервере не запустятся: кэша бэктеста (`trading/data/`) там нет.
 
 ### Метки времени в архиве Binance
@@ -120,10 +158,14 @@ python3 -m live.replay ratio-check        # сравнивает архив и f
 
 ## 5. Патч ботов
 
-`results/replay_bot_patches.diff` — предлагаемые исправления `tsmom_bot.py` и `crowd_bot.py`. К файлам ботов он **не применён**. Порядок:
+`results/replay_bot_patches.diff` — предлагаемые исправления `tsmom_bot.py` и `crowd_bot.py`. К файлам ботов он **не применён**.
+
+- **На сервере с комплектом `deploy/` патч руками не накладывать.** Правка отслеживаемого файла блокирует обновление кода (`sync_reports.py --pull --to` завершается с кодом 8). Патч применяет облачная сессия коммитом в ветку кода; сервер получает его обычным обновлением до указанного коммита.
+- Посмотреть, что изменит патч, можно без правки файлов: опция `--patched` у `live.replay` и `live.reconcile` работает на временной копии.
+- В облачной сессии или при старой ручной установке порядок такой:
 
 ```bash
-cd ~/research-trading
+cd ~/research            # корень репозитория
 patch -p1 --dry-run < trading/results/replay_bot_patches.diff    # проверка, что накладывается
 patch -p1 < trading/results/replay_bot_patches.diff
 cd trading && python3 -m live.test_replay                        # должно быть ALL OK
@@ -133,6 +175,7 @@ python3 -m live.tsmom_bot --check                                # только 
 Что изменится в поведении после патча:
 
 - Боты завершаются с кодом 3, если хотя бы одна монета не обработана из-за ошибки данных. Планировщик `deploy/tick.py` увидит неудачу и повторит запуск. Строку в `live/README.md` про «код 0 при HTTP 451» после патча нужно поправить.
+- Если Binance закрыт для IP сервера (HTTP 451), задача `crowd_paper` после патча будет падать на каждом запуске и через 5 неудач подряд получит пометку `FAILING` в `python3 deploy/tick.py --list`. Это нужный сигнал, а не поломка планировщика.
 - Crowd-бот читает тот же снимок long/short, что и бэктест (на 5 минут свежее, чем сейчас). Старое поведение возвращает `CROWD_RATIO_STAMP_SHIFT_MIN=0` в `live/.env`.
 - Первый прогон crowd-бота делает около 180 запросов к Binance (30 дней истории по 10 монетам), дальше — по одному на монету.
 - Новые ветки боевого режима (повтор стопа, аварийное закрытие, сверка по `fetch_order`) на реальной бирже не проверялись. Первый боевой запуск после патча — снова на 1–2 монетах, с проверкой в интерфейсе BingX, что стоп-ордер стоит.

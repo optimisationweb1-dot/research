@@ -17,10 +17,11 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 
 ## Before you send anything
 
-0. Run `id -un`. If you are root, read `trading/deploy/SERVER_RUNBOOK.md`, section 0.1, before anything
-   else: the owner decides whether the jobs get a dedicated user, and that decides which clone sends the
-   reports. Everything below is done in the clone you send from (as root with a dedicated user: your own
-   clone, the "workbench", as long as the kit is not installed).
+0. Your checkout must be at the commit id the owner brought (`trading/deploy/SERVER_RUNBOOK.md`, section
+   0.2). Run `id -un`. If you are root, read the runbook, section 0.1, before anything else: the owner
+   decides whether the jobs get a dedicated user, and that decides which clone sends the reports.
+   Everything below is done in the clone you send from (as root with a dedicated user: your own clone, the
+   "workbench", as long as the kit is not installed).
 1. Find where secrets live on this server (file PATHS and variable NAMES only; never open a value into
    the conversation). Write the paths of every `.env` / config / key file of the Zhao bot and of any
    other trading process into `trading/deploy/secret_files.local`, one path or glob per line. Add
@@ -50,8 +51,9 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
 - Exchange history is the best source, and each way to get it needs the owner's yes in this session:
   his own CSV export, or a separate read-only key with `trading/deploy/zhao_fetch_history.py`
   (`SERVER_RUNBOOK.md`, section 2, step 3; for him: `trading/deploy/READONLY_KEYS.md`). The bot's own
-  trading key is the last choice, read-only calls only. Without any of them work from the bot's
-  database, journal and logs. If you send both an exchange-history audit and a journal audit, use two
+  trading key is not an option for you: the tool refuses a key that can trade, and you never pass
+  `--allow-trading-key` or `--allow-withdraw-key`. Do not write a download script of your own. Without
+  an export and without a read-only key work from the bot's database, journal and logs. If you send both an exchange-history audit and a journal audit, use two
   outbox folders (`zhao/` and `zhao_journal/`): the second run would overwrite the first.
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
   use `.csv.gz` if it is larger than 5 MB), `zhao/equity.csv` if recoverable. Sanitize: no keys, no
@@ -65,49 +67,20 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
 
 ## Deliverable C: which outbound endpoints answer from this server
 
-HTTP status only, one request each, no keys, no response bodies in the report. Run this from any
-directory (Python standard library only) and paste its output into the inventory:
+HTTP status only, one request per host, no keys. The program is part of the kit (Python standard library
+only; it prints the host and the HTTP status or the class of the error, never a body or a header; its exit
+code is always 0). Run it from `trading/` and paste its output into the inventory:
 
 ```bash
-python3 - <<'EOF'
-import json, time, urllib.error, urllib.request
-CHECKS = [
-    ("BingX",                 "https://open-api.bingx.com/openApi/swap/v2/server/time", None),
-    ("Bitunix",               "https://fapi.bitunix.com/api/v1/futures/market/tickers?symbols=BTCUSDT", None),
-    ("Binance fapi",          "https://fapi.binance.com/fapi/v1/time", None),
-    ("Binance fapi L/S ratio", "https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=1", None),
-    ("Bybit",                 "https://api.bybit.com/v5/market/time", None),
-    ("OKX",                   "https://www.okx.com/api/v5/public/time", None),
-    ("Deribit",               "https://www.deribit.com/api/v2/public/get_time", None),
-    ("Hyperliquid",           "https://api.hyperliquid.xyz/info", {"type": "meta"}),
-    ("CBOE delayed quotes",   "https://cdn.cboe.com/api/global/delayed_quotes/options/IBIT.json", None),
-    ("Telegram API",          "https://api.telegram.org/", None),
-    ("GitHub API",            "https://api.github.com/zen", None),
-    ("GitHub",                "https://github.com/", None),
-]
-print("%-24s %-8s %s" % ("endpoint", "status", "seconds"))
-for name, url, body in CHECKS:
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={"User-Agent": "endpoint-check/1 (python-urllib)",
-                                                          "Content-Type": "application/json"})
-    t = time.time()
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:      # the body is not read
-            status = str(r.status)
-    except urllib.error.HTTPError as e:
-        status = str(e.code)
-    except Exception as e:
-        status = e.__class__.__name__
-    print("%-24s %-8s %.1f" % (name, status, time.time() - t))
-EOF
+python3 deploy/endpoint_check.py
 ```
 
-How to read it: `200` = reachable. Any other number = the host answers but refuses (`403` / `451` from
-Binance or Bybit means a geo-block of this server's location). A word instead of a number
-(`URLError`, `timeout`) = no answer at all. Report what you see and do not try to get around a block
-(no VPN, no proxy). For Telegram any number (200, 302, 404) means "reachable"; do not call it with a
-bot token for this check. The whole script takes a few seconds; a blocked REST endpoint does not always
-mean that the websocket stream of the same exchange is blocked (`live.whales.monitor --check`, after the
+How to read it: `200` = reachable. Any other number = the host answers but refuses or redirects (`403` /
+`451` from Binance or Bybit means a geo-block of this server's location). A word instead of a number
+(`URLError`, `gaierror`, `Timeout`) = no answer at all. Report what you see and do not try to get around a
+block (no VPN, no proxy). For Telegram any number (200, 302, 404) means "reachable"; do not call it with a
+bot token for this check. The whole run takes a few seconds; a blocked REST endpoint does not always mean
+that the websocket stream of the same exchange is blocked (`live.whales.monitor --check`, after the
 installation, tests the streams).
 
 ## Deliverable D: the reply

@@ -39,8 +39,9 @@ Exit codes: 0 done (gaps, if any, are listed in fetch_report.md), 1 failed, 2 wr
 HTTP 403, failed TLS certificate check or call budget in the middle of a run; the files hold what was fetched
 until then).
 
-Python 3.8+. ccxt is needed for Bybit and BingX (tests pass with ccxt 4.5.64, the last release for Python 3.8,
-and 4.5.96; ccxt 4.2.100 is too old for BingX: the tool then stops with "upgrade ccxt"). Bitunix uses the
+Python 3.8+. Bybit and BingX are read through ccxt 4.5.64 or newer (CCXT_MIN below; 4.5.64 is the last release
+for Python 3.8 and the oldest one the tests ran with, they also pass with 4.5.96; with an older ccxt, for
+example 4.2.100, BingX endpoints are missing and the tool stops with "upgrade ccxt"). Bitunix uses the
 standard library only. Not tested against real accounts: the cloud sandbox has no keys. See fetch_report.md
 for what a run covered.
 Research tool, not financial advice.
@@ -286,6 +287,9 @@ LOOKBACK_DAYS = {
 # =====================================================================================================
 # Errors
 # =====================================================================================================
+CCXT_MIN = "4.5.64"                  # the one minimum this file names; deploy/requirements.txt asks for the same
+
+
 class GuardViolation(RuntimeError):
     """A request that is not on the read-only allowlist. Raised before any network I/O."""
 
@@ -315,6 +319,16 @@ TLS_HELP = ("the TLS certificate of the exchange could not be verified, so nothi
             "Something between this server and the exchange answers in its place (a proxy, a TLS-inspecting "
             "firewall) or the CA bundle of this Python is outdated (python3 -m pip install -U certifi). This tool "
             "never switches the certificate check off and does not retry.")
+
+
+HTTP403_HELP = ("HTTP 403: the exchange (or a proxy on the way) REFUSES this server. Usually a geo-block of the "
+                "server's location or an IP ban. Reported at once, not retried: wait 10 minutes before another try, "
+                "no VPN and no other proxy. Tell the owner.")
+
+
+def _refused_403(text):
+    """A 403 that never became an HTTP response of the exchange: the CONNECT request to a proxy was refused."""
+    return re.search(r"(?i)tunnel connection failed: 403|\b403 forbidden\b", text or "") is not None
 
 
 def _cert_failure(e):
@@ -355,6 +369,7 @@ _AUTH_RE = re.compile(r"(?i)((?:proxy-)?authorization[\"']?\s*[:=]\s*[\"']?)(?!\
                       r"[^\s\"',;}\]]+")
 _LONG_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_\-+=])[A-Za-z0-9_\-+=]{32,}(?![A-Za-z0-9_\-+=])")
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_WORD_RE = re.compile(r"[A-Za-z0-9_\-+=/%]{12,}")
 
 
 class Scrubber(object):
@@ -378,6 +393,62 @@ class Scrubber(object):
                 self._values.append(f)
         self._values.sort(key=len, reverse=True)
 
+    WINDOW = 12                          # a run of this many characters of a credential counts as the credential
+
+    def _field_index(self):
+        """(set of lower-case WINDOW-grams of every long form, list of the short forms); cached per value list."""
+        key = tuple(self._values)
+        if getattr(self, "_index_key", None) != key:
+            grams, short = set(), []
+            for v in self._values:
+                if len(v) >= self.WINDOW:
+                    low = v.lower()
+                    grams.update(low[i:i + self.WINDOW] for i in range(len(low) - self.WINDOW + 1))
+                elif len(v) >= 6:
+                    short.append(v)
+            self._index_key, self._index = key, (grams, short)
+        return self._index
+
+    def holds_secret(self, field):
+        """True when a data field of an exchange answer contains the key, the secret or the passphrase of this
+        run: as is, in another letter case, cut (any 12 characters in a row), URL-encoded, base64 or hex."""
+        if field is None or isinstance(field, (bool, int, float)):
+            return False
+        s = field if isinstance(field, str) else str(field)
+        if len(s) < 6 or not self._values:
+            return False
+        grams, short = self._field_index()
+        for v in short:
+            if v in s:
+                return True
+        if grams and len(s) >= self.WINDOW:
+            low = s.lower()
+            for i in range(len(low) - self.WINDOW + 1):
+                if low[i:i + self.WINDOW] in grams:
+                    return True
+        return False
+
+    def clean_field(self, field):
+        """The field, or an empty string (counted) when it holds a credential of this run."""
+        if self.holds_secret(field):
+            self.blanked = getattr(self, "blanked", 0) + 1
+            return ""
+        return field
+
+    def clean_tree(self, node):
+        """The same for a JSON document: every text leaf and every name of a mapping."""
+        if isinstance(node, dict):
+            out = type(node)()
+            for k, v in node.items():
+                k2 = self.clean_field(k) if isinstance(k, str) else k
+                out[k2 if k2 != "" or k == "" else "removed_%d" % len(out)] = self.clean_tree(v)
+            return out
+        if isinstance(node, (list, tuple)):
+            return [self.clean_tree(v) for v in node]
+        if isinstance(node, str):
+            return self.clean_field(node)
+        return node
+
     def scrub(self, text, limit=2000, strict=False):
         s = text if isinstance(text, str) else str(text)
         for v in self._values:
@@ -387,6 +458,8 @@ class Scrubber(object):
         s = _AUTH_RE.sub(lambda m: m.group(1) + "[removed]", s)
         s = _KV_RE.sub(lambda m: m.group(1) + "[removed]", s)
         if strict:                       # text that came from outside (exception, exchange message)
+            s = _WORD_RE.sub(lambda m: "[REDACTED]" if self.holds_secret(m.group(0)) or self.holds_secret(m.group(0)[::-1])
+                             else m.group(0), s)             # the key in another letter case, cut or backwards
             s = _LONG_TOKEN_RE.sub("[token]", s)
             s = _CTRL_RE.sub(" ", s)
             s = re.sub(r"\s+", " ", s).strip()
@@ -400,8 +473,16 @@ SCRUB = Scrubber()
 
 def say(msg, err=False):
     stream = sys.stderr if err else sys.stdout
-    stream.write(SCRUB.scrub(msg, limit=20000) + "\n")
-    stream.flush()
+    try:
+        stream.write(SCRUB.scrub(msg, limit=20000) + "\n")
+        stream.flush()
+    except BrokenPipeError:              # `... | head`: the reader is gone; the run goes on without its output
+        try:
+            null = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(null, stream.fileno())
+            os.close(null)
+        except (OSError, ValueError, AttributeError):
+            pass
 
 
 def harden_process():
@@ -426,6 +507,14 @@ def harden_process():
 
 
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def _shell_quote(text):
+    """A path as it can be pasted after `chmod 600 ` (control characters never reach the terminal)."""
+    text = _CTRL_RE.sub("?", str(text))
+    if re.match(r"^[A-Za-z0-9_@%+=:,./~-]+$", text):
+        return text
+    return "'" + text.replace("'", "'\\''") + "'"
 
 
 def parse_env_text(text):
@@ -463,13 +552,18 @@ def load_creds_from_file(path, key_var, secret_var, pass_var=None):
     p = os.path.expanduser(path)
     try:
         st = os.stat(p)
+    except OSError as e:
+        raise UsageError("cannot read the env file given with --env-file (%s)" % (e.strerror or "error"))
+    if st.st_mode & 0o077:               # like ssh with a private key: refused before a single byte is read
+        raise UsageError("the env file given with --env-file can be read or changed by other users of this server "
+                         "(mode %03o). A key file must be private. Nothing was read. Fix it and run again:  "
+                         "chmod 600 %s" % (st.st_mode & 0o777, _shell_quote(path)))
+    try:
         with io.open(p, "r", encoding="utf-8", errors="replace") as f:
             text = f.read(1 << 20)
     except OSError as e:
         raise UsageError("cannot read the env file given with --env-file (%s)" % (e.strerror or "error"))
     warnings = []
-    if st.st_mode & 0o077:
-        warnings.append("the env file is readable by other users of this server: run  chmod 600 <file>")
     real = os.path.realpath(p)
     if _inside(real, os.path.realpath(os.path.join(STATE_ROOT, "outbox"))):
         raise UsageError("the env file lies inside the outbox, which is published. Move it out (e.g. ~/.zhao_audit.env).")
@@ -646,7 +740,10 @@ class HttpGuard(object):
                 raise GuardViolation("self-test: everything is denied")
             if re.search(r"[\x00-\x20\x7f\\]", u):
                 raise GuardViolation("malformed URL")
-            parts = urlsplit(u)
+            try:
+                parts = urlsplit(u)
+            except ValueError:               # e.g. a broken IPv6 bracket: a refusal like any other, not a crash
+                raise GuardViolation("malformed URL")
             if parts.scheme != "https":
                 raise GuardViolation("only https is allowed")
             if "@" in parts.netloc:
@@ -703,9 +800,9 @@ def _import_ccxt():
         from requests.adapters import BaseAdapter
     except Exception:
         raise UsageError(
-            "the Python package 'ccxt' is not importable, and Bybit / BingX are read through it. Use the project's "
-            "virtual environment (trading/.venv/bin/python, created by deploy/install.sh) or install it there with: "
-            "python3 -m pip install 'ccxt>=4.2'. Bitunix works without ccxt.")
+            "the Python package 'ccxt' is not importable, and Bybit / BingX are read through it (ccxt %s or newer). "
+            "Run this tool with the project's virtual environment: .venv/bin/python deploy/zhao_fetch_history.py ... "
+            "(deploy/install.sh creates it and installs ccxt there). Bitunix works without ccxt." % CCXT_MIN)
     return ccxt, requests, BaseAdapter
 
 
@@ -879,8 +976,8 @@ class CcxtSession(object):
             raise GuardViolation("GET %s is not on the read-only allowlist of %s" % (str(path)[:120], self.exchange))
         fn = getattr(self.ex, ent["ccxt"], None)
         if not callable(fn):
-            raise ApiError("unsupported", "ccxt %s has no method for GET %s; upgrade ccxt in the venv"
-                           % (self.version, path), path)
+            raise ApiError("unsupported", "ccxt %s has no method for GET %s; upgrade ccxt in the venv (this tool "
+                           "needs ccxt %s or newer)" % (self.version, path, CCXT_MIN), path)
         params = dict(params or {})
         if self.exchange == "bingx" and ent["auth"]:
             params.setdefault("recvWindow", 10000)
@@ -907,7 +1004,7 @@ class CcxtSession(object):
             return ApiError("tls", TLS_HELP, path)
         names = set(c.__name__ for c in type(e).__mro__)
         raw = str(e)
-        if self._last_status == 403:
+        if self._last_status == 403 or _refused_403(raw):
             kind = "http403"
         elif self._last_status == 429:
             kind = "rate_limit"
@@ -927,7 +1024,7 @@ class CcxtSession(object):
             kind = "exchange"
         msg = SCRUB.scrub(raw, limit=300, strict=True)
         if kind == "http403":
-            msg += " | HTTP 403 usually means a geo-block or an IP rate ban: do not retry for 10 minutes, no VPN."
+            return ApiError(kind, "%s | answer of the library: %s (%s)" % (HTTP403_HELP, msg, type(e).__name__), path)
         return ApiError(kind, "%s (%s)" % (msg, type(e).__name__), path)
 
     def set_clock_skew(self, skew_ms):
@@ -1020,6 +1117,8 @@ class BitunixSession(object):
             except Exception as e:                           # urllib: the text may hold the URL
                 if _cert_failure(e):
                     err = ApiError("tls", TLS_HELP, checked)
+                elif _refused_403(str(e)):
+                    err = ApiError("http403", HTTP403_HELP, checked)
                 else:
                     kind = "timeout" if "timed out" in str(e).lower() else "network"
                     err = ApiError(kind, "%s (%s)" % (SCRUB.scrub(str(e), limit=300, strict=True), type(e).__name__), checked)
@@ -1035,7 +1134,7 @@ class BitunixSession(object):
     def _parse(status, body, path):
         text = body.decode("utf-8", "replace") if isinstance(body, (bytes, bytearray)) else str(body or "")
         if status == 403:
-            return None, ApiError("http403", "HTTP 403 (geo-block or IP ban: do not retry for 10 minutes, no VPN)", path)
+            return None, ApiError("http403", HTTP403_HELP, path)
         if status == 429:
             return None, ApiError("rate_limit", "HTTP 429", path)
         if status >= 500:
@@ -2247,7 +2346,8 @@ def csv_bytes(header, rows):
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(header)
     for r in sorted(rows, key=lambda r: [str(c) for c in r[:3]]):
-        w.writerow(["" if c is None else c for c in r])
+        # an exchange answer must never carry the key of this run into the outbox: such a field is written empty
+        w.writerow(["" if c is None else SCRUB.clean_field(c) for c in r])
     return buf.getvalue().encode("utf-8")
 
 
@@ -2333,6 +2433,13 @@ def build_report(run, args, guard, session, key_info, key_msgs, written, clock_n
              "amounts only (do not add the two files together: the same money appears in both).")
     L.append("- Not written: addresses, transaction ids, account ids, raw order / trade / position ids, wallet balances "
              "(only the total equity, rounded unless --exact-equity).")
+    blanked = int(getattr(run, "blanked", 0))
+    L.append("- data fields written empty because they contained the API key, secret or passphrase of this run "
+             "(as is, in another letter case, cut, URL-encoded, base64 or hex): %d" % blanked)
+    if blanked:
+        L.append("- **SECURITY**: an exchange does not send a key back as data. %d field(s) did hold it and were "
+                 "blanked before writing. Tell the owner, delete this key on the exchange after the audit, and report "
+                 "this line to the cloud session." % blanked)
     for n in run.notes:
         L.append("- " + n)
     L.append("")
@@ -2352,6 +2459,7 @@ def build_report(run, args, guard, session, key_info, key_msgs, written, clock_n
 def write_outputs(run, args, guard, session, key_info, key_msgs, clock_note):
     out_dir = os.path.join(STATE_ROOT, "outbox", args.out_name)
     written = []
+    SCRUB.blanked = 0                    # fields written empty because they held a credential of this run
     write_csv(out_dir, "fills.csv", FILLS_HEADER, run.fills, written)
     write_csv(out_dir, "funding.csv", FUNDING_HEADER, run.funding, written)
     write_csv(out_dir, "cashflows.csv", CASHFLOW_HEADER, run.cashflows, written)
@@ -2368,6 +2476,7 @@ def write_outputs(run, args, guard, session, key_info, key_msgs, clock_note):
         ("equity_note", run.equity_note),
         ("positions_complete", run.snapshot_ok["positions"]), ("open_orders_complete", run.snapshot_ok["open_orders"]),
         ("positions", run.positions), ("open_orders", run.open_orders)])
+    snap = SCRUB.clean_tree(snap)
     write_bytes(os.path.join(out_dir, "positions_snapshot.json"), (json.dumps(snap, indent=1) + "\n").encode("utf-8"))
     written.append(("positions_snapshot.json", None))
     ft = OrderedDict([("exchange", run.exchange), ("taken_utc", iso(run.taken))])
@@ -2376,11 +2485,17 @@ def write_outputs(run, args, guard, session, key_info, key_msgs, clock_note):
     ft.setdefault("taker", None)
     ft["observed_from_fills"] = observed_fee_rates(run.fills)
     ft["note"] = "rates are fractions of the notional per side (0.0005 = 5 bps)"
+    ft = SCRUB.clean_tree(ft)
     write_bytes(os.path.join(out_dir, "fee_tier.json"), (json.dumps(ft, indent=1) + "\n").encode("utf-8"))
     written.append(("fee_tier.json", None))
+    run.blanked = int(getattr(SCRUB, "blanked", 0))
     report = build_report(run, args, guard, session, key_info, key_msgs, written + [("fetch_report.md", None)], clock_note)
     write_bytes(os.path.join(out_dir, "fetch_report.md"), SCRUB.scrub(report, limit=10 ** 7).encode("utf-8"))
     written.append(("fetch_report.md", None))
+    if run.blanked:
+        say("WARNING: %d data field(s) of the exchange's answers contained the key or secret of this run and were "
+            "written EMPTY (see fetch_report.md). An exchange does not send a key back as data: tell the owner."
+            % run.blanked, err=True)
     return out_dir, written
 
 

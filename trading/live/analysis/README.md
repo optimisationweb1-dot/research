@@ -5,7 +5,8 @@
 
 ## Коротко: что сделать на сервере
 Отдельно ставить ничего не нужно. Логгеры, анализ и отправка отчётов входят в общий набор и ставятся одной
-процедурой — `trading/deploy/SERVER_RUNBOOK.md`:
+процедурой — `trading/deploy/SERVER_RUNBOOK.md`. Команды выполняются под обычным пользователем набора, не под
+root, в клоне той версии кода, номер которой владелец принёс из чата с облачным Claude (ранбук, раздел 0.2):
 ```bash
 cd ~/research-trading/trading
 bash deploy/install.sh            # venv в trading/.venv, библиотеки, live/.env, самопроверка; sudo не нужен
@@ -33,6 +34,10 @@ python3 deploy/tick.py --list     # таблица задач
   `python3 deploy/tick.py --restart liq_logger`.
 - Изменить период или выключить задачу только на этом сервере: строка в `deploy/jobs.local.conf`
   (например, `hl_whales enabled=no`), затем `python3 deploy/tick.py --check-config`.
+- Обновление кода: только `python3 deploy/sync_reports.py --pull --to <номер версии от владельца>`, затем
+  `python3 deploy/tick.py --restart liq_logger`; `git pull` на сервере не выполняется (ранбук, раздел 5).
+- Логгеру ликвидаций нужен Python 3.9 или новее (`python3 --version`); остальным задачам хватает 3.8.
+- `pip install` вручную не нужен и `live/.env` вручную не создаётся: всё делает `deploy/install.sh`.
 - Сжатие файлов прошлых месяцев уже включено в `deploy/config.env` (`GEX_GZIP_PAST_MONTHS=1`,
   `HL_GZIP_PAST_MONTHS=1`).
 

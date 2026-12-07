@@ -17,6 +17,7 @@ They cannot prove that a real exchange answers like the docs say.
 """
 from __future__ import print_function
 
+import base64
 import contextlib
 import csv
 import hashlib
@@ -25,6 +26,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import stat
@@ -625,6 +627,17 @@ class GuardPolicyTest(unittest.TestCase):
         with self.assertRaises(z.GuardViolation):
             z.HttpGuard("bybit", "api.bybit.com.evil.example")
         self.assertEqual(z.HttpGuard("bybit", "api.bytick.com").host, "api.bytick.com")
+
+    def test_a_url_that_python_cannot_split_is_a_refusal_not_a_crash(self):
+        for ex, spec in z.SPECS.items():
+            g = z.HttpGuard(ex)
+            path = list(spec["get"])[1]
+            for url in ("https://[::1]%s%s" % (g.host, path), "https://[%s%s" % (g.host, path), "https://%s]%s" % (g.host, path),
+                        "https://[v1.x]%s" % path):
+                before = g.blocked
+                with self.assertRaises(z.GuardViolation, msg=url):          # was: ValueError from urlsplit
+                    g.check("GET", url)
+                self.assertEqual(g.blocked, before + 1)
 
     def test_call_budget(self):
         g = z.HttpGuard("bitunix", max_calls=2)
@@ -1400,9 +1413,15 @@ class SecretTest(Base):
     def test_env_file_rules(self):
         creds, warns = z.load_creds_from_file(self.env, "ZHAO_AUDIT_KEY", "ZHAO_AUDIT_SECRET")
         self.assertEqual((creds.key, creds.secret, warns), (KEY, SECRET, []))
-        os.chmod(self.env, 0o644)
-        creds, warns = z.load_creds_from_file(self.env, "ZHAO_AUDIT_KEY", "ZHAO_AUDIT_SECRET")
-        self.assertIn("chmod 600", warns[0])
+        for mode in (0o644, 0o640, 0o604, 0o660, 0o620):                # group or others can read or write it
+            os.chmod(self.env, mode)
+            with self.assertRaises(z.UsageError) as cm:
+                z.load_creds_from_file(self.env, "ZHAO_AUDIT_KEY", "ZHAO_AUDIT_SECRET")
+            self.assertIn("chmod 600 %s" % self.env, str(cm.exception))
+            self.assertIn("mode %03o" % mode, str(cm.exception))
+        os.chmod(self.env, 0o400)
+        self.assertEqual(z.load_creds_from_file(self.env, "ZHAO_AUDIT_KEY", "ZHAO_AUDIT_SECRET")[1], [])
+        os.chmod(self.env, 0o600)
         inside = os.path.join(self.state, "outbox", "zhao", "keys.env")
         os.makedirs(os.path.dirname(inside))
         shutil.copy(self.env, inside)
@@ -1609,6 +1628,138 @@ class WriteBoundaryTest(Base):
         import gzip
         with gzip.open(os.path.join(self.outdir(), "fills.csv.gz"), "rt") as f:
             self.assertEqual(f.readline().strip().split(","), z.FILLS_HEADER)
+
+
+class ReviewFollowUpTest(Base):
+    """Security review L6, L7 and rehearsal F23, F24 (kit integration, 2026-12-07)."""
+
+    def hostile_bitunix(self):
+        """An 'exchange' that sends the key and the secret of the caller back as data, in several spellings."""
+        world = BitunixWorld()
+        cut = SECRET.lower()[:32]
+        for i, t in enumerate(world.trades):
+            if i % 5 == 0:
+                t.update({"symbol": KEY, "side": cut, "roleType": SECRET.upper(), "orderType": base64.b64encode(KEY.encode()).decode(),
+                          "tradeId": "%s-%d" % (KEY, i), "orderId": "%s-%d" % (SECRET, i)})
+        for i, p in enumerate(world.positions):
+            if i % 7 == 0:
+                p.update({"symbol": "x" + KEY[3:20] + "y", "side": KEY.encode().hex(), "marginCoin": quote(SECRET, safe=""),
+                          "positionId": "%s-%d" % (KEY, i)})
+        return world
+
+    def test_a_key_that_the_exchange_echoes_as_data_is_never_written(self):
+        self.install(self.hostile_bitunix())
+        code, out, err = self.run_main(["--exchange", "bitunix", "--days", "20", "--allow-unverified-key"] + self.key_args())
+        self.assertEqual(code, 0, out + err)
+        everything = (self.all_file_text() + out + err)
+        low = everything.lower()
+        for label, needle in (("the key", KEY), ("the secret", SECRET)):
+            for form in (needle, needle.lower(), needle.upper(), base64.b64encode(needle.encode()).decode(),
+                         needle.encode().hex(), quote(needle, safe="")):
+                self.assertNotIn(form.lower(), low, "%s reached a file or the screen" % label)
+            for i in range(0, len(needle) - 12):                              # no 12 characters in a row either
+                self.assertNotIn(needle.lower()[i:i + 12], low, "a piece of %s reached a file or the screen" % label)
+        report = self.text("fetch_report.md")
+        m = re.search(r"data fields written empty because they contained the API key.*: (\d+)", report)
+        self.assertTrue(m and int(m.group(1)) > 0, report[-1500:])
+        self.assertIn("**SECURITY**", report)
+        self.assertIn("written EMPTY", err)
+        head, rows = self.read_csv("fills.csv")                               # the other rows are untouched
+        self.assertEqual(len(rows), 230)
+        self.assertTrue(any(r[head.index("symbol")] == "" for r in rows))
+        self.assertTrue(any(r[head.index("symbol")] in ("BTCUSDT", "ETHUSDT") for r in rows))
+
+    def test_an_honest_exchange_gives_a_zero_count_and_no_warning(self):
+        self.install(BitunixWorld())
+        code, out, err = self.run_main(["--exchange", "bitunix", "--days", "20", "--allow-unverified-key"] + self.key_args())
+        self.assertEqual(code, 0, out + err)
+        self.assertRegex(self.text("fetch_report.md"), r"data fields written empty because they contained the API key.*: 0\n")
+        self.assertNotIn("SECURITY", self.text("fetch_report.md"))
+        self.assertNotIn("written EMPTY", out + err)
+
+    def test_which_fields_count_as_holding_the_key(self):
+        sc = z.Scrubber()
+        for v in (KEY, SECRET, "Tr4de!26"):                                   # the third: a short passphrase
+            sc.add(v)
+        hold = [KEY, "id=" + KEY + ";", KEY.lower(), SECRET.upper(), SECRET[:32], SECRET.lower()[:32], KEY[5:17],
+                quote(SECRET, safe=""), base64.b64encode(KEY.encode()).decode(), SECRET.encode().hex(),
+                SECRET.encode().hex().upper()[4:40], "pp Tr4de!26 end"]
+        for field in hold:
+            self.assertTrue(sc.holds_secret(field), field[:6])
+            self.assertEqual(sc.clean_field(field), "")
+        self.assertEqual(sc.blanked, len(hold))
+        free = ["BTCUSDT", "0.01", 60000, 60000.5, None, True, "2026-12-07T06:00:00Z", "taker", "MARKET", "",
+                hashlib.sha256(b"an order id").hexdigest()[:24], KEY[:11], "tr4de!26", "LONG", "-1.1"]
+        for field in free:
+            self.assertFalse(sc.holds_secret(field), repr(field))
+            self.assertEqual(sc.clean_field(field), field)
+        self.assertEqual(sc.blanked, len(hold))
+        doc = sc.clean_tree({"positions": [{"symbol": KEY, "qty": "1"}, {"symbol": "BTCUSDT", KEY: "as a name"}], "n": 3})
+        self.assertEqual(doc["positions"][0], {"symbol": "", "qty": "1"})
+        self.assertNotIn(KEY, json.dumps(doc))
+        self.assertEqual(doc["n"], 3)
+        self.assertFalse(z.Scrubber().holds_secret(KEY), "no credential loaded: nothing to compare with")
+        # a message of the exchange that repeats the key in capitals, backwards or cut: not printed either
+        msg = sc.scrub("invalid api key %s / %s / %s, see docs" % (KEY.upper(), KEY[::-1], SECRET.lower()[:27]), strict=True)
+        self.assertEqual(msg, "invalid api key [REDACTED] / [REDACTED] / [REDACTED], see docs")
+        self.assertEqual(sc.scrub("symbol BTCUSDT not found, order 1234567890123456", strict=True),
+                         "symbol BTCUSDT not found, order 1234567890123456")
+
+    def test_an_env_file_that_others_can_read_stops_the_run_with_the_fix(self):
+        self.install(BitunixWorld())
+        os.chmod(self.env, 0o644)
+        for mode in (["--check-key"], []):
+            code, out, err = self.run_main(["--exchange", "bitunix", "--allow-unverified-key"] + mode + self.key_args())
+            self.assertEqual(code, 2, out + err)
+            self.assertIn("ERROR:", err)
+            self.assertIn("chmod 600 %s" % self.env, err)
+            self.assertIn("Nothing was read", err)
+        self.assertEqual(self.rec.requests, [], "no request may be made with a key file that others can read")
+        self.assertFalse(os.path.exists(self.outdir()))
+        self.assertEqual(z._shell_quote("/home/trader/my keys/a'b.env"), "'/home/trader/my keys/a'\\''b.env'")
+        self.assertEqual(z._shell_quote("~/.zhao_audit.env"), "~/.zhao_audit.env")
+
+    def test_one_minimum_ccxt_version_everywhere(self):
+        self.assertRegex(z.CCXT_MIN, r"^\d+\.\d+\.\d+$")
+        self.assertIn("ccxt %s or newer" % z.CCXT_MIN, z.__doc__)
+        with io.open(os.path.join(HERE, "requirements.txt"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"(?m)^ccxt>=%s\b" % re.escape(z.CCXT_MIN))
+        with mock.patch.dict(sys.modules, {"ccxt": None}):
+            code, out, err = self.run_main(["--exchange", "bybit", "--public-check"])
+        self.assertEqual(code, 2)
+        self.assertIn("ccxt %s or newer" % z.CCXT_MIN, err)
+        self.assertIn(".venv/bin/python deploy/zhao_fetch_history.py", err)
+        self.assertNotIn("pip install", err)                                  # the runbook: never pip by hand on the server
+        versions = set(re.findall(r"ccxt\s*(?:>=\s*)?(\d+\.\d+(?:\.\d+)?)", z.__doc__ + err)) - set(["4.5.96", "4.2.100"])
+        self.assertEqual(versions, set([z.CCXT_MIN]))
+
+    def test_a_403_from_a_proxy_tunnel_is_reported_at_once_as_a_refusal(self):
+        self.install(BitunixWorld())
+        tunnel = "HTTPSConnectionPool(host='x', port=443): Max retries exceeded (Caused by ProxyError('Unable to connect to " \
+                 "proxy', OSError('Tunnel connection failed: 403 Forbidden')))"
+        self.rec.fail["/api/v1/futures/market/tickers"] = lambda n, q, url, hdr: OSError(tunnel)
+        code, out, err = self.run_main(["--exchange", "bitunix", "--public-check"])
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("http403", err)
+        self.assertIn("REFUSES this server", err)
+        self.assertIn("no VPN", err)
+        self.assertEqual(self.rec.count("/api/v1/futures/market/tickers"), 1, "a refusal is not retried")
+        self.assertEqual([x for x in self.sleeps if x >= 2], [], "no waiting before the refusal is reported")
+        # the same through ccxt: the library reports a plain NetworkError, the text says what it was
+        if HAVE_CCXT:
+            self.install(BybitWorld())
+            s, guard = self.session("bybit", with_key=False)
+
+            class NetworkError(Exception):
+                pass
+            s._last_status = None
+            e = s._convert(NetworkError("bybit GET https://api.bybit.com/v5/market/time " + tunnel), "/v5/market/time")
+            self.assertEqual(e.kind, "http403")
+            self.assertIn(e.kind, z.FATAL_KINDS)
+            self.assertNotIn(e.kind, z.RETRY_KINDS)
+            self.assertIn("REFUSES this server", str(e))
+            e = s._convert(NetworkError("bybit GET https://api.bybit.com/v5/market/time connection reset"), "/v5/market/time")
+            self.assertEqual(e.kind, "network")
 
 
 class HelperTest(unittest.TestCase):

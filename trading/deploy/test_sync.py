@@ -1013,7 +1013,7 @@ class InboxAndPull(Base):
         r = sb.run("--inbox")
         self.assertRc(r, 0)
         self.assertIn("PENDING  001-first-contact.md  priority=high needs_owner=no expires=2026-12-21T00:00:00Z", r[1])
-        self.assertIn("not in this checkout yet: run --pull", r[1])
+        self.assertIn("not in this checkout yet: it waits for an update to a commit id from the owner (--pull --to ID)", r[1])
         self.assertRegex(r[1], r"PENDING  002-old\.md.*EXPIRED")
         self.assertRegex(r[1], r"PENDING  003-owner\.md.*NEEDS THE OWNER")
         self.assertNotIn("notes.md", r[1])
@@ -1776,6 +1776,308 @@ class ScannerUnits(unittest.TestCase):
             self.assertIn(word, out)
         p = subprocess.run([sys.executable, SCRIPT, "--inbox", "--pull"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(p.returncode, 2)
+
+
+# ======================================================================================================
+#        Follow-up of the security review and the clean-install rehearsal (kit integration, F2 / F3 / F17)
+# ======================================================================================================
+
+JSON_PIN = "9" + "4172650381" + "26"            # 13 digits under a credential name
+JSON_SERIAL = "31" + "4159265358979323"        # 18 digits under an ordinary name
+JSON_UNI = j("Пароль-", "Kx7", "Lm2Qv9")       # a passphrase with non-ASCII letters
+ORDINARY = ("3 calls per decision, timeframe 5m.", "calls_per_decision=3", '"calls_per_decision": 3',
+            "the setting calls_per_decision is 3 and max_position_size_usd is 250",
+            "llm model x, exchange bybit, leverage 5, retry_after_seconds 30",
+            "the bot reads its key from os.environ[\"ZHAO_API_KEY\"] and os.getenv('ZHAO_API_SECRET')")
+
+
+def parsed(content, name="cfg.json"):
+    tmp = tempfile.mkdtemp(prefix="sync_unit_")
+    try:
+        p = os.path.join(tmp, name)
+        with open(p, "wb") as f:
+            f.write(content if isinstance(content, bytes) else content.encode("utf-8"))
+        sec = SR.Secrets()
+        SR.parse_secret_file(p, name, sec)
+        return sec.build()
+    finally:
+        shutil.rmtree(tmp, True)
+
+
+class SecretFileNames(unittest.TestCase):
+    """F2: the NAMES of settings in a listed secret file are never taken for secret values."""
+
+    REHEARSAL = '{"passphrase": "%s",\n "timeframe": "5m", "llm": {"model": "x", "calls_per_decision": 3}}\n'
+
+    def assert_clean(self, sec, texts=ORDINARY):
+        for text in texts:
+            hits = scan("# audit\n\n" + text + "\n", secrets=sec)
+            self.assertEqual([h.render() for h in hits], [], text)
+
+    def test_json_file_gives_leaf_values_and_never_names(self):
+        sec = parsed(self.REHEARSAL % ENV_SECRET[:24])
+        self.assertEqual(set(sec.values), {ENV_SECRET[:24]})
+        for value in sec.values:
+            self.assertFalse(value.rstrip().endswith('":'), "a name was harvested")
+            self.assertNotIn("calls_per_decision", value)
+        self.assert_clean(sec)
+        self.assertEqual(rules("pp " + ENV_SECRET[:24], secrets=sec), ["exact-value"])
+        # the same content when it is NOT valid JSON (a comment, a trailing comma): the line rules, same result
+        for broken in ("// zhao config\n" + self.REHEARSAL % ENV_SECRET[:24],
+                       (self.REHEARSAL % ENV_SECRET[:24]).replace("3}}", "3,}}")):
+            sec = parsed(broken, "cfg.json5")
+            self.assertIn(ENV_SECRET[:24], sec.values)
+            self.assertFalse([v for v in sec.values if "calls_per_decision" in v or v.endswith('":')], sorted(sec.values))
+            self.assert_clean(sec)
+            self.assertEqual(rules("pp " + ENV_SECRET[:24], secrets=sec), ["exact-value"])
+
+    def test_json_names_are_not_values_even_when_long(self):
+        doc = {"maximum_position_size_in_usd": 250, "exchange_account_settings": {"sub_account_display_name": "main"},
+               "list_of_enabled_strategy_names": ["a", "b"], "api_secret": ENV_SECRET}
+        for text in (json.dumps(doc), json.dumps(doc, indent=2), json.dumps(doc, separators=(",", ":"))):
+            sec = parsed(text)
+            self.assertEqual(set(sec.values), {ENV_SECRET})
+            self.assert_clean(sec, ("maximum position size in usd is 250; exchange account settings; "
+                                    "sub_account_display_name=main; list of enabled strategy names",))
+
+    def test_secrets_inside_json_configs_still_block(self):
+        doc = {"exchange": {"bybit": {"credentials": {"apiKey": ENV_KEY, "secret": ENV_SECRET}}},        # nested
+               "accounts": [{"name": "main", "keys": [ZHAO_SECRET, "short"]}, ["deep", [TG_TOKEN]]],      # in arrays
+               "auth_pin": int(JSON_PIN), "device_serial": int(JSON_SERIAL),                              # numbers
+               "passphrase": JSON_UNI, "leverage": 5, "ratio": 0.25, "testnet": False, "note": None,
+               "timeframe": "5m", "symbols": ["BTCUSDT", "ETHUSDT"], "calls_per_decision": 3}
+        layouts = {"pretty": json.dumps(doc, indent=2), "one line": json.dumps(doc),
+                   "minified, non-ASCII kept": json.dumps(doc, separators=(",", ":"), ensure_ascii=False),
+                   "with a BOM": "﻿" + json.dumps(doc),
+                   "every character of the secret escaped": json.dumps(doc).replace(
+                       json.dumps(ENV_SECRET), '"%s"' % "".join("\\u%04x" % ord(c) for c in ENV_SECRET)),
+                   "top-level list": json.dumps([doc, [ENV_SECRET]])}
+        secret_texts = {
+            "nested value": ENV_SECRET, "nested key": ENV_KEY, "array item": ZHAO_SECRET, "array in array": TG_TOKEN,
+            "number under a credential name": "pin %s." % JSON_PIN, "long number": "serial=%s" % JSON_SERIAL,
+            "non-ASCII value": JSON_UNI, "non-ASCII value as JSON spells it": json.dumps(JSON_UNI)[1:-1],
+            "base64": base64.b64encode(ENV_SECRET.encode()).decode(), "hex": ENV_SECRET.encode().hex(),
+            "unicode escapes": "".join("\\u%04x" % ord(c) for c in ENV_SECRET),
+            "split by spaces": " ".join(ENV_SECRET[i:i + 4] for i in range(0, len(ENV_SECRET), 4)),
+            "inside a JSON line": json.dumps({"dump": {"k": ENV_KEY}}),
+        }
+        for layout, text in layouts.items():
+            sec = parsed(text)
+            for what, leak in secret_texts.items():
+                with self.subTest(layout=layout, what=what):
+                    hits = scan("line one\n" + leak + "\n", secrets=sec)
+                    self.assertTrue([h for h in hits if h.rule == "exact-value" and h.line == 2 and not h.allowable],
+                                    [h.render() for h in hits])
+            for plain in ("5m", "BTCUSDT", "main", "short", "deep"):
+                self.assertNotIn(plain, sec.values)
+            self.assert_clean(sec)
+            self.assertEqual(scan("pin 941726503812 and 94172650381267 are other numbers\n", secrets=sec), [])
+
+    def test_line_based_files_do_not_harvest_setting_names(self):
+        files = {
+            "config.py": "import os\nAPI_SECRET = '%s'\nsettings = dict(timeframe=\"5m\", calls_per_decision=3, "
+                         "max_position_size_usd=250)\nclient = Client(api_key=os.environ[\"ZHAO_API_KEY\"], "
+                         "retry_after_seconds=30)\nKEY = os.getenv('ZHAO_API_SECRET')\n" % ENV_SECRET,
+            "config.yaml": "api_secret: %s\nllm: {model: x, calls_per_decision: 3, max_position_size_usd: 250}\n"
+                           "extra_args: calls_per_decision=3\n" % ENV_SECRET,
+            "config.js": "module.exports = { apiSecret: '%s', calls_per_decision: 3, \"max_position_size_usd\": 250,\n"
+                         "  retry_after_seconds: 30 };\n" % ENV_SECRET,
+            "config.ini": "[llm]\ncalls_per_decision = 3\nmax_position_size_usd = 250\n[auth]\napi_secret = %s\n" % ENV_SECRET,
+            "bot.env": "API_SECRET=%s\nEXTRA_ARGS=--calls_per_decision=3 --max_position_size_usd=250\n" % ENV_SECRET,
+        }
+        for name, content in files.items():
+            with self.subTest(name=name):
+                sec = parsed(content, name)
+                self.assertIn(ENV_SECRET, sec.values)
+                self.assert_clean(sec)
+                self.assertEqual(rules("leak " + ENV_SECRET, secrets=sec), ["exact-value"])
+
+    def test_values_next_to_a_name_are_still_harvested(self):
+        s = SR.secret_strings
+        self.assertIn("abcdefgh12345678", s("client", "Client(api_key=abcdefgh12345678, calls_per_decision=3)"))
+        self.assertIn(DB_PASS, s("BASIC_AUTH", "admin:%s extra" % DB_PASS))
+        self.assertIn(JSON_SERIAL, s("opts", "serial=%s other" % JSON_SERIAL))
+        self.assertIn(ENV_SECRET, s("api_key", 'os.environ.get("ZHAO_API_KEY", "%s")' % ENV_SECRET))
+        b64 = base64.b64encode(ENV_KEY.encode()).decode()
+        self.assertIn(b64, s("x", b64 + " and more words"))                 # '=' padding is not a name=value pair
+        self.assertEqual(s("api_key", 'os.environ["ZHAO_API_KEY"]'), set())
+        self.assertEqual(s("timeframe", '"5m", "llm": {"model": "x", "calls_per_decision": 3}}'), set())
+        self.assertEqual(s("extra_args", "calls_per_decision=3"), set())
+
+
+class ReviewFollowUp(Base):
+    def plant_config(self):
+        sb = self.sb
+        cfg = sb.write(os.path.join(sb.tmp, "zhao", "config.json"), json.dumps(
+            {"passphrase": ENV_SECRET[:24], "strategy_name": "mean_reversion_scalper", "calls_per_decision": 3}, indent=1))
+        sb.write(os.path.join(sb.deploy, "secret_files.local"), cfg + "\n")
+        return cfg
+
+    def test_blocked_message_names_the_outgoing_file_and_line_and_is_honest_about_split_matches(self):
+        sb = self.sb
+        sb.basic_state()
+        self.plant_config()
+        # an ordinary sentence that spells a long VALUE of the config: blocked (it could be a split secret), with
+        # the outgoing file and line, and without the claim that a real secret is in the file
+        note = sb.write("outbox/zhao/audit.md", "# audit\n\n3 calls per decision.\nThe bot is a mean reversion scalper.\n")
+        for args in ((), ("--scan-only", note)):
+            r = sb.run(*args)
+            self.assertRc(r, 3)
+            line = [l for l in r[2].splitlines() if l.startswith("  BLOCKED")]
+            self.assertEqual(len(line), 1, r[2])
+            self.assertIn("audit.md:4  exact-value", line[0])
+            self.assertIn("strategy_name in ", line[0])
+            self.assertIn("split by separators or line breaks", line[0])
+            self.assertIn('"mea..." (len ', line[0])
+            self.assertNotIn("a real secret is in that file", r[2])
+            self.assertIn("ordinary words that happen to spell a long", r[2])
+            self.assertIn("names the OUTGOING file", r[2])
+            self.assertNotIn("stands in that outgoing file", r[2])           # that sentence is for direct matches
+        # re-worded: goes out, although "calls per decision" is the name of a setting in the listed file
+        sb.write("outbox/zhao/audit.md", "# audit\n\n3 calls per decision.\nThe bot fades moves back to the mean.\n")
+        self.assertRc(sb.run(), 0)
+        self.assertIn("server_reports/zhao/audit.md", sb.origin_files())
+        # a direct match keeps the plain wording
+        sb.write("outbox/zhao/audit.md", "# audit\npp %s\n" % ENV_SECRET[:24])
+        r = sb.run()
+        self.assertRc(r, 3)
+        self.assertIn("audit.md:2  exact-value", r[2])
+        self.assertIn("stands in that outgoing file", r[2])
+        self.assertNotIn(ENV_SECRET[:24], r[1] + r[2])
+
+    def test_every_mode_says_how_many_secret_files_it_knows_and_warns_at_zero(self):
+        sb = self.sb
+        sb.basic_state()
+        note = sb.write("outbox/note.md", "hello\n")
+        zero = "exact values from 0 secret file(s) + pattern rules"
+        for args in (("--dry-run",), ("--scan-only", note), ("--no-push",), ()):
+            r = sb.run(*args)
+            self.assertRc(r, 0)
+            self.assertIn(zero, r[1], args)
+            self.assertIn("WARNING: No secret file is configured", r[2], args)
+        sync_md = sb.origin_show("server_reports/status/sync.md")
+        self.assertIn("**WARNING** secret scan", sync_md)
+        self.assertIn("exact values from 0 secret file(s)", sync_md)
+        # one listed file + live/.env: the number is 2 everywhere and the warning is gone
+        self.plant_config()
+        sb.write(os.path.join(sb.live, ".env"), "BINGX_SECRET=%s\n" % ENV_SECRET)
+        note = sb.write("outbox/note.md", "hello again\n")
+        two = "exact values from 2 secret file(s) + pattern rules"
+        for args in (("--dry-run",), ("--scan-only", note), ("--no-push",), ()):
+            r = sb.run(*args)
+            self.assertRc(r, 0)
+            self.assertIn(two, r[1], args)
+            self.assertNotIn("WARNING", r[2], args)
+        sync_md = sb.origin_show("server_reports/status/sync.md")
+        self.assertNotIn("WARNING", sync_md)
+        self.assertIn("Exact values from 2 secret file(s)", sync_md)
+
+    def test_clone_path_and_home_folder_never_travel(self):
+        sb = self.sb
+        sb.basic_state()
+        sb.write(os.path.join(sb.live, "status.py"), "import os\nprint('# status')\nprint('state dir', "
+                 "os.path.abspath('live/state'))\nprint('home', os.path.expanduser('~'))\n")
+        sb.write(os.path.join(sb.deploy, "tick.py"),
+                 "import json, os, sys\nprint(json.dumps({'trading_dir': os.getcwd(), 'jobs': [{'name': 'gex', "
+                 "'command': os.path.join(os.getcwd(), '.venv/bin/python') + ' -m live.loggers.gex_logger'}]}))\n")
+        sb.commit_all("modules")
+        sb.write("logs/analysis.log", "Traceback (most recent call last):\n  File \"%s/live/analysis/run_all.py\", line 9\n"
+                                      "cache at %s/.cache/x and %s2/other, see %s-old\n"
+                 % (sb.trading, sb.home, sb.home, sb.repo))
+        sb.write("outbox/inv.md", "clone: %s\nkey file of the old bot: %s/zhao/.env\nother user: /home/ian/bots/.env\n"
+                 % (sb.repo, sb.home))
+        sb.write("outbox/paths.csv.gz", gzip.compress(("path\n%s/trading/live/state\n" % sb.repo).encode()))
+        r = sb.run()
+        self.assertRc(r, 0)
+        self.assertIn("shortened", r[1])
+        tail = sb.origin_show("server_reports/logs/analysis.log.tail.txt")
+        self.assertIn('File "<clone>/trading/live/analysis/run_all.py", line 9', tail)
+        self.assertIn("cache at <home>/.cache/x and %s2/other, see %s-old" % (sb.home, sb.repo), tail)   # other paths stay
+        tick = json.loads(sb.origin_show("server_reports/scheduler/tick_status.json"))
+        self.assertEqual(tick["trading_dir"], "<clone>/trading")
+        self.assertEqual(tick["jobs"][0]["command"], "<clone>/trading/.venv/bin/python -m live.loggers.gex_logger")
+        self.assertEqual(sb.origin_show("server_reports/inv.md"),
+                         "clone: <clone>\nkey file of the old bot: <home>/zhao/.env\nother user: /home/ian/bots/.env\n")
+        self.assertEqual(sb.origin_show("server_reports/status/latest.md"),
+                         "# status\nstate dir <clone>/trading/live/state\nhome <home>\n")
+        self.assertEqual(gzip.decompress(sb.origin_show("server_reports/paths.csv.gz", binary=True)),
+                         b"path\n<clone>/trading/live/state\n")
+        self.assertIn("<clone> and <home>", sb.origin_show("server_reports/status/sync.md"))
+        for needle in (sb.repo + "/", sb.home + "/", sb.trading):
+            self.assertFalse(sb.origin_grep(needle), needle)
+        with open(os.path.join(sb.state, "logs", "analysis.log")) as f:      # the files on the server are untouched
+            self.assertIn(sb.trading, f.read())
+
+    def test_a_reader_that_goes_away_does_not_stop_the_sync(self):
+        # `python3 deploy/sync_reports.py | head`: the pipe closes, the run must still finish its work (was:
+        # "INTERNAL ERROR BrokenPipeError" in the middle of the run, or exit 120)
+        sb = self.sb
+        sb.basic_state()
+        sb.write("outbox/note.md", "hello\n")
+        for args in (["--dry-run"], ["--inbox"], []):
+            p = subprocess.Popen([sys.executable, os.path.join("deploy", "sync_reports.py")] + args, cwd=sb.trading,
+                                 env=sb.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            p.stdout.close()                                     # nobody reads the output any more
+            err = p.stderr.read().decode("utf-8", "replace")
+            p.stderr.close()
+            self.assertEqual(p.wait(timeout=120), 0, err)
+            self.assertNotIn("BrokenPipe", err)
+            self.assertNotIn("INTERNAL ERROR", err)
+        self.assertIn("server_reports/note.md", sb.origin_files())
+        self.assertFalse(os.path.exists(os.path.join(sb.outbox, "note.md")))
+
+    def test_update_hints_point_to_pull_to_and_never_to_a_merge_by_hand(self):
+        sb = self.sb
+        cloud = os.path.join(sb.tmp, "cloud")
+        sb.git("clone", "-q", "--branch", CODE_BRANCH, sb.origin, cloud, cwd=sb.tmp)
+        sb.write(os.path.join(cloud, "trading/live/mod.py"), "x = 1\n")
+        sb.commit_all("released by the cloud session", cwd=cloud)
+        sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cloud)
+        new = sb.git("rev-parse", "HEAD", cwd=cloud)
+        # the clone procedure of the prompt: git checkout -B <code branch> <commit id>; a detached HEAD is refused
+        # with the command that puts HEAD back on the branch without changing a file
+        head = sb.git("rev-parse", "HEAD")
+        sb.git("checkout", "-q", "--detach", head)
+        r = sb.run("--pull", "--to", new)
+        self.assertRc(r, 8)
+        self.assertIn("git checkout -B %s" % CODE_BRANCH, r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        sb.git("checkout", "-q", "-B", CODE_BRANCH)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        self.assertRc(sb.run("--pull", "--to", new), 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), new)
+        # an automatic pull that is refused names the one allowed way to update
+        sb.write(os.path.join(sb.deploy, "server.env"), "AUTO_PULL=1\n")
+        sb.write(os.path.join(cloud, "CLAUDE.md"), "new rules\n")
+        sb.commit_all("changes what Claude Code loads", cwd=cloud)
+        sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cloud)
+        r = sb.run("--pull")
+        self.assertRc(r, 8)
+        self.assertIn("--pull --to <commit id>", r[2])
+        self.assertNotIn("update by hand", r[2])
+        with open(SCRIPT, encoding="utf-8") as f:
+            src = f.read()
+        for bad in ("update by hand:  git merge", "first:  git checkout %s\"", "git pull --ff-only"):
+            self.assertNotIn(bad, src)
+
+    def test_path_masks_respect_path_boundaries(self):
+        self.addCleanup(SR.set_path_masks, None, "", "")
+        SR.set_path_masks(clone="/home/trader/research-trading", home="/home/trader")
+        cases = {
+            "/home/trader/research-trading/trading/deploy/tick.py": "<clone>/trading/deploy/tick.py",
+            "cd /home/trader/research-trading && ls": "cd <clone> && ls",
+            "\"/home/trader/.zhao_audit.env\"": "\"<home>/.zhao_audit.env\"",
+            "HOME=/home/trader:/usr/bin": "HOME=<home>:/usr/bin",
+            "/home/trader2/x /home/trader-old /mnt/home/trader/x /home/trader.bak ~/home/trader": None,
+            "/home/traders and /home/trader_x/research-trading": None,
+            "no paths here: 1/2, a/b, https://example.org/home": None,
+        }
+        for text, want in cases.items():
+            got, counts = SR.scrub_text(text)
+            self.assertEqual(got, text if want is None else want)
+            self.assertEqual(bool(counts["paths"]), want is not None, text)
+        SR.set_path_masks(clone="/", home="/")                                  # never the root folder itself
+        self.assertEqual(SR.scrub_text("/usr/bin /")[0], "/usr/bin /")
 
 
 if __name__ == "__main__":

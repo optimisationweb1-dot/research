@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import stat
@@ -71,6 +72,15 @@ elif mode == "daemon":        # run until SIGTERM, note start and the clean stop
     signal.signal(signal.SIGTERM, bye)
     add("start %d" % os.getpid())
     print("daemon up", flush=True)
+    while True:
+        time.sleep(0.05)
+elif mode == "slowstop":      # slowstop FILE SECONDS: like daemon, but the clean stop takes that long
+    def bye(*a):
+        time.sleep(float(sys.argv[3]))
+        add("clean")
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, bye)
+    add("start %d" % os.getpid())
     while True:
         time.sleep(0.05)
 elif mode == "fork":          # start a grandchild, note its pid, hang
@@ -641,6 +651,57 @@ class CliConfigTest(Box):
 # ============================================================================== periodic jobs
 
 class SchedulerTest(Box):
+
+    def test_the_shipped_grace_period_is_30_seconds_and_every_time_budget_still_fits(self):
+        # Box.setUp wrote a server.env with TICK_KILL_GRACE_S=1 for fast tests; here: the shipped config.env alone
+        shutil.copy(os.path.join(HERE, "config.env"), os.path.join(self.root, "deploy", "config.env"))
+        self.write("deploy/server.env", "ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\n")
+        self.conf("a periodic every=5m -- true\n")
+        c = self.ctx(utc(2026, 12, 7, 10, 0, 30))
+        self.assertEqual(c.env_problems, [])
+        grace = float(c.settings["TICK_KILL_GRACE_S"])
+        self.assertEqual(grace, 30.0)                              # rehearsal F15: the whale monitor needs more than 10 s
+        with open(os.path.join(HERE, "jobs.conf")) as f:
+            cfg = tick.build_config(f.read())
+        jobs = dict((j.name, j) for j in cfg.jobs)
+        for j in cfg.jobs:                                        # a run that is killed is gone before its next slot
+            if j.kind == "periodic":
+                self.assertLess(j.timeout + grace, j.every * 60, j.name)
+        # level 2: the wrapper's own budget plus the 30 s of its `timeout -k 30` end before the scheduler's limit,
+        # so the scheduler's SIGTERM / SIGKILL (now 30 s apart) is never what ends a normal run
+        with open(os.path.join(HERE, "inbox_agent.sh")) as f:
+            text = f.read()
+        budget = int(re.search(r"^BUDGET_S=([0-9]+);", text, re.M).group(1))
+        self.assertIn("timeout -k 30", text)
+        self.assertLessEqual(budget + 30, jobs["inbox_agent"].timeout)
+        # report sync: last retry start + one push attempt (180 s) end before the scheduler's limit
+        with open(os.path.join(HERE, "sync_reports.py")) as f:
+            sync = f.read()
+        retry_until = int(re.search(r"^RETRY_UNTIL_S = ([0-9]+)", sync, re.M).group(1))
+        self.assertIn("timeout=180), \"git push\")", sync)
+        self.assertLess(retry_until + 180 + 60, jobs["sync_reports"].timeout)
+
+    def test_a_job_that_needs_seconds_to_stop_is_not_killed_within_the_grace_period(self):
+        self.conf("slow daemon -- {py} helper.py slowstop slow.txt 2.5\n")
+        t0 = utc(2026, 12, 7, 10, 0, 1)
+        results = {}
+        for label, server_env in (("grace 1 s", self.SERVER_ENV),                                  # TICK_KILL_GRACE_S=1
+                                  ("grace from the shipped config.env", "ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\n")):
+            if "shipped" in label:
+                shutil.copy(os.path.join(HERE, "config.env"), os.path.join(self.root, "deploy", "config.env"))
+            self.write("deploy/server.env", server_env)
+            ctx = self.ctx(t0)
+            before = len(self.lines("slow.txt"))
+            self.assertEqual(len(self.run_tick(ctx)), 1)
+            self.wait_running(ctx, "slow")
+            self.wait_marks("slow.txt", before + 1)
+            rc, out = self.quiet(tick.main, ["--root", self.root, "--skew", repr(ctx.skew), "--restart", "slow"])
+            st = self.wait_idle(ctx, "slow")
+            results[label] = (st["last_exit"], self.lines("slow.txt")[-1])
+            t0 += 600
+        self.assertEqual(results["grace 1 s"][0], -9)                       # killed the hard way, no clean stop
+        self.assertNotEqual(results["grace 1 s"][1], "clean")
+        self.assertEqual(results["grace from the shipped config.env"], (0, "clean"))
 
     def test_daily_job_across_midnight_with_a_far_away_server_time_zone(self):
         old = os.environ.get("TZ")
@@ -1422,6 +1483,7 @@ class InstallTest(unittest.TestCase):
         self.assertTrue(line.startswith("* * * * * cd %s " % quoted), line)
         self.assertNotRegex(line, r"(?<!\\)%")                             # a bare % would end the command in cron
         self.assertIn("deploy/tick.py >> live/state/logs/cron.out 2>&1", line)
+        self.assertNotIn("/dev/null", line)                               # rehearsal F25: the line must not need it
         self.assertIn("+" + line, out)                                    # the diff is shown ...
         self.assertNotIn("this line", out)                                # ... without the user's own lines
         self.assertIn("crontab: installed", out)
@@ -1476,7 +1538,15 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.cron_text(), other)                         # exactly the lines that were there before
         self.assertIn("-" + line, out)
         self.assertIn("block removed", out)
+        self.assertIn("no scheduler tick will start them again", out)     # rehearsal F27
         self.assertFalse(alive(keeper_pid))                               # the daemon was stopped
+        # the same line after the clone was moved away: fails, and still says nothing (cron has nothing to mail)
+        moved = command.replace(self.trading.replace("'", "'\\''"), self.trading.replace("'", "'\\''") + "-moved")
+        self.assertNotEqual(moved, command)
+        r = subprocess.run(["/bin/sh", "-c", moved], cwd="/", env={"PATH": "/usr/bin:/bin", "HOME": self.tmp},
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, b"")
         self.assertTrue(os.path.exists(os.path.join(logs, "hello.log")))  # data stays
         self.assertFalse(json.load(open(os.path.join(self.trading, "live", "state", "tick", "keeper.json"))).get("hold"))
 
@@ -1592,5 +1662,19 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn("12345", out)                                    # nothing from .env is ever printed
 
 
+ROOT_REFUSAL = ("test_tick.py does not run as root: it starts jobs, signals processes and installs a (stub) crontab, "
+                "and a version of deploy/tick.py before 2026-12-07 made /dev/null unusable for every other user when "
+                "these tests ran as root. Run it as the unprivileged user of the kit "
+                "(su - trader -c 'cd ~/research-trading/trading && python3 deploy/test_tick.py').")
+
+
+def setUpModule():
+    if hasattr(os, "geteuid") and os.geteuid() == 0 and os.environ.get("TEST_TICK_AS_ROOT") != "1":
+        raise RuntimeError(ROOT_REFUSAL)
+
+
 if __name__ == "__main__":
+    if hasattr(os, "geteuid") and os.geteuid() == 0 and os.environ.get("TEST_TICK_AS_ROOT") != "1":
+        sys.stderr.write(ROOT_REFUSAL + "\n")
+        sys.exit(2)
     unittest.main(verbosity=2)

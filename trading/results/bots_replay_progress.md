@@ -32,3 +32,12 @@ If the scratch is gone: `patch -p1` the diff onto a copy of live/{tsmom,crowd}_b
         crowd as coded -7.01 (152 closed + 3 open), crowd frozen rule +6.89 (153 + 3), as shipped 0 trades (HTTP 400 x 3970)
 - [x] 5b. replay.py: kline-free stamp detection for the server (Last-Modified of each archive file, sidecar json), cache freshness;
         reconcile.py refreshes the BingX cache when it does not reach the bot's last bar; REPLAY.md rewritten for the deploy kit
+
+## Third run (after the container restart, 2026-12-07 08:36 UTC)
+- [x] 6a. Re-ran `python3 -m live.test_replay` = ALL OK (12 x2 + 19); also ALL OK in a clean `git archive` export without data/
+- [x] 6b. Draft replay_2026Q4.md spot-checked against replay_summary.json + journals (scenario, per-symbol, equity, start-day,
+        variants, crowd and xcheck tables all match); fresh `replay fetch` + replay in the clean export reproduces +11.21 / +21.09 / +20.99
+- [x] 6c. Binance endpoint claims re-checked 08:42 UTC (400/-1130 at 31 d, latest-500 rows, fapi 451)
+- [ ] 7a. reconcile.py: tolerate server-sync copies (state keys sorted alphabetically -> symbol order; log tail) + test
+- [ ] 7b. REPLAY.md: first-tick note, server-sync section, measured crowd archive download time
+- [ ] 7c. Final wording fixes in replay_2026Q4.md, file sizes, structured output

@@ -12,7 +12,8 @@ WHAT IT DOES (default mode)
                  products and everything found in the outbox live/state/outbox/.
     2. SCAN      every outgoing file for secrets. One hit blocks the WHOLE push (exit 3).
                  If the scan itself cannot run, nothing is pushed (exit 4, "fail closed").
-    3. SCRUB     IPv4/IPv6 addresses and e-mail addresses in outgoing text are masked.
+    3. SCRUB     IPv4/IPv6 addresses and e-mail addresses in outgoing text are masked; the absolute path
+                 of this clone and of the home folder is written as <clone> and <home>.
     4. PUBLISH   copy staging -> server_reports/ in a dedicated git worktree of branch 'server-sync'
                  (live/state/_sync/worktree), commit, `git push origin server-sync`.
                  Never force-pushes, never touches the code branch or the code worktree.
@@ -25,10 +26,11 @@ USAGE
     python3 deploy/sync_reports.py --no-push        commit locally, do not push (outbox stays)
     python3 deploy/sync_reports.py --scan-only PATH scan one file or folder as an outgoing file
     python3 deploy/sync_reports.py --inbox          list cloud tasks (deploy/inbox/NNN-*.md) without a reply
-    python3 deploy/sync_reports.py --pull           fast-forward the code checkout, only if
-                                                    deploy/server.env has AUTO_PULL=1; otherwise report
+    python3 deploy/sync_reports.py --pull           list new commits and changed files of the code branch;
+                                                    changes nothing (unless deploy/server.env has AUTO_PULL=1,
+                                                    which stays off: SERVER_RUNBOOK.md, section 5)
     python3 deploy/sync_reports.py --pull --to ID   fast-forward to exactly the commit ID that the owner
-                                                    copied from the cloud session (the safe way to update)
+                                                    copied from the cloud session (the one way to update)
     add --verbose to any of them for details.
 
 EXIT CODES
@@ -78,7 +80,8 @@ SECRET SCAN
     (1) exact values. Secret VALUES are read (into memory only) from live/.env, live/.env.* and from
         every file listed in deploy/secret_files.local (one path or glob per line; this is where the
         .env / config of other bots on this server belongs, and ~/.git-credentials if it exists;
-        .env, shell, YAML, JSON, INI, source code, PEM and one-token files are understood).
+        .env, shell, YAML, JSON, INI, source code, PEM and one-token files are understood; a file
+        that is one JSON document gives its text and number VALUES, never the names of settings).
         A value counts when the name of its key has a credential word (KEY, SECRET, TOKEN, PASS,
         PRIVATE, SIGN, AUTH, SEED ... as a word: API_KEY and secretKey yes, SIGNAL_MIN and KEYWORDS
         no) and it has 6+ characters, or when it has 16+ characters whatever the name.
@@ -110,9 +113,14 @@ FALSE POSITIVES
     the secret from your own file. If it sits in a log or a state file, tell the owner: the key
     has to be revoked on the exchange first. If an exact-value hit names a setting that truly is
     not a secret, report the NAME of the setting to the cloud session; do not work around the scan.
+    An exact-value hit marked "split by separators or line breaks" compares your text without spaces
+    and punctuation with every long VALUE of the secret files (never with the names of settings): it
+    can be an ordinary phrase that spells such a value. The finding names the outgoing file and the
+    line; re-word that line if the words are your own, otherwise treat it as a real secret.
 
 SETTINGS
-    deploy/server.env (not in git)  AUTO_PULL=1   lets --pull fast-forward the code checkout
+    deploy/server.env (not in git)  AUTO_PULL=1   lets --pull fast-forward the code checkout by itself. Leave it
+                                                  off: with it, whoever can push to the repository runs code here
                                     CODE_BRANCH=  code branch to follow when HEAD is detached
     deploy/config.env, server.env   TICK_PY=      interpreter for `-m live.status`
                                                   (default trading/.venv/bin/python, then this python)
@@ -216,6 +224,44 @@ def warn(msg):
 def vsay(msg):
     if VERBOSE:
         say(msg)
+
+
+class PipeSafe(object):
+    """stdout / stderr that outlive their reader. `sync_reports.py | head` closes the pipe after ten lines; the
+    next print then raised BrokenPipeError in the middle of the run ("INTERNAL ERROR BrokenPipeError", exit 120).
+    Now the rest of the output is dropped and the run itself goes on to its real result."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._dead = False
+
+    def _gone(self):
+        self._dead = True
+        try:                                 # so that the interpreter's own flush at exit has somewhere to go
+            fd = self._stream.fileno()
+            null = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(null, fd)
+            os.close(null)
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    def write(self, text):
+        if not self._dead:
+            try:
+                return self._stream.write(text)
+            except BrokenPipeError:
+                self._gone()
+        return len(text)
+
+    def flush(self):
+        if not self._dead:
+            try:
+                self._stream.flush()
+            except BrokenPipeError:
+                self._gone()
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
 
 
 class SyncError(Exception):
@@ -540,6 +586,10 @@ ISO_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+
 HOST_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?::\d{1,5})?$")
 EMAIL_FULL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@(?:[A-Za-z0-9\-]+\.)+[A-Za-z]{2,}$")
 URL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
+# os.environ["NAME"], os.getenv("NAME"), process.env.NAME ...: a lookup of ONE variable without a default. The text
+# names a variable, it is not the value (a lookup with a default has a comma and is not matched).
+ENV_LOOKUP_RE = re.compile(r"""^(?:os\.environ(?:\.get)?|os\.getenv|getenv|process\.env|System\.getenv|ENV)\s*[\[(.]\s*"""
+                           r"""["'`]?[A-Za-z_][A-Za-z0-9_]{0,80}["'`]?\s*[\])]?$""")
 
 
 TICKER_RE = re.compile(r"^[A-Za-z0-9]{2,12}(?:[-_/:][A-Za-z0-9]{2,12}){0,3}$")
@@ -637,6 +687,8 @@ def is_plain_value(v, cred):
         return len(s) < (10 if cred else 16)
     if EVM_ADDRESS_RE.match(s) or ISO_TIME_RE.match(s) or EMAIL_FULL_RE.match(s) or is_ip(s):
         return True
+    if ENV_LOOKUP_RE.match(s):
+        return True
     if HOST_RE.match(low):
         return True
     if is_plain_path(s):
@@ -656,6 +708,13 @@ QUOTED_NAME_TOKEN_RE = re.compile(r"""^[\[{(,]*(["'`])[^"'`]{1,120}\1:$""")
 BARE_NAME_TOKEN_RE = re.compile(r"^[\[{(,]*[A-Za-z_][A-Za-z0-9_.\-]{0,120}:$")
 
 
+# 'name=value' / 'name:value' written as ONE word inside a longer value: a keyword argument of a call
+# (Client(retries=3, ...)), a pair of a one-line mapping, a command-line option (--retries=3).
+# Group 1 = the name, group 2 = its value.
+INLINE_PAIR_RE = re.compile(r"""^(?:[A-Za-z_][A-Za-z0-9_.]{0,80}[\[{(])?[\[{(,]*-{0,2}["'`]?([A-Za-z_][A-Za-z0-9_.\-]{0,120})"""
+                            r"""["'`]?(?:=>|[:=])(.+)$""")
+
+
 def is_setting_name(tok):
     """True for '"name":' (always) and for 'name:' when the name does not look generated."""
     if QUOTED_NAME_TOKEN_RE.match(tok):
@@ -663,12 +722,29 @@ def is_setting_name(tok):
     return bool(BARE_NAME_TOKEN_RE.match(tok)) and not looks_random(tok)
 
 
-def secret_strings(key, raw):
+def inline_pair(tok):
+    """(name, value) when the word is 'name=value' / 'name:value' with an ordinary name, else None."""
+    m = INLINE_PAIR_RE.match(tok)
+    if not m or looks_random(m.group(1)):
+        return None
+    return m.group(1), m.group(2).strip("\"'`()[]{}")
+
+
+def is_plain_setting(tok, cred):
+    """True for a word that only names a setting or gives one a value that cannot be a credential by its shape:
+    '"calls_per_decision":', 'retries=3)', 'debug:false'. Such words are never harvested as secret values."""
+    if is_setting_name(tok):
+        return True
+    pair = inline_pair(tok)
+    return pair is not None and is_plain_value(pair[1], cred or is_credential_name(pair[0]))
+
+
+def secret_strings(key, raw, cred=None):
     """The strings of one KEY=VALUE that must never leave the server (possibly none)."""
     v = raw.strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'`":
         v = v[1:-1].strip()
-    cred = is_credential_name(key)
+    cred = bool(cred) or is_credential_name(key)
     out = set()
     if is_plain_value(v, cred):
         return out
@@ -682,16 +758,21 @@ def secret_strings(key, raw):
         return out
     items = [i for i in re.split(r"[\s,;|]+", v) if i]
     atom_min = 8 if cred else 16
+    if len(items) == 1 and is_plain_setting(v, cred):
+        return out                          # the whole value is 'name=3': one more setting, not a secret
     if len(items) > 1:
         seedlike = sum(1 for i in items if i.strip("\"'`").lower() in bip39_index()) >= 12
-        harmless = all(len(i) < 16 or is_plain_value(i, False) or is_setting_name(i) for i in items)
+        harmless = all(len(i) < 16 or is_plain_value(i, False) or is_plain_setting(i, False) for i in items)
         if not cred and harmless and not seedlike:
             return out                      # a list of short or public things: symbols, hosts, addresses
         if cred and all(is_plain_value(i, True) for i in items):
             return out
         for i in items:
-            if is_setting_name(i):
-                continue                    # the name of the next setting on the same line, not a value
+            if is_plain_setting(i, cred):
+                continue                    # the name (and plain value) of another setting on the same line
+            pair = inline_pair(i)
+            if pair:                        # 'name=value' inside the value: its value also counts on its own
+                out.update(secret_strings(pair[0], pair[1], cred))
             i = i.strip("\"'`()[]{}")
             if len(i) >= atom_min and not is_plain_value(i, cred):
                 out.add(i)
@@ -817,7 +898,7 @@ def parse_secret_file(path, display, secrets):
     before = len(secrets.values)
     try:                                               # JSON: exact values, whatever the layout
         # numbers keep their spelling: a long number can be a key, an id used as a password, a PIN
-        doc = json.loads(text.lstrip("﻿"), parse_int=_JsonNumber, parse_float=_JsonNumber)
+        doc = json.loads(text.lstrip("\ufeff"), parse_int=_JsonNumber, parse_float=_JsonNumber)
     except (ValueError, RecursionError):
         doc = None
 
@@ -1436,9 +1517,50 @@ KEEP_IPS = frozenset(("127.0.0.1", "0.0.0.0", "::", "::1"))
 KEEP_EMAILS = frozenset(("git@github.com", "git@gitlab.com", "git@bitbucket.org"))
 
 
+PATH_MASKS = []          # (compiled pattern, replacement), longest path first; filled by set_path_masks()
+
+
+def set_path_masks(ctx=None, clone=None, home=None):
+    """Where this clone and the home folder of this user are is nobody's business outside the server, and both
+    paths carry the user name. In outgoing text they become <clone> and <home>."""
+    pairs = {}
+
+    def put(path, repl):
+        if not path or not os.path.isabs(path):
+            return
+        for p in (os.path.normpath(path), os.path.realpath(path)):
+            p = p.rstrip("/")
+            if len(p) >= 2 and p not in pairs:           # never "/" itself
+                pairs[p] = repl
+
+    if clone is None and ctx is not None:
+        clone = ctx.repo or os.path.dirname(ctx.trading)
+    put(clone, "<clone>")
+    if ctx is not None and not ctx.repo:
+        put(os.path.dirname(os.path.realpath(ctx.trading)), "<clone>")
+    if home is None:
+        home = os.path.expanduser("~")
+        try:
+            import pwd
+            put(pwd.getpwuid(os.getuid()).pw_dir, "<home>")
+        except (ImportError, KeyError, OSError):
+            pass
+    put(home, "<home>")
+    del PATH_MASKS[:]
+    for p in sorted(pairs, key=len, reverse=True):
+        # a whole path or the start of one: not inside a longer name, not after another path component
+        PATH_MASKS.append((re.compile(r"(?<![A-Za-z0-9_.~/\-])" + re.escape(p) + r"(?![A-Za-z0-9_.\-])"), pairs[p]))
+    return PATH_MASKS
+
+
 def scrub_text(text):
-    """Mask IP and e-mail addresses. Returns (new text, {'ipv4': n, 'ipv6': n, 'email': n})."""
-    counts = {"ipv4": 0, "ipv6": 0, "email": 0}
+    """Mask IP and e-mail addresses and shorten the paths of this clone and of the home folder.
+    Returns (new text, {'ipv4': n, 'ipv6': n, 'email': n, 'paths': n})."""
+    counts = {"ipv4": 0, "ipv6": 0, "email": 0, "paths": 0}
+    if PATH_MASKS and "/" in text:
+        for rx, repl in PATH_MASKS:
+            text, n = rx.subn(repl, text)
+            counts["paths"] += n
 
     def email(m):
         if m.group(0).lower() in KEEP_EMAILS:
@@ -1480,7 +1602,7 @@ def scrub_blob(data, kind):
         # always re-packed: the header of the original file (name, comment, extra field) is never sent
         new, counts = scrub_text(gunzip_limited(data).decode("utf-8", "replace"))
         return canonical_gzip(new.encode("utf-8")), counts
-    return data, {"ipv4": 0, "ipv6": 0, "email": 0}
+    return data, {"ipv4": 0, "ipv6": 0, "email": 0, "paths": 0}
 
 
 # ======================================================================================================
@@ -2004,7 +2126,7 @@ def scan_staging(ctx, sg, secrets, allow):
 
 
 def scrub_staging(ctx, sg):
-    total = {"ipv4": 0, "ipv6": 0, "email": 0}
+    total = {"ipv4": 0, "ipv6": 0, "email": 0, "paths": 0}
     for it in list(sg.items):
         try:
             data = sg.read(it)
@@ -2012,12 +2134,15 @@ def scrub_staging(ctx, sg):
         except (ValueError, EOFError, OSError, zlib.error):
             continue
         for k in total:
-            total[k] += counts[k]
+            total[k] += counts.get(k, 0)
         if new != data:
             sg.rewrite(it, new)
         it.digest = hashlib.sha256(new).hexdigest()
     sg.info["scrub"] = total
     return total
+
+
+DISGUISE_WORDS = ("split by separators or line breaks", "written with character escapes", "written backwards", "rot13")
 
 
 def print_hits(hits):
@@ -2028,13 +2153,29 @@ def print_hits(hits):
         print("  " + h.render(), file=err)
     if len(hits) > 60:
         print("  ... and %d more" % (len(hits) - 60), file=err)
-    print(PREFIX + "What to do:", file=err)
-    print("  - exact-value / private-key-block / url-with-credentials: a real secret is in that file. Remove it from",
-          file=err)
-    print("    the file (outbox) or tell the owner (log, state): the key must be revoked on the exchange first.",
-          file=err)
-    print("  - other rules, if you are SURE it is not a secret: add the exact string as one line to", file=err)
-    print("    deploy/scan_allow.local, then run again. See --help, section FALSE POSITIVES.", file=err)
+    hard = [h for h in hits if not h.allowable]
+    loose = [h for h in hard if h.rule.startswith("exact-value") and any(w in h.detail for w in DISGUISE_WORDS)]
+    print(PREFIX + "What to do (each finding names the OUTGOING file and, after the colon, its line):", file=err)
+    if len(hard) > len(loose):
+        print("  - exact-value / private-key-block / url-with-credentials: a value from a listed secret file (or a",
+              file=err)
+        print("    private key, or a URL with a password) stands in that outgoing file. Remove it from the file",
+              file=err)
+        print("    (outbox) or tell the owner (log, state): the key must be revoked on the exchange first.", file=err)
+    if loose:
+        print("  - exact-value [..., split by separators / escapes / backwards / rot13]: the text at that line, with",
+              file=err)
+        print("    spaces and punctuation removed (or decoded), CONTAINS a value of the setting named in [..]. That is",
+              file=err)
+        print("    either a secret that was split up or re-coded, or ordinary words that happen to spell a long",
+              file=err)
+        print("    setting value. Look at that line: if the words that start with the shown characters are your own",
+              file=err)
+        print("    plain words, say it differently and report the NAME of the setting to the cloud session.", file=err)
+        print("    Otherwise treat it as a real secret (as above).", file=err)
+    if len(hits) > len(hard):
+        print("  - other rules, if you are SURE it is not a secret: add the exact string as one line to", file=err)
+        print("    deploy/scan_allow.local, then run again. See --help, section FALSE POSITIVES.", file=err)
     err.flush()
 
 
@@ -2282,6 +2423,15 @@ def branch_disk_bytes(wg):
     return total
 
 
+NO_SECRET_FILES = ("No secret file is configured (no live/.env, nothing in deploy/secret_files.local), so the scan "
+                   "knows no key of this server. List the .env / config / key files of every trading process in "
+                   "deploy/secret_files.local (paths only) before you send a report that describes them")
+
+
+def scan_basis(secrets):
+    return "exact values from %d secret file(s) + pattern rules" % len(secrets.sources)
+
+
 def sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow):
     """status/sync.md: deterministic for an unchanged server (no clock in it), so an idle run makes no commit."""
     branch, detached = ctx.code_branch()
@@ -2311,16 +2461,17 @@ def sync_report(ctx, sg, sent, deferred, branch_bytes, secrets, allow):
     if sg.info.get("digest_png"):
         L.append("- whales/digest_latest.png is live/state/%s" % sg.info["digest_png"])
     sc = sg.info.get("scrub", {})
-    L.append("- privacy scrub: masked %d IPv4, %d IPv6 and %d e-mail address(es)"
-             % (sc.get("ipv4", 0), sc.get("ipv6", 0), sc.get("email", 0)))
+    L.append("- privacy scrub: masked %d IPv4, %d IPv6 and %d e-mail address(es); the path of this clone and of the "
+             "home folder is written as <clone> and <home> (%d place(s))"
+             % (sc.get("ipv4", 0), sc.get("ipv6", 0), sc.get("email", 0), sc.get("paths", 0)))
     if secrets.sources:
         L.append("- secret scan: clean. Exact values from %d secret file(s)%s. Pattern rules on. Allowlist lines: %d"
                  % (len(secrets.sources), " (live/.env and %d listed in deploy/secret_files.local)"
                     % (len(secrets.sources) - 1) if "live/.env" in [x.replace(os.sep, "/") for x in secrets.sources]
                     else " (no live/.env; all listed in deploy/secret_files.local)", len(allow)))
     else:
-        L.append("- secret scan: clean, pattern rules only. NO secret file is configured (no live/.env, nothing in "
-                 "deploy/secret_files.local): list the .env / config files of other bots there")
+        L.append("- **WARNING** secret scan: clean, but exact values from 0 secret file(s): pattern rules only. "
+                 + NO_SECRET_FILES)
     skipped = sg.skipped + [(it.rel, it.size, "over the %s per-push budget; goes out with a later run"
                              % human(MAX_PUSH_BYTES), it.outbox_src is not None) for it in deferred]
     L += ["", "## Skipped (NOT sent)", ""]
@@ -2625,6 +2776,7 @@ def mode_sync(args):
         check_local_files_ignored(ctx)
         secrets = load_secrets(ctx)
         allow = load_allowlist(ctx, secrets)
+        set_path_masks(ctx)
         vsay("secret scan: %d value(s) from %d file(s), %d allowlist line(s)"
              % (len(secrets.values), len(secrets.sources), len(allow)))
         sg = collect_all(ctx)
@@ -2636,8 +2788,12 @@ def mode_sync(args):
                 return EXIT_SECRET
             scrub = scrub_staging(ctx, sg)
             total = sum(i.size for i in sg.items)
-            say("collected %d file(s), %s; secret scan clean; masked %d IP and %d e-mail address(es)"
-                % (len(sg.items), human(total), scrub["ipv4"] + scrub["ipv6"], scrub["email"]))
+            say("collected %d file(s), %s; secret scan clean (%s); masked %d IP and %d e-mail address(es), "
+                "shortened %d path(s) of this server"
+                % (len(sg.items), human(total), scan_basis(secrets), scrub["ipv4"] + scrub["ipv6"], scrub["email"],
+                   scrub["paths"]))
+            if not secrets.sources:
+                warn(NO_SECRET_FILES + ".")
             if args.dry_run:
                 root = os.path.join(ctx.worktree, REPORT_ROOT)
                 say("--dry-run: this would be published under %s/ on branch %s:" % (REPORT_ROOT, SYNC_BRANCH))
@@ -2670,6 +2826,7 @@ def mode_scan_only(args):
         ctx = Ctx(need_git=False)
     secrets = load_secrets(ctx)
     allow = load_allowlist(ctx, secrets)
+    set_path_masks(ctx)
     files = []
     if os.path.isdir(target) and not os.path.islink(target):
         for r, dirs, fns in os.walk(target):
@@ -2679,7 +2836,7 @@ def mode_scan_only(args):
     else:
         files.append(target)
     hits, scanned, problems = [], 0, 0
-    totals = {"ipv4": 0, "ipv6": 0, "email": 0}
+    totals = {"ipv4": 0, "ipv6": 0, "email": 0, "paths": 0}
     base = target if os.path.isdir(target) else os.path.dirname(target)
     for p in files:
         rel = os.path.relpath(p, base).replace(os.sep, "/")
@@ -2704,7 +2861,7 @@ def mode_scan_only(args):
             hits += _scan_content(shown, data, kind, secrets, allow)
             _, counts = scrub_blob(data, kind)
             for k in totals:
-                totals[k] += counts[k]
+                totals[k] += counts.get(k, 0)
         except (ValueError, EOFError, OSError, zlib.error) as e:
             say("WOULD NOT BE SENT: %s (cannot be scanned: %s)" % (shown, e.__class__.__name__))
             problems += 1
@@ -2713,14 +2870,12 @@ def mode_scan_only(args):
     if hits:
         print_hits(hits)
         return EXIT_SECRET
-    say("scan clean: %d file(s), no secret found (exact values from %d secret file(s) + pattern rules)"
-        % (scanned, len(secrets.sources)))
+    say("scan clean: %d file(s), no secret found (%s)" % (scanned, scan_basis(secrets)))
     if any(totals.values()):
-        say("on sending, %d IP and %d e-mail address(es) would be masked"
-            % (totals["ipv4"] + totals["ipv6"], totals["email"]))
+        say("on sending, %d IP and %d e-mail address(es) would be masked and %d path(s) of this server shortened"
+            % (totals["ipv4"] + totals["ipv6"], totals["email"], totals["paths"]))
     if not secrets.sources:
-        say("note: no secret file is configured (no live/.env, nothing in deploy/secret_files.local): only the "
-            "pattern rules ran")
+        warn(NO_SECRET_FILES + ".")
     return EXIT_OK
 
 
@@ -2851,7 +3006,7 @@ def mode_inbox(args):
         if meta.get("needs_owner", "").lower() in ("yes", "true", "1"):
             flags.append("NEEDS THE OWNER: interactive session only")
         if not local:
-            flags.append("not in this checkout yet: run --pull")
+            flags.append("not in this checkout yet: it waits for an update to a commit id from the owner (--pull --to ID)")
         else:
             # What an unattended run may take is decided by the file in THIS checkout (it arrived with an update
             # that a person approved), never by a newer or different version on the remote branch.
@@ -2862,7 +3017,8 @@ def mode_inbox(args):
                 local_text = None
             if local_text is None or local_text != text:
                 local = False
-                flags.append("differs from the copy in this checkout: update first (--pull)")
+                flags.append("differs from the copy in this checkout: it waits for an update to a commit id from the owner "
+                             "(--pull --to ID)")
         if num in queued:
             print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it)" % name)
             continue
@@ -2932,8 +3088,9 @@ def pull_to(ctx, wanted, ref, branch, detached):
         raise SyncError(EXIT_PULL_REFUSED, "commit %s is not ahead of the current checkout (this tool only moves "
                                            "forward). Nothing changed." % full[:12])
     if detached:
-        raise SyncError(EXIT_PULL_REFUSED, "HEAD of the code checkout is detached: check out the code branch first:  "
-                                           "git checkout %s" % branch)
+        raise SyncError(EXIT_PULL_REFUSED, "HEAD of the code checkout is detached (not on a branch). Put it back on "
+                                           "the code branch without changing a file, then run this again:  "
+                                           "git checkout -B %s" % branch)
     dirty = [l for l in g.out("status", "--porcelain", "--untracked-files=no").splitlines() if l.strip()]
     if dirty:
         raise SyncError(EXIT_PULL_REFUSED, "the code checkout has %d locally modified tracked file(s): refusing to "
@@ -2990,18 +3147,20 @@ def mode_pull(args):
     if auto and risky:
         raise SyncError(EXIT_PULL_REFUSED, "AUTO_PULL is on, but this update changes %d file(s) that need a person "
                                            "(listed above as REVIEW FIRST): instructions or settings for Claude Code, "
-                                           "git modules, or names of server-only files. Nothing was pulled. Read the "
-                                           "diff, then update by hand:  git merge --ff-only refs/remotes/%s/%s"
-                        % (len(risky), ctx.remote, branch))
+                                           "git modules, or names of server-only files. Nothing was pulled. Tell the "
+                                           "owner. The update itself is only ever:  python3 deploy/sync_reports.py "
+                                           "--pull --to <commit id>  with the id he brings from the cloud session's "
+                                           "chat (never git pull or git merge by hand)." % len(risky))
     if not auto:
-        say("AUTO_PULL=1 is not set in deploy/server.env, so nothing was pulled. An update RUNS the new code here. "
-            "The safe way: the owner copies the commit id from the cloud session's chat and you run  "
-            "python3 deploy/sync_reports.py --pull --to <commit id>  (it refuses any other commit). "
-            "Setting AUTO_PULL=1 in deploy/server.env is the owner's decision alone.")
+        say("AUTO_PULL=1 is not set in deploy/server.env, so nothing was pulled: this command only lists. An update "
+            "RUNS the new code here. The one way to update: the owner copies the commit id from the cloud session's "
+            "chat and you run  python3 deploy/sync_reports.py --pull --to <commit id>  (it refuses any other commit). "
+            "Never git pull or git merge by hand. Automatic updates stay off (deploy/SERVER_RUNBOOK.md, section 5).")
         return EXIT_OK
     if detached:
         raise SyncError(EXIT_PULL_REFUSED, "HEAD of the code checkout is detached (not on a branch): refusing to move "
-                                           "it. Check out the code branch first:  git checkout %s" % branch)
+                                           "it. Put it back on the code branch without changing a file first:  "
+                                           "git checkout -B %s" % branch)
     dirty = [l for l in g.out("status", "--porcelain", "--untracked-files=no").splitlines() if l.strip()]
     if dirty:
         print("\n".join("  " + l for l in dirty[:50]), file=sys.stderr)
@@ -3048,6 +3207,18 @@ def safe_trace(exc):
 
 
 def main(argv=None):
+    out, err = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = PipeSafe(out), PipeSafe(err)      # `... | head` must not stop a sync half-way
+    try:
+        code = _main(argv)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        return code
+    finally:
+        sys.stdout, sys.stderr = out, err
+
+
+def _main(argv=None):
     global VERBOSE
     for stream in (sys.stdout, sys.stderr):             # a strange file name must not crash a print under LANG=C
         try:

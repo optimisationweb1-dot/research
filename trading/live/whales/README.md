@@ -97,7 +97,11 @@ Binance ETH: серия рыночных продаж на $10.2M за 1 с (с�
 
 Отдельно ставить ничего не нужно: монитор и сводки входят в общий набор и ставятся одной процедурой —
 `trading/deploy/SERVER_RUNBOOK.md` (`bash deploy/install.sh`, затем `bash deploy/install.sh --cron`).
-Библиотеки (`websockets`, `matplotlib`) ставятся в `trading/.venv`; нужен Python 3.9+.
+Библиотеки (`websockets`, `matplotlib`) ставятся в `trading/.venv`; нужен Python 3.9+ (`pip install` вручную
+не выполняется). Команды ниже — под обычным пользователем набора, не под root (если набор работает под
+`trader`: `su - trader -c 'cd ~/research-trading/trading && <команда>'`), в клоне той версии кода, номер
+которой владелец принёс из чата с облачным Claude; обновление — только
+`python3 deploy/sync_reports.py --pull --to <номер>` (ранбук, раздел 5).
 ```bash
 cd ~/research-trading/trading
 .venv/bin/python -m live.whales.test_whales            # тесты без сети, ~15 секунд, в конце ALL TESTS PASSED
@@ -105,7 +109,9 @@ cd ~/research-trading/trading
 .venv/bin/python -m live.whales.monitor --test-telegram   # одно тестовое сообщение; «NOT sent (HTTP 401…)» — неверный токен
 ```
 Токен Telegram берётся из того же `live/.env`, что и у ботов (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`);
-владелец вписывает его сам, в чат токен не присылается. Чтобы киты шли в отдельный чат, добавьте `WHALES_TG_CHAT_ID=`.
+владелец вписывает его сам, в чат токен не присылается. Отдельный `.env` для монитора не создаётся и
+`live/whales/env.example` вручную не копируется: это только справка по настройкам, нужные строки дописываются
+в `live/.env`, который создал `deploy/install.sh`. Чтобы киты шли в отдельный чат, добавьте `WHALES_TG_CHAT_ID=`.
 Монитор читает `live/.env` при старте: после изменения настроек — `python3 deploy/tick.py --restart whale_monitor`.
 
 Задачи планировщика (`deploy/jobs.conf`, время UTC):

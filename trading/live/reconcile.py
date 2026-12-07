@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare what a bot actually did (its own journal + state on the server) with the deterministic replay.
 
-    cd ~/research/trading
+    cd ~/research-trading/trading          # deploy kit clone (.venv/bin/python); old manual install: ~/research/trading
     python3 -m live.reconcile --trades live/state/trades_live.csv --state live/state/state_live.json
     python3 -m live.reconcile --trades live/state/trades_paper.csv --state live/state/state_paper.json
     python3 -m live.reconcile --trades live/state/trades_crowd_paper.csv --state live/state/state_crowd_paper.json
@@ -22,6 +22,13 @@ What is inferred and how (override with the options):
 Columns read from the TSMOM journal (written by tsmom_bot.record_trade): symbol side qty entry stop
 entry_time entry_bar exit_time exit reason R_est pnl_est; missing optional columns are tolerated.
 Crowd journal: symbol dir entry exit reason R pnl t_entry t_exit_bar.
+
+Copies published by deploy/sync_reports.py (branch server-sync: journals/trades_*.csv, state/state_*.json,
+logs/bot.log.tail.txt) work too, with two caveats that the tool handles and reports:
+    * the state copy has its keys sorted alphabetically, so the order in which the bot walks the symbols
+      (it decides who gets the 3% risk cap) is lost -> the bot's default order is used; pass --symbols
+      when SYMBOLS was customised;
+    * the log copy holds the last lines only -> the launch date is NOT taken from it; pass --start/--equity.
 
 Slippage sign: + means the real price was WORSE for the bot than the replay price, in basis points.
 """
@@ -63,9 +70,30 @@ def infer_mode(trades_path, state_path):
     return "paper"
 
 
+def is_log_tail(log_path):
+    """True for logs/NAME.log.tail.txt of deploy/sync_reports.py (last lines only: its first run line is not the launch)."""
+    try:
+        with open(log_path, errors="replace") as f:
+            return f.readline().startswith("# tail of ")
+    except OSError:
+        return False
+
+
+def bot_order(symbols, default):
+    """Symbol order the bot walks. State keys keep it on the server; a server-sync copy sorts them
+    alphabetically, then the bot's default order (restricted to these symbols) is the best guess.
+    Returns (symbols, note or None)."""
+    if len(symbols) > 1 and symbols == sorted(symbols) and set(symbols) <= set(default):
+        canon = [b for b in default if b in symbols]
+        if canon != symbols:
+            return canon, ("symbol order: the state lists them alphabetically (a server-sync copy) -> the bot's default "
+                           "order is used; pass --symbols if SYMBOLS was customised")
+    return symbols, None
+
+
 def read_log_start(log_path, mode):
     """(first run time ms, equity at the first run) from bot.log, or (None, None)."""
-    if not log_path or not os.path.exists(log_path):
+    if not log_path or not os.path.exists(log_path) or is_log_tail(log_path):
         return None, None
     tag = "[crowd paper]" if mode == "crowd" else f"[{mode}]"
     pat = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)Z \[(?:live|paper|crowd paper)\] equity ([0-9.]+)")
@@ -128,6 +156,22 @@ def _pair(actual, replay, key_bar=True):
     return pairs, miss, extra
 
 
+def _pair_exact(actual, replay):
+    """Pairing by symbol + side + entry time (crowd paper fills are stamped with the 4h bar open, so the
+    same trade has exactly the same entry time). Every row ends up matched, missing or extra."""
+    idx = {}
+    for j, r in enumerate(replay):
+        idx.setdefault((r["symbol"], r["side"], r["entry_time"]), []).append(j)
+    pairs, used = [], set()
+    for i, a in enumerate(actual):
+        j = next((j for j in idx.get((a["symbol"], a["side"], a["entry_time"]), []) if j not in used), None)
+        if j is not None:
+            used.add(j)
+            pairs.append((i, j))
+    hit = {i for i, _ in pairs}
+    return pairs, [j for j in range(len(replay)) if j not in used], [i for i in range(len(actual)) if i not in hit]
+
+
 def _bps(actual, ref, d, entry=True):
     """+ = worse for the bot. Entry: paying more (long) is worse. Exit: receiving less (long) is worse."""
     if not (np.isfinite(actual) and np.isfinite(ref)) or not ref:
@@ -180,6 +224,11 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
             symbols = sorted({a["symbol"] for a in actual}, key=lambda b: R.ALL20.index(b) if b in R.ALL20 else 99)
         if not symbols:
             raise SystemExit("cannot infer the symbol list (empty state and journal): pass --symbols")
+        symbols, order_note = bot_order(symbols, R.ALL20)
+        if order_note:
+            notes.append(order_note)
+    if log_path and os.path.exists(log_path) and is_log_tail(log_path):
+        notes.append("bot.log is a server-sync tail (last lines only): launch date and start equity are NOT read from it")
     log_start, log_eq = read_log_start(log_path, mode)
     if start is not None:
         s0, src = R.ms(start), "--start"
@@ -341,8 +390,13 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
         actual.append({"symbol": b, "side": "long" if p["dir"] > 0 else "short", "entry": _f(p.get("entry")),
                        "entry_time": R.iso(int(p["t0"])), "exit": float("nan"), "reason": "OPEN", "R": float("nan"), "pnl": float("nan"),
                        "qty": _f(p.get("qty")), "stop": _f(p.get("stop")), "exit_time": "", "signal_bar": "", "status": "open"})
+    notes = []
     if symbols is None:
-        symbols = list((state.get("last_bar") or {}).keys()) or R.MAIN10
+        symbols, order_note = bot_order(list((state.get("last_bar") or {}).keys()) or list(R.MAIN10), list(R.MAIN10))
+        if order_note:
+            notes.append(order_note)
+    if log_path and os.path.exists(log_path) and is_log_tail(log_path):
+        notes.append("bot.log is a server-sync tail (last lines only): launch date and start equity are NOT read from it")
     log_start, log_eq = read_log_start(log_path, "crowd")
     if start is not None:
         s0, src = R.ms(start), "--start"
@@ -363,12 +417,18 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
     replay = res["journal"].to_dict("records")
     for r in replay:
         r["signal_bar"] = ""
-    pairs, miss, extra = _pair(actual, replay, key_bar=False)
-    pairs = [(i, j) for i, j in pairs if actual[i]["entry_time"] == replay[j]["entry_time"]] or pairs
+    pairs, miss, extra = _pair_exact(actual, replay)
     lines = [f"RECONCILE crowd paper | launch {R.iso(s0)} ({src}) | {len(symbols)} symbols | replay {res['start']}..{res['end']}",
              f"trades: journal {sum(a['status'] == 'closed' for a in actual)} closed + {sum(a['status'] == 'open' for a in actual)} open | "
              f"replay {sum(r['status'] == 'closed' for r in replay)} closed + {sum(r['status'] == 'open' for r in replay)} open | "
              f"matched {len(pairs)} | missing in journal {len(miss)} | extra in journal {len(extra)}"]
+    lines += [f"NOTE {n}" for n in notes]
+    # the ratio archive lags the bot by 1-2 days: journal trades entered after the replay end are not differences
+    late = [i for i in extra if actual[i]["entry_time"] > res["end"]]
+    if lb and R.ms(res["end"]) < max(lb) + R.H4:
+        lines.append(f"NOTE the replay ends at {res['end']} (the Binance ratio archive lags the bot by 1-2 days), the bot is at "
+                     f"{R.iso(max(lb) + R.H4)}: {len(late)} of the EXTRA journal trades were entered after the replay end and are "
+                     f"not real differences; exits and equity after that time differ for the same reason")
     e_bps, dR, table = [], [], []
     for i, j in pairs:
         a, r = actual[i], replay[j]
@@ -395,16 +455,17 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
         if len(miss) > 20:
             lines.append(f"  ... {len(miss) - 20} more")
     if extra:
-        lines.append(f"EXTRA in the journal - not in the replay ({len(extra)}):")
+        lines.append(f"EXTRA in the journal - not in the replay ({len(extra)}, of which {len(late)} after the replay end):")
         lines += [f"  {actual[i]['symbol']} {actual[i]['side']} {actual[i]['entry_time']} @ {actual[i]['entry']:.6g} -> {actual[i]['reason']}"
-                  for i in extra[:20]]
+                  + (" (after the replay end)" if i in late else "") for i in extra[:20]]
     note = _missing_files_note(trades_path, state_path)
     if note:
         lines.append(note)
     if not actual:
         lines.append("journal and state hold no trades: look for 'data error: HTTP Error 400' in live/state/bot.log "
                      "(the shipped fetch_ratio asks Binance for 31 days of history and is refused; see results/replay_2026Q4.md)")
-    return {"text": "\n".join(lines), "table": pd.DataFrame(table), "pairs": pairs, "missing": miss, "extra": extra, "replay": res}
+    return {"text": "\n".join(lines), "table": pd.DataFrame(table), "pairs": pairs, "missing": miss, "extra": extra, "late": late,
+            "replay": res, "actual": actual}
 
 
 def main(argv=None):
