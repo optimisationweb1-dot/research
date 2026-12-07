@@ -10,8 +10,8 @@
   CONFIRMED needs p==floor (beats all) and size rests on F1 t. F3 = prototype stratified liquidation-shuffle placebo (week x signed
   own-move-in-sigma bin, joint long/short per bar) replacing within-set permutation p; A8 -> symmetric attribution note.
   L placebo only at looks (exploratory pass skips it: CPU).
-- 12:25 A9 appended to research/loggers_prereg.md (append-only, 0 deleted lines). Prototype own: p_sets<=.05 9%, p_shuf 0-2%, cand 2.9%->0/44.
-- 12:45 code F1-F6 done in common/gex/whales/liq/run_all (fast tests pass). Null study script results/loggers_amend2_null.py
+- ~11:58 A9 appended to research/loggers_prereg.md (append-only, 0 deleted lines). Prototype own: p_sets<=.05 9%, p_shuf 0-2%, cand 2.9%->0/44.
+- ~12:01 code F1-F6 done in common/gex/whales/liq/run_all (fast tests pass). Null study script results/loggers_amend2_null.py
   (resumable; csv results/loggers_amend2_null_{w,g23,g14,l_a,l_b}.csv). Started 2 background processes:
   A: --what l --models own,brk --part a ; B: w(ar x2 seeds, trend) -> g23 -> g14 --step 5 -> l lev,move1h --part b.
   To resume: rerun the same commands (they skip finished keys). Prototype proto_shuffle stopped (scratch).
