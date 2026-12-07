@@ -43,7 +43,8 @@ everything listed in `trading/deploy/SERVER_PROMPT.md`, section 6, "Phase 0". Ad
 - whether `git push origin server-sync` works from this server (the first real sync answers that; if it
   is rejected, the script prints the deploy-key steps: follow them with the owner and report);
 - the output of `python3 deploy/tick.py --check-config` and `python3 deploy/tick.py --list` if
-  `deploy/tick.py` exists (do not install the crontab line for this task).
+  `deploy/tick.py` exists (do not install the crontab line for this task; as root in the workbench of case B:
+  skip it, `tick.py` belongs to the kit user).
 
 ## Deliverable B: audit of the Zhao bot (read-only)
 

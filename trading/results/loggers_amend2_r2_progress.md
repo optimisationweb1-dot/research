@@ -38,3 +38,13 @@
   Summary script now also applies A9.9 to the verifier's null CSVs (read-only): 0 of 23 look-CONF with a following
   window replicated; G2 final 0/2541 (UB 0.12%).
   Interim own L: 1 final CONF via CANDIDATE->rep CONF (brk4h ADA+AVAX+LINK 2023-08..12, persistent breakout regime).
+- 17:59 L d120 done (2120 runs). g23 d120 at 1600.
+- 18:13 g23 d120 done (2548 runs + 4 earlier). B2 now g14 d120; A on L d180.
+- 18:20 G2/G3 d120 (F8 code): look CONF G2 3/2548 (0.12%), G3 7/2548 (0.27%); final after pairs 0/2528, 0/2527.
+  L d120: L1 look 2/2120 final 1/2116 (brk4h CAND->rep CONF), L2 1/2120 final 0. W d120: W1 1/1911 final 0.
+  e2e248 (scratchpad/amend2r2/e2e248.py, worker A paused): strong: G1 G4 G2 L1 L2 final CONFIRMED_STAT after
+  replication, W1 look CONF -> rep NO_EFFECT -> final NO_EFFECT, G3 NO_EFFECT at look; noise: all final NO_EFFECT;
+  reports 111-114 lines; outputs scratchpad/amend2r2/e2e/ (report_*_d124/d248.md, e2e248.json). 354 s.
+- 18:39 moved G fallback looks to workerB3.sh (waits for workerB2), killed waiting workerA2.sh
+- 19:00 power g,w done; B3 running g23 d180/240 + g14 d180; A on power l (75/172).
+- 19:01 report: owner tables, §3/§4 narrative, fill.py (scratchpad/amend2r2/fill.py) done; placeholders left: OWNER_POWER_TEXT, FX_FB, G_FB_N, N_TOTAL, N_POWER, FB_TEXT, POWER_TEXT, TEST_RESULT

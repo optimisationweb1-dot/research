@@ -1,11 +1,11 @@
 # cloud_signers: the public SSH key that signs the commits of this project's cloud sessions (the allowed-signers
 # format of ssh-keygen and git; lines starting with # are comments). PUBLIC key only: nothing secret in this file.
-# Fingerprint SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc, pinned 2026-12-07: every commit of the branches
-# claude/serene-cori-jokmev (58) and claude/gifted-fermat-4vd028 (12) carried a signature of this key, and GitHub
+# Fingerprint SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc, pinned 2026-12-07: on that day every commit of the
+# branches claude/serene-cori-jokmev and claude/gifted-fermat-4vd028 carried a signature of this key, and GitHub
 # reported them as verified (reason: valid).
-# NOT KNOWN (to be checked): whether this key belongs to this account's cloud sessions only or is shared by all Claude
-# Code cloud sessions. If it is shared, a signature raises the bar against a stolen GitHub login alone, but it does not
-# prove that a commit is this project's work: the cloud session's own check (deploy/inbox/README.md, section 3) stays.
+# SHARED (checked 2026-12-07, trading/results/recheck4_attack_r2.md): every Claude Code cloud session signs with this
+# key, so a signature stops mistakes and attackers without a Claude Code session; it does not prove that a commit is
+# this project's work: the cloud session's own check (deploy/inbox/README.md, section 3) stays.
 # deploy/sync_reports.py --pull reads this file as it is at HEAD of the server's checkout (never the copy in the commits
 # that are coming), and an update that changes it is REVIEW FIRST. The runbook, section 0.2, check 4, verifies the
 # first checkout with it.

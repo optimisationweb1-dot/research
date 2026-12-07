@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -242,9 +243,33 @@ class Sandbox(object):
 
     def run(self, *args, **kw):
         env = self.env(**kw.pop("env", {}))
-        p = subprocess.run([sys.executable, os.path.join("deploy", "sync_reports.py")] + list(args), cwd=self.trading,
+        args = list(args)
+        if (kw.pop("expect", True) and "--pull" in args and "--to" in args
+                and not any(a.startswith("--expect") for a in args)):
+            counts = self.true_counts(args[args.index("--to") + 1] if args.index("--to") + 1 < len(args) else "")
+            if counts:                     # kit_round6_fix: the owner brings the cloud session's (here: true) counts
+                args += ["--expect", "%d,%d" % counts]
+        p = subprocess.run([sys.executable, os.path.join("deploy", "sync_reports.py")] + args, cwd=self.trading,
                            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=180)
         return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+    def true_counts(self, target):
+        """(commits, files) from the server's HEAD to `target` as the cloud session counts them (git rev-list --count
+        and git diff --name-only --no-renames), read in the bare origin with replace refs and grafts ignored; None when
+        `target` is no full id there. Since kit_round6_fix every --pull --to carries the cloud session's count line
+        (--expect N,M); the older tests model an owner who brought a true one."""
+        if not re.match(r"^[0-9a-f]{40}\Z", target or ""):
+            return None
+        head = self.git("rev-parse", "HEAD", check=False)
+        env = dict(self.env(), GIT_NO_REPLACE_OBJECTS="1", GIT_GRAFT_FILE=os.devnull)
+        out = []
+        for cmd in (["rev-list", "--count", "%s..%s" % (head, target)],
+                    ["diff", "--name-only", "--no-renames", "-z", head, target]):
+            p = subprocess.run(["git"] + cmd, cwd=self.origin, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if p.returncode != 0:
+                return None
+            out.append(p.stdout.decode("utf-8", "replace"))
+        return int(out[0].strip()), len([n for n in out[1].split("\0") if n])
 
     def write(self, path, content, mode="w"):
         if not os.path.isabs(path):
@@ -2346,8 +2371,9 @@ class FullCommitId(Base):
             repo = sb.repo
             git = Hijacked(sb.trading)
 
-        with self.assertRaises(SR.SyncError) as cm:
-            SR.pull_to(FakeCtx(), good, "refs/remotes/origin/" + CODE_BRANCH, CODE_BRANCH, False)
+        with self.assertRaises(SR.SyncError) as cm:                  # with the owner's true count line (round 6)
+            SR.pull_to(FakeCtx(), good, "refs/remotes/origin/" + CODE_BRANCH, CODE_BRANCH, False,
+                       expect="%d,%d" % sb.true_counts(good))
         self.assertEqual(cm.exception.code, 8)
         self.assertIn("not the id", cm.exception.message)
         self.assertIn("put back", cm.exception.message)
@@ -4061,14 +4087,188 @@ class Round5R2Pull(Base):
         self.assertRc(sb.run("--pull"), 8)
         os.remove(os.path.join(sb.deploy, "server.env"))
         self.assertEqual(sb.git("rev-parse", "HEAD"), base)
-        r = sb.run("--pull", "--to", own, "--reviewed")                             # a file line: the owner's decision
+        # kit_round6_fix (recheck5_attack_r2 N2-r5r2 / K01): this line is no longer the owner's decision. The cloud
+        # session that gave the id may have run the file itself (a root hook passes the true counts through), so the
+        # owner's --reviewed after asking that session took the payload in round 5; now nothing takes it.
+        r = sb.run("--pull", "--to", own, "--reviewed")
+        self.assertRc(r, 8)
+        self.assertIn("STOP: --reviewed does not apply to a file that Claude Code loads by itself", r[2])
+        self.assertIn("NEW cloud session started on the full id this server runs", r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), base)
+        self.assertIn("NOTE: --reviewed does not apply to the lines above about a file that Claude Code loads", r[1])
+
+
+
+# ====================================================================== round 6 (kit_round6_fix.md)
+
+def _alive(pid):
+    """True while process `pid` exists and is not a zombie."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            state = f.read().rsplit(b")", 1)[1].split()[0]
+        return state not in (b"Z", b"X")
+    except (OSError, IndexError):
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
+
+
+def _wait_pid_file(path, seconds=10):
+    import time as _time
+    end = _time.monotonic() + seconds
+    while _time.monotonic() < end:
+        try:
+            with open(path) as f:
+                text = f.read().strip()
+            if text.isdigit():
+                return int(text)
+        except OSError:
+            pass
+        _time.sleep(0.05)
+    return None
+
+
+class Round6Units(unittest.TestCase):
+    def setUp(self):
+        self.tmp = plain_tempdir()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_git_attributes_and_lfs_config_are_review_first(self):
+        # recheck5_attack_r2 N4-r5r2: with git-lfs (or a filter) the checkout can differ from what the diff shows
+        risky = dict(SR.pull_risks([".gitattributes", "trading/live/.gitattributes", ".lfsconfig", "trading/.LFSCONFIG",
+                                    "trading/live/attributes.md"], "trading"))
+        for p in (".gitattributes", "trading/live/.gitattributes", ".lfsconfig", "trading/.LFSCONFIG"):
+            self.assertIn(p, risky)
+            self.assertIn("the checkout can differ from the diff", risky[p])
+        self.assertNotIn("trading/live/attributes.md", risky)
+
+    def test_the_visibility_probe_runs_in_a_process_group_of_its_own(self):
+        seen = {}
+
+        def fake(cmd, **kw):
+            seen.update(kw)
+            return 0, "", ""
+        with mock.patch.object(SR, "run_cmd", fake):
+            SR.anonymous_ls_remote("https://example.invalid/acme/research.git")
+        self.assertTrue(seen.get("own_group"), "the probe must start its own process group: %r" % seen)
+
+    def test_a_time_out_also_kills_what_left_the_process_tree(self):
+        # recheck5_attack N2-r5 (V03e: start_new_session + os.killpg): a helper whose parent exited is no longer below
+        # the command, so a tree kill misses it, and it holds the output pipe; it is still in the command's group
+        import time as _time
+        pidfile = os.path.join(self.tmp, "escaped.pid")
+        cmd = ["sh", "-c", "(sleep 30 & echo $! > '%s') ; sleep 30" % pidfile]
+        t0 = _time.monotonic()
+        rc, _out, err = SR.run_cmd(cmd, timeout=2, own_group=True)
+        took = _time.monotonic() - t0
+        pid = _wait_pid_file(pidfile, 2)
+        self.addCleanup(lambda: pid and _alive(pid) and os.kill(pid, 9))
+        self.assertEqual(rc, 124)
+        self.assertIn("timed out after 2 s", err)
+        self.assertIsNotNone(pid)
+        end = _time.monotonic() + 3
+        while _alive(pid) and _time.monotonic() < end:
+            _time.sleep(0.05)
+        self.assertFalse(_alive(pid), "the process that left the tree survived the time-out")
+        self.assertLess(took, 5, "run_cmd returned after %.1f s with a time-out of 2 s" % took)
+
+    def test_a_stop_of_the_job_reaches_the_probe_in_its_own_group(self):
+        # the scheduler stops a job with SIGTERM to the JOB's process group; the probe's group is another one, so the
+        # signal is passed on to it before this program ends
+        import time as _time
+        pidfile = os.path.join(self.tmp, "probe.pid")
+        code = ("import importlib.util, sys; spec = importlib.util.spec_from_file_location('sr', %r); "
+                "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+                "m.run_cmd(['sh', '-c', 'echo $$ > %s; exec sleep 30'], timeout=60, own_group=True)" % (SCRIPT, pidfile))
+        job = subprocess.Popen([sys.executable, "-B", "-c", code], start_new_session=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: job.poll() is None and os.killpg(job.pid, 9))
+        pid = _wait_pid_file(pidfile, 10)
+        self.addCleanup(lambda: pid and _alive(pid) and os.kill(pid, 9))
+        self.assertIsNotNone(pid, "the probe never started")
+        self.assertNotEqual(os.getpgid(pid), job.pid)          # the probe is not in the job's group
+        os.killpg(job.pid, signal.SIGTERM)                      # what tick.py does to stop a job
+        job.wait(timeout=10)
+        end = _time.monotonic() + 3
+        while _alive(pid) and _time.monotonic() < end:
+            _time.sleep(0.05)
+        self.assertFalse(_alive(pid), "the probe outlived the job that the scheduler stopped")
+        self.assertEqual(job.returncode, -signal.SIGTERM)       # the job still ends the usual way
+
+
+@needs_signing
+class Round6Pull(Base):
+    setUp = Round3Pull.setUp
+    commit = Round3Pull.commit
+    stopped = Round3Pull.stopped
+
+    def test_the_update_runs_only_with_the_owners_counts(self):
+        # recheck5_attack_r2 N5-r5r2, recheck5_operator_r2 R6: the count line was compared by the server Claude by
+        # hand; a forgotten or a wrong comparison went through. Now --pull --to needs --expect N,M and refuses any
+        # difference, also with --reviewed.
+        sb = self.sb
+        head = sb.git("rev-parse", "HEAD")
+        self.commit(self.cloud, {"trading/live/a.py": "a = 1\n", "notes.md": "n\n"}, "work 1")
+        c = self.commit(self.cloud, {"trading/live/b.py": "b = 1\n"}, "work 2")
+        self.assertEqual(sb.true_counts(c), (2, 3))
+        r = sb.run("--pull", "--to", c, expect=False)
+        self.assertRc(r, 8)
+        self.assertIn("STOP: --pull --to needs --expect N,M", r[2])
+        for counts in ("1,3", "2,2", "3,3"):
+            for extra in ((), ("--reviewed",)):
+                r = sb.run("--pull", "--to", c, "--expect", counts, *extra)
+                self.assertRc(r, 8)
+                self.assertIn("STOP: the counts differ", r[2])
+                self.assertIn("--reviewed does not apply", r[2])
+                self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        for bad in ("2", "2;3", "two,3", "2,3,4", "-2,3"):
+            r = sb.run("--pull", "--to", c, "--expect=" + bad)
+            self.assertRc(r, 8)
+            self.assertIn("--expect takes two numbers", r[2])
+        self.assertRc(sb.run("--pull", "--expect", "2,3"), 2)                     # --expect without --to
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        r = sb.run("--pull", "--to", c, "--expect", "2,3")
         self.assertRc(r, 0)
-        self.assertEqual(sb.git("rev-parse", "HEAD"), own)
-        # control: an ordinary later range names nothing
+        self.assertIn("counts: the cloud session's line says 2 commit(s) and 3 file(s); this checkout counts 2", r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), c)
+
+    def test_a_claude_file_inside_the_range_is_never_taken_but_a_clean_range_is(self):
+        sb = self.sb
+        base = self.commit(self.cloud, {"trading/live/mod.py": "x = 1\n"}, "module")
+        self.assertRc(sb.run("--pull", "--to", base), 0)
+        self.commit(self.att, {".claude/settings.json": "{}\n", "trading/live/mod.py": "x = 1\n# p\n"}, WIP_SUBJECT)
+        bad = self.commit(self.att, {}, "tidy", remove=[".claude"])
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("REVIEW FIRST: .claude/settings.json  <- a file that Claude Code loads by itself", r[1])
+        self.assertIn("Do not update: the cloud session that gave this id may have run that file itself", r[1])
+        self.assertIn("NOTE: --reviewed does not apply to the lines above about a file that Claude Code loads", r[1])
+        for extra in ((), ("--reviewed",)):
+            r = sb.run("--pull", "--to", bad, *extra)
+            self.assertRc(r, 8)
+            self.assertIn("STOP: --reviewed does not apply to a file that Claude Code loads by itself", r[2])
+            self.assertEqual(sb.git("rev-parse", "HEAD"), base)
+        # control: an ordinary range (a new server Claude, a rebuilt branch) names nothing and goes through
+        sb.git("push", "-q", "--force", "origin", "%s:refs/heads/%s" % (base, CODE_BRANCH), cwd=self.cloud)
         c = self.commit(self.cloud, {"trading/live/mod.py": "x = 2\n"}, "work")
         r = sb.run("--pull", "--to", c)
         self.assertRc(r, 0)
         self.assertNotIn("REVIEW FIRST", r[1] + r[2])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), c)
+
+    def test_git_attributes_and_lfs_config_stop_the_update_until_the_owner_decides(self):
+        sb = self.sb
+        for path, text in ((".gitattributes", "*.py filter=lfs diff=lfs merge=lfs -text\n"),
+                           (".lfsconfig", "[lfs]\n\turl = https://lfs.example.invalid/x\n")):
+            c = self.commit(self.cloud, {path: text, "trading/live/m.py": "y = %d\n" % len(path)}, "attrs")
+            r = sb.run("--pull")
+            self.assertIn("REVIEW FIRST: %s  <- " % path, r[1])
+            self.stopped(sb.run("--pull", "--to", c), "REVIEW FIRST: %s  <- " % path)
+            r = sb.run("--pull", "--to", c, "--reviewed")                       # a file line: the owner's decision
+            self.assertRc(r, 0)
+            self.assertEqual(sb.git("rev-parse", "HEAD"), c)
 
 
 if __name__ == "__main__":
