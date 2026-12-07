@@ -1,0 +1,502 @@
+{
+ "_about": "Response examples of the official Bybit v5 docs (https://bybit-exchange.github.io/docs/v5/..., read 2026-12-07). Mock data for deploy/test_zhao_fetch.py. No real account data. Lists are cut to one or two rows.",
+ "/v5/market/time": {
+  "doc": "market/time",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "timeSecond": "1688639403",
+    "timeNano": "1688639403423213947"
+   },
+   "retExtInfo": {},
+   "time": 1688639403423
+  }
+ },
+ "/v5/user/query-api": {
+  "doc": "user/apikey-info",
+  "response": {
+   "retCode": 0,
+   "retMsg": "",
+   "result": {
+    "id": "2208369",
+    "note": "testnet",
+    "apiKey": "XXXXXXXX",
+    "readOnly": 1,
+    "secret": "",
+    "permissions": {
+     "ContractTrade": [
+      "Order",
+      "Position"
+     ],
+     "Spot": [
+      "SpotTrade"
+     ],
+     "Wallet": [
+      "AccountTransfer",
+      "SubMemberTransfer"
+     ],
+     "Options": [],
+     "Derivatives": [
+      "DerivativesTrade"
+     ],
+     "CopyTrading": [],
+     "BlockTrade": [],
+     "Exchange": [
+      "ExchangeHistory"
+     ],
+     "NFT": [],
+     "Affiliate": [],
+     "Earn": [
+      "Earn"
+     ]
+    },
+    "ips": [
+     "18.181.170.164",
+     "13.212.45.47"
+    ],
+    "type": 1,
+    "deadlineDay": -2,
+    "expiredAt": "1970-01-01T00:00:00Z",
+    "createdAt": "2025-10-13T03:20:45Z",
+    "unified": 0,
+    "uta": 1,
+    "userID": 1448939,
+    "inviterID": 0,
+    "vipLevel": "PRO-1",
+    "mktMakerLevel": "0",
+    "affiliateID": 0,
+    "rsaPublicKey": "",
+    "isMaster": true,
+    "parentUid": "0",
+    "kycLevel": "LEVEL_1",
+    "kycRegion": "MYS"
+   },
+   "retExtInfo": {},
+   "time": 1776149990532
+  }
+ },
+ "/v5/account/info": {
+  "doc": "account/account-info",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "marginMode": "REGULAR_MARGIN",
+    "updatedTime": "1697078946000",
+    "unifiedMarginStatus": 4,
+    "dcpStatus": "OFF",
+    "timeWindow": 10,
+    "smpGroup": 0,
+    "isMasterTrader": false,
+    "spotHedgingStatus": "OFF"
+   }
+  }
+ },
+ "/v5/account/wallet-balance": {
+  "doc": "account/wallet-balance",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "list": [
+     {
+      "totalEquity": "3.31216591",
+      "accountIMRate": "0",
+      "totalMarginBalance": "3.00326056",
+      "totalInitialMargin": "0",
+      "accountType": "UNIFIED",
+      "totalAvailableBalance": "3.00326056",
+      "accountMMRate": "0",
+      "totalPerpUPL": "0",
+      "totalWalletBalance": "3.00326056",
+      "accountLTV": "0",
+      "totalMaintenanceMargin": "0",
+      "coin": [
+       {
+        "availableToBorrow": "3",
+        "bonus": "0",
+        "accruedInterest": "0",
+        "availableToWithdraw": "0",
+        "totalOrderIM": "0",
+        "equity": "0",
+        "totalPositionMM": "0",
+        "usdValue": "0",
+        "unrealisedPnl": "0",
+        "collateralSwitch": true,
+        "borrowAmount": "0.0",
+        "totalPositionIM": "0",
+        "walletBalance": "0",
+        "cumRealisedPnl": "0",
+        "locked": "0",
+        "marginCollateral": true,
+        "coin": "BTC"
+       }
+      ]
+     }
+    ]
+   },
+   "retExtInfo": {},
+   "time": 1690872862481
+  }
+ },
+ "/v5/account/fee-rate": {
+  "doc": "account/fee-rate",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "category": "spot",
+    "list": [
+     {
+      "symbol": "BTCUSDT",
+      "takerFeeRate": "0.001",
+      "makerFeeRate": "0.001",
+      "rpiMakerFeeRate": "0.001"
+     }
+    ]
+   },
+   "retExtInfo": {},
+   "time": 1787901023267
+  }
+ },
+ "/v5/execution/list": {
+  "doc": "order/execution",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "nextPageCursor": "132766%3A2%2C132766%3A2",
+    "category": "linear",
+    "list": [
+     {
+      "symbol": "ETHPERP",
+      "orderType": "Market",
+      "underlyingPrice": "",
+      "orderLinkId": "",
+      "side": "Buy",
+      "indexPrice": "",
+      "orderId": "8c065341-7b52-4ca9-ac2c-37e31ac55c94",
+      "stopOrderType": "UNKNOWN",
+      "leavesQty": "0",
+      "execTime": "1672282722429",
+      "feeCurrency": "",
+      "isMaker": false,
+      "execFee": "0.071409",
+      "feeRate": "0.0006",
+      "execId": "e0cbe81d-0f18-5866-9415-cf319b5dab3b",
+      "tradeIv": "",
+      "blockTradeId": "",
+      "markPrice": "1183.54",
+      "execPrice": "1190.15",
+      "markIv": "",
+      "orderQty": "0.1",
+      "orderPrice": "1236.9",
+      "execValue": "119.015",
+      "execType": "Trade",
+      "execQty": "0.1",
+      "closedSize": "",
+      "extraFees": "",
+      "seq": 4688002127
+     }
+    ]
+   },
+   "retExtInfo": {},
+   "time": 1672283754510
+  }
+ },
+ "/v5/position/closed-pnl": {
+  "doc": "position/close-pnl",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "nextPageCursor": "5a373bfe-188d-4913-9c81-d57ab5be8068%3A1672214887231423699%2C5a373bfe-188d-4913-9c81-d57ab5be8068%3A1672214887231423699",
+    "category": "linear",
+    "list": [
+     {
+      "symbol": "ETHPERP",
+      "orderType": "Market",
+      "leverage": "3",
+      "updatedTime": "1672214887236",
+      "side": "Sell",
+      "orderId": "5a373bfe-188d-4913-9c81-d57ab5be8068",
+      "closedPnl": "-47.4065323",
+      "avgEntryPrice": "1194.97516667",
+      "qty": "3",
+      "cumEntryValue": "3584.9255",
+      "createdTime": "1672214887231",
+      "orderPrice": "1122.95",
+      "closedSize": "3",
+      "avgExitPrice": "1180.59833333",
+      "execType": "Trade",
+      "fillCount": "4",
+      "cumExitValue": "3541.795"
+     }
+    ]
+   },
+   "retExtInfo": {},
+   "time": 1672284128523
+  }
+ },
+ "/v5/account/transaction-log": {
+  "doc": "account/transaction-log",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "nextPageCursor": "21963%3A1%2C14954%3A1",
+    "list": [
+     {
+      "transSubType": "",
+      "id": "592324_XRPUSDT_161440249321",
+      "symbol": "XRPUSDT",
+      "side": "Buy",
+      "funding": "-0.003676",
+      "orderLinkId": "",
+      "orderId": "1672128000-8-592324-1-2",
+      "fee": "0.00000000",
+      "change": "-0.003676",
+      "cashFlow": "0",
+      "transactionTime": "1672128000000",
+      "type": "SETTLEMENT",
+      "feeRate": "0.0001",
+      "bonusChange": "",
+      "size": "100",
+      "qty": "100",
+      "cashBalance": "5086.55825002",
+      "currency": "USDT",
+      "category": "linear",
+      "tradePrice": "0.3676",
+      "tradeId": "534c0003-4bf7-486f-aa02-78cee36825e4",
+      "extraFees": ""
+     },
+     {
+      "transSubType": "",
+      "id": "592324_XRPUSDT_161440249321",
+      "symbol": "XRPUSDT",
+      "side": "Buy",
+      "funding": "",
+      "orderLinkId": "linear-order",
+      "orderId": "592b7e41-78fd-42e2-9aa3-91e1835ef3e1",
+      "fee": "0.01908720",
+      "change": "-0.0190872",
+      "cashFlow": "0",
+      "transactionTime": "1672121182224",
+      "type": "TRADE",
+      "feeRate": "0.0006",
+      "bonusChange": "-0.1430544",
+      "size": "100",
+      "qty": "88",
+      "cashBalance": "5086.56192602",
+      "currency": "USDT",
+      "category": "linear",
+      "tradePrice": "0.3615",
+      "tradeId": "5184f079-88ec-54c7-8774-5173cafd2b4e",
+      "extraFees": ""
+     }
+    ]
+   },
+   "retExtInfo": {},
+   "time": 1672132481405
+  }
+ },
+ "/v5/position/list": {
+  "doc": "position",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "list": [
+     {
+      "positionIdx": 0,
+      "riskId": 1,
+      "riskLimitValue": "150",
+      "symbol": "BTCUSD",
+      "side": "Sell",
+      "size": "300",
+      "avgPrice": "27464.50441675",
+      "positionValue": "0.01092319",
+      "tradeMode": 0,
+      "positionStatus": "Normal",
+      "autoAddMargin": 1,
+      "adlRankIndicator": 2,
+      "leverage": "10",
+      "positionBalance": "0.00139186",
+      "markPrice": "28224.50",
+      "liqPrice": "",
+      "bustPrice": "999999.00",
+      "tpslMode": "Full",
+      "takeProfit": "0.00",
+      "stopLoss": "0.00",
+      "trailingStop": "0.00",
+      "unrealisedPnl": "-0.00029413",
+      "curRealisedPnl": "0.00013123",
+      "cumRealisedPnl": "-0.00096902",
+      "seq": 5723621632,
+      "isReduceOnly": false,
+      "createdTime": "1676538056258",
+      "updatedTime": "1697673600012"
+     }
+    ],
+    "nextPageCursor": "",
+    "category": "inverse"
+   },
+   "retExtInfo": {},
+   "time": 1697684980172
+  }
+ },
+ "/v5/order/realtime": {
+  "doc": "order/open-order",
+  "response": {
+   "retCode": 0,
+   "retMsg": "OK",
+   "result": {
+    "list": [
+     {
+      "orderId": "fd4300ae-7847-404e-b947-b46980a4d140",
+      "orderLinkId": "test-000005",
+      "blockTradeId": "",
+      "symbol": "ETHUSDT",
+      "price": "1600.00",
+      "qty": "0.10",
+      "side": "Buy",
+      "isLeverage": "",
+      "positionIdx": 1,
+      "orderStatus": "New",
+      "cancelType": "UNKNOWN",
+      "rejectReason": "EC_NoError",
+      "avgPrice": "0",
+      "leavesQty": "0.10",
+      "leavesValue": "160",
+      "cumExecQty": "0.00",
+      "cumExecValue": "0",
+      "cumExecFee": "0",
+      "timeInForce": "GTC",
+      "orderType": "Limit",
+      "stopOrderType": "UNKNOWN",
+      "orderIv": "",
+      "triggerPrice": "0.00",
+      "takeProfit": "2500.00",
+      "stopLoss": "1500.00",
+      "reduceOnly": false,
+      "closeOnTrigger": false,
+      "createdTime": "1684738540559",
+      "updatedTime": "1684738540561"
+     }
+    ],
+    "nextPageCursor": "page_args%3Dfd4300ae-7847-404e-b947-b46980a4d140%26symbol%3D6%26",
+    "category": "linear"
+   },
+   "retExtInfo": {},
+   "time": 1684765770483
+  }
+ },
+ "/v5/asset/deposit/query-record": {
+  "doc": "asset/deposit/deposit-record",
+  "response": {
+   "retCode": 0,
+   "retMsg": "success",
+   "result": {
+    "rows": [
+     {
+      "coin": "USDT",
+      "chain": "TRX",
+      "amount": "999.0496",
+      "txID": "04bf3fbad2fc85b107a42cfdc5ff83110092b606ca754efa0f032f8b94b3262e",
+      "status": 3,
+      "toAddress": "TDGYpm5zPacnEqKV34TJPuhJhHom9hcXAy",
+      "tag": "",
+      "depositFee": "",
+      "successAt": "1742728163000",
+      "confirmations": "50",
+      "txIndex": "0",
+      "blockHash": "000000000436ab4dabc8a4a87beb2262d2d87f6761a825494c4f1d5ae11b27e8",
+      "depositType": "0",
+      "fromAddress": "TJ7hhYhVhaxNx6BPyq7yFpqZrQULL3JSdb",
+      "id": "160237231"
+     }
+    ],
+    "nextPageCursor": "eyJtaW5JRCI6MTYwMjM3MjMxLCJtYXhJRCI6MTYwMjM3MjMxfQ=="
+   },
+   "retExtInfo": {},
+   "time": 1750798211884
+  }
+ },
+ "/v5/asset/deposit/query-internal-record": {
+  "doc": "asset/deposit/internal-deposit-record",
+  "response": {
+   "retCode": 0,
+   "retMsg": "success",
+   "result": {
+    "rows": [
+     {
+      "id": "1103",
+      "amount": "0.1",
+      "type": 1,
+      "coin": "ETH",
+      "address": "xxxx***@gmail.com",
+      "status": 2,
+      "createdTime": "1705393280",
+      "fromMemberId": "118027304",
+      "txID": "77c37e5c-d9fa-41e5-bd13-c9b59d95"
+     }
+    ],
+    "nextPageCursor": "eyJtaW5JRCI6MTEwMywibWF4SUQiOjExMDN9"
+   },
+   "retExtInfo": {},
+   "time": 1705395632689
+  }
+ },
+ "/v5/asset/withdraw/query-record": {
+  "doc": "asset/withdraw/withdraw-record",
+  "response": {
+   "retCode": 0,
+   "retMsg": "success",
+   "result": {
+    "rows": [
+     {
+      "coin": "USDC",
+      "chain": "ETH",
+      "amount": "41.43008",
+      "txID": "0x3d7bddb797f0e86420c982c0723653b8b728fd0ec9953b6b354445848d83a185",
+      "status": "success",
+      "toAddress": "0xE3De6d711e0951d34777b5Cd93c827F822ee8514",
+      "tag": "",
+      "withdrawFee": "5",
+      "createTime": "1742738305000",
+      "updateTime": "1742738340000",
+      "withdrawId": "131629076",
+      "withdrawType": 0
+     }
+    ],
+    "nextPageCursor": "eyJtaW5JRCI6MTMxNjAzNDU4LCJtYXhJRCI6MTMxNjI5MDc2fQ=="
+   },
+   "retExtInfo": {},
+   "time": 1750777316807
+  }
+ },
+ "/v5/asset/transfer/query-inter-transfer-list": {
+  "doc": "asset/transfer/inter-transfer-list",
+  "response": {
+   "retCode": 0,
+   "retMsg": "success",
+   "result": {
+    "list": [
+     {
+      "transferId": "selfTransfer_a1091cc7-9364-4b74-8de1-18f02c6f2d5c",
+      "coin": "USDT",
+      "amount": "5000",
+      "fromAccountType": "SPOT",
+      "toAccountType": "UNIFIED",
+      "timestamp": "1667283263000",
+      "status": "SUCCESS"
+     }
+    ],
+    "nextPageCursor": "eyJtaW5JRCI6MTM1ODQ2OCwibWF4SUQiOjEzNTg0Njh9"
+   },
+   "retExtInfo": {},
+   "time": 1670988271677
+  }
+ }
+}

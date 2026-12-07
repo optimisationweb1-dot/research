@@ -28,6 +28,7 @@ import os
 import random
 import re
 import sys
+import tempfile
 import zipfile
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
@@ -47,6 +48,8 @@ MAX_MD_LINES = 150
 MAX_FILE_MB = 300
 
 ND = "нет данных"
+TABLE_RU = {"symbol": "монета", "side": "сторона", "hour_block_utc": "часы входа UTC", "weekday": "день недели",
+            "holding": "время в сделке", "month": "месяц", "strategy_tag": "метка стратегии"}
 USD_LIKE = ("USDT", "USDC", "USD", "BUSD", "FDUSD", "TUSD", "USDE", "DAI", "VST")
 QUOTE_SUFFIXES = ("USDT", "USDC", "BUSD", "FDUSD", "USD")
 WEEKDAYS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -143,7 +146,8 @@ SPECIFIC_OPEN = ("tsopen", "opentime", "entrytime", "timeopen", "openedat", "ope
 # headers whose meaning depends on the content of the column ("Type" = side or order type)
 AMBIGUOUS_HEADERS = ("type", "tradetype", "operation", "ordertype", "direction", "action")
 SCHEMA_HELP = """\
-ACCEPTED INPUT (one file; .csv, .csv.gz, or .xlsx first sheet; delimiter , ; or tab is detected)
+ACCEPTED INPUT (one file, or several files of the same kind; .csv, .csv.gz, or .xlsx first sheet;
+delimiter , ; or tab is detected; lines before the header row are skipped)
 
 A. trades.csv - one row per CLOSED round trip
    ts_open_utc, ts_close_utc, symbol, side(long|short), qty, entry_price, exit_price,
@@ -191,6 +195,7 @@ def norm_header(h):
     return key, tz
 
 
+DECIMAL_COMMA = [False]   # set per run: a file with ";" as the delimiter writes numbers as 0,5
 _NUM_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 _EMPTY = ("", "-", "--", "—", "n/a", "na", "nan", "none", "null", "nil")
 
@@ -219,8 +224,9 @@ def to_number(cell):
         neg, s = True, s[1:-1]
     if "," in s and "." in s:
         s = s.replace(",", "") if s.rfind(",") < s.rfind(".") else s.replace(".", "").replace(",", ".")
-    elif "," in s:
-        s = s.replace(",", "") if re.match(r"^[+-]?\d{1,3}(,\d{3})+$", s) else s.replace(",", ".")
+    elif "," in s:                 # "1,234" is one thousand ..., unless the file uses decimal commas ("0,402")
+        thousands = re.match(r"^[+-]?[1-9]\d{0,2}(,\d{3})+$", s) and not DECIMAL_COMMA[0]
+        s = s.replace(",", "") if thousands else s.replace(",", ".")
     if not _NUM_RE.match(s):
         return None, None
     v = float(s)
@@ -231,6 +237,17 @@ def to_number(cell):
 
 def num(cell):
     return to_number(cell)[0]
+
+
+def fee_number(cell):
+    """Like to_number, and also reads a ccxt fee cell: {'cost': 0.04, 'currency': 'USDT'}."""
+    value, asset = to_number(cell)
+    if value is None and cell and "cost" in str(cell):
+        m = re.search(r"cost[\"']?\s*[:=]\s*[\"']?(-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)", str(cell))
+        c = re.search(r"currency[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9]+)", str(cell))
+        if m:
+            return float(m.group(1)), (c.group(1).upper() if c else None)
+    return value, asset
 
 
 def parse_bool(cell):
@@ -263,8 +280,8 @@ def make_tz(spec):
         except ImportError:
             continue
         except Exception:
-            raise InputError("--tz %r: unknown time zone name. Use a name such as Europe/Chisinau or an "
-                             "offset such as +02:00" % spec)
+            raise InputError("--tz %r: unknown time zone name, or this system has no time zone database (tzdata). "
+                             "Use a name such as Europe/Chisinau, or an offset such as +02:00" % spec)
     try:
         from dateutil import tz as _dtz
         z = _dtz.gettz(s)
@@ -305,19 +322,29 @@ def _offset_seconds(tok):
     return sign * (int(digits[:2]) * 3600 + int(digits[2:4] or 0) * 60)
 
 
+TS_MIN, TS_MAX = 1230768000.0, 4102444800.0      # 2009-01-01 .. 2100-01-01: anything else is not a trade time
+
+
 def parse_ts(cell, tz=timezone.utc, datefmt=None, dayfirst=None):
     """-> epoch seconds (float, UTC). Raises ValueError with a plain message."""
+    t = _parse_ts(cell, tz, datefmt, dayfirst)
+    if not TS_MIN <= t <= TS_MAX:
+        raise ValueError("time %r is outside the years 2009-2100" % str(cell)[:32])
+    return t
+
+
+def _parse_ts(cell, tz, datefmt, dayfirst):
     s = str(cell if cell is not None else "").strip().strip('"').strip("'")
     if s.lower() in _EMPTY:
         raise ValueError("empty time")
     if _NUM_RE.match(s):
         v = float(s)
-        if v >= 1e17:
-            return v / 1e9
-        if v >= 1e14:
-            return v / 1e6
-        if v >= 1e11:
-            return v / 1e3
+        for limit, unit in ((1e17, 10 ** 9), (1e14, 10 ** 6), (1e11, 10 ** 3)):
+            if v >= limit:
+                if s.lstrip("+").isdigit():                      # exact for whole seconds
+                    whole, part = divmod(int(s), unit)
+                    return whole + part / float(unit)
+                return v / unit
         if v >= 1e8:
             return v
         if 20000 <= v < 80000:                                   # Excel serial date (local wall time)
@@ -524,6 +551,7 @@ def read_table(path, delimiter=None, encoding=None, sheet=1):
                 best, delimiter = score, d
     elif delimiter in ("\\t", "tab", "TAB"):
         delimiter = "\t"
+    DECIMAL_COMMA[0] = (delimiter == ";")
     try:
         return [r for r in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
     except csv.Error as e:
@@ -559,7 +587,9 @@ def map_columns(headers, aliases, user_map, prefer=None):
         if field not in aliases:
             continue
         want = norm_header(src)[0]
-        idx = [i for i, (k, _) in enumerate(keys) if k == want or headers[i].strip().lower() == src.strip().lower()]
+        idx = [i for i, h in enumerate(headers) if str(h).strip().lower() == src.strip().lower()]
+        if not idx and want:
+            idx = [i for i, (k, _) in enumerate(keys) if k == want]
         if not idx:
             raise InputError("--map %s=%s: the file has no column %r. Columns in the file: %s"
                              % (field, src, src, ", ".join(repr(h) for h in headers if str(h).strip())))
@@ -629,10 +659,14 @@ def detect_kind(headers, user_map, forced):
     two_times = "ts_close" in tmap and (open_key in SPECIFIC_OPEN or "ts_open" in user_map)
     is_trades = two_times or ("entry_price" in tmap and "exit_price" in tmap)
     is_fills = all(k in fmap for k in ("ts", "qty", "price"))
-    if forced == "trades" or (forced in (None, "auto") and is_trades):
+    has_pnl = any(k in tmap for k in ("pnl_net", "pnl_gross", "pnl"))
+    auto = forced in (None, "auto")
+    if forced == "trades" or (auto and is_trades):
         return "trades", tmap, ttz
-    if forced == "fills" or (forced in (None, "auto") and is_fills):
+    if forced == "fills" or (auto and is_fills):
         return "fills", fmap, ftz
+    if auto and has_pnl:                           # close time + PnL only: still a journal of round trips
+        return "trades", tmap, ttz
     return None, tmap, ttz
 
 
@@ -670,6 +704,9 @@ class Ctx(object):
         self.tz = make_tz(args.tz)
         self.tz_label = args.tz or "UTC"
         self.naive_seen = False
+        self.exchange = "generic"
+        self.seen_ids = set()      # (symbol, trade id) over all files
+        self.dup_ids = 0
 
     def skip(self, reason, rowno=None, detail=None):
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
@@ -716,11 +753,11 @@ def parse_fills(rows, cmap, tz_hint, ctx, first_rowno):
     a = ctx.args
     tz = _tz_for("ts", tz_hint, ctx)
     fee_prices = dict(a.fee_asset_price or {})
-    raw_fee = [to_number(_cell(r, cmap, "fee"))[0] for r in rows] if "fee" in cmap else []
+    raw_fee = [fee_number(_cell(r, cmap, "fee"))[0] for r in rows] if "fee" in cmap else []
     fsign = _fee_sign(raw_fee)
     if "fee" in cmap and fsign < 0:
         ctx.note("Комиссии в файле записаны со знаком минус; это прочитано как расход.")
-    fills, seen_ids, dup = [], set(), 0
+    fills = []
     for k, row in enumerate(rows):
         rowno = first_rowno + k
         if not any(str(c).strip() for c in row):
@@ -762,7 +799,7 @@ def parse_fills(rows, cmap, tz_hint, ctx, first_rowno):
             continue
         fee_usd, fee_other, fee_asset = None, None, ""
         if "fee" in cmap:
-            fv, inline_asset = to_number(_cell(row, cmap, "fee"))
+            fv, inline_asset = fee_number(_cell(row, cmap, "fee"))
             asset = (_cell(row, cmap, "fee_asset").upper() if "fee_asset" in cmap else "") or inline_asset or ""
             if fv is not None:
                 cost = fsign * fv
@@ -786,10 +823,10 @@ def parse_fills(rows, cmap, tz_hint, ctx, first_rowno):
         rp = num(_cell(row, cmap, "realized_pnl")) if "realized_pnl" in cmap else None
         tid = _cell(row, cmap, "trade_id")
         if tid:
-            if (sym, tid) in seen_ids:
-                dup += 1
+            if (sym, tid) in ctx.seen_ids:
+                ctx.dup_ids += 1
                 continue
-            seen_ids.add((sym, tid))
+            ctx.seen_ids.add((sym, tid))
         role = parse_role(_cell(row, cmap, "maker_taker")) if "maker_taker" in cmap else None
         otype = clean_text(_cell(row, cmap, "order_type"), 24).lower() if "order_type" in cmap else ""
         fills.append({"ts": ts, "symbol": sym, "side": side, "ps": ps, "qty": qty, "price": price,
@@ -803,8 +840,6 @@ def parse_fills(rows, cmap, tz_hint, ctx, first_rowno):
             r2 = role_from_order_type(otype)
             if r2:
                 fills[-1]["role"], fills[-1]["role_src"] = r2, "order_type"
-    if dup:
-        ctx.note("Удалено повторов исполнений (одинаковый trade id): %d." % dup)
     if fills and fills[0]["ts"] > fills[-1]["ts"]:
         fills.reverse()                                   # newest-first export: keep the order inside one second
     fills.sort(key=lambda f: f["ts"])
@@ -844,8 +879,8 @@ def _new_cycle(f, direction, hedge):
             "lev": f["lev"], "t_last": f["ts"]}
 
 
-def _apply(cyc, f, q, opening):
-    """Book q units of fill f into cycle cyc (share = q / f.qty of the fee)."""
+def _apply(cyc, f, q, opening, rpnl_share=1.0):
+    """Book q units of fill f into cycle cyc: q / f.qty of its fee, rpnl_share of its reported realized PnL."""
     share = q / f["qty"] if f["qty"] else 0.0
     notional = q * f["price"]
     if opening:
@@ -857,9 +892,9 @@ def _apply(cyc, f, q, opening):
         cyc["out_notional"] += notional
         cyc["pos"] -= q
         cyc["otype_out"] = f["otype"]
-        if f["rpnl"] is not None:
-            cyc["rpnl"] += f["rpnl"]
-            cyc["rpnl_seen"] = True
+    if f["rpnl"] is not None and rpnl_share:
+        cyc["rpnl"] += f["rpnl"] * rpnl_share
+        cyc["rpnl_seen"] = True
     if f["fee"] is not None:
         cyc["fee"] += f["fee"] * share
         cyc["fee_seen"] = True
@@ -895,6 +930,15 @@ def _close_cycle(cyc):
             "leverage": cyc["lev"], "tag": "", "stop": None, "hedge": cyc["ps"] is not None}
 
 
+def _closes_unseen_position(f):
+    """A fill that meets a flat book but carries a realized PnL was closing a position opened before the journal
+    starts. A "PnL" that only equals the fill's own fee (some exports book the fee there) does not count."""
+    rp, fee = f["rpnl"], f["fee"]
+    if rp is None or abs(rp) <= 1e-12:
+        return False
+    return not (fee is not None and abs(abs(rp) - abs(fee)) <= 1e-6 * max(1.0, abs(fee)))
+
+
 def build_round_trips(fills):
     """Average-cost accounting per (symbol, position side). Returns (trips, open_positions, orphans).
     One-way mode: a fill larger than the position flips it (closes one round trip, opens the next).
@@ -913,7 +957,7 @@ def build_round_trips(fills):
         else:
             direction = cyc["dir"] if cyc else signed
             opening = (signed == direction)
-            if cyc is None and (f["is_close"] or (f["rpnl"] is not None and abs(f["rpnl"]) > 1e-12)):
+            if cyc is None and (f["is_close"] or _closes_unseen_position(f)):
                 opening = False                                     # a close of a position we never saw opened
         if opening:
             if cyc is None:
@@ -922,17 +966,20 @@ def build_round_trips(fills):
             continue
         have = cyc["pos"] if cyc else 0.0
         close_q = min(q, have)
-        if close_q > 0:
-            _apply(cyc, f, close_q, False)
+        rest = q - close_q
+        if rest <= 1e-9 * q:
+            rest = 0.0
+        flip = bool(rest) and not hedge and close_q > 0 and not f["is_close"]
+        if close_q > 0:                       # the exchange's realized PnL of a flipping fill is all from the close
+            _apply(cyc, f, close_q, False, 1.0 if (flip or not rest) else close_q / q)
             if cyc["pos"] <= 1e-9 * cyc["in_qty"]:
                 trips.append(_close_cycle(cyc))
                 books.pop(key)
                 cyc = None
-        rest = q - close_q
-        if rest > 1e-9 * q:
-            if not hedge and close_q > 0 and not f["is_close"]:      # flip: the remainder opens the other side
+        if rest:
+            if flip:                                                 # the remainder opens the other side
                 cyc = books[key] = _new_cycle(f, signed, False)
-                _apply(cyc, f, rest, True)
+                _apply(cyc, f, rest, True, 0.0)
             else:
                 share = rest / q
                 orphans.append({"symbol": f["symbol"], "ts": f["ts"], "qty": rest,
@@ -1037,7 +1084,7 @@ def _resolve_pnl(raw, ctx):
         e_net, e_gross, n = _fit(raw, "rep_amb")
         if a.pnl_is in ("net", "gross"):
             amb_is = a.pnl_is
-        elif a.exchange == "bitunix":
+        elif ctx.exchange == "bitunix":
             amb_is = "gross"
             ctx.note("Колонка PnL прочитана как результат ДО комиссий и фандинга (так описано в документации "
                      "Bitunix для истории позиций).")
@@ -1125,7 +1172,7 @@ def _resolve_pnl(raw, ctx):
 
 # ---------------------------------------------------------------------------------- side files
 def _simple_table(path, ctx, value_aliases, what):
-    rows = read_table(path, ctx.args.delimiter, ctx.args.encoding)
+    rows = read_table(path, ctx.args.delimiter, ctx.args.encoding)       # sets DECIMAL_COMMA for this file
     h = find_header(rows)
     if h is None:
         return [], {}
@@ -1207,6 +1254,8 @@ def allocate_funding(trips, funding):
         if cands is None and not f["symbol"] and len(by_sym) == 1:
             cands = list(by_sym.values())[0]
         hit = [t for t in (cands or []) if t["t_open"] <= f["ts"] <= t["t_close"]]
+        if not hit:                     # a per-position total is stamped a moment after the last fill: 2 min of slack
+            hit = [t for t in (cands or []) if t["t_open"] - 120 <= f["ts"] <= t["t_close"] + 120]
         if not hit:
             unallocated += f["value"]
             continue
@@ -1309,7 +1358,7 @@ def expected_longest_run(n, q):
     while length <= n:
         pr = prob_run_at_least(n, q, length)
         total += pr
-        if pr < 1e-7 or length > 400:
+        if pr < 1e-7:
             break
         length += 1
     return total
@@ -1558,7 +1607,8 @@ def analyze(trips, ctx, extras):
         S["max_drawdown_usd"] = dd
         S["max_drawdown_from_utc"] = iso(dd_from) if dd_from is not None else (S["period_start_utc"] if dd else None)
         S["max_drawdown_to_utc"] = iso(dd_to)
-        S["max_drawdown_pct_of_equity"] = 100.0 * dd / a.equity_usd if a.equity_usd else None
+        eq_ref = a.equity_usd or (equity[0][1] if equity else None)
+        S["max_drawdown_pct_of_equity"] = 100.0 * dd / eq_ref if eq_ref else None
         if all(t["t_close"] is not None for t in seq) and seq[-1]["t_close"] > seq[0]["t_close"]:
             lo, hi = seq[0]["t_close"], seq[-1]["t_close"]
             grid, j, val = [], 0, 0.0
@@ -1637,9 +1687,15 @@ def analyze(trips, ctx, extras):
     T["month"] = group_table(trips, month, "key")
     T["exit_reason"] = group_table(trips, lambda t: t["exit_reason"] or None, "n")
     T["strategy_tag"] = group_table(trips, lambda t: t["tag"] or None, "n")
+    for name, title in (("exit_reason", "причины выхода"), ("strategy_tag", "метки стратегии")):
+        if len(T[name]) > 20:                          # free text (an LLM's comment?), not a category
+            ctx.note("Колонка %s — свободный текст (%d разных значений): таблица по ней не строится."
+                     % (title, len(T[name])))
+            T[name] = []
 
+    # exit_reason is not tested: it is known only after the trade and is the outcome itself (a take-profit wins)
     tested = [(name, r) for name in ("symbol", "side", "hour_block_utc", "weekday", "holding", "month",
-                                     "exit_reason", "strategy_tag") for r in T[name] if not r["too_few"]]
+                                     "strategy_tag") for r in T[name] if not r["too_few"]]
     k_tests = len(tested)
     bonf = NormalDist().inv_cdf(1 - 0.025 / k_tests) if k_tests else None
     cands = []
@@ -1648,8 +1704,10 @@ def analyze(trips, ctx, extras):
         avg = r["avg_net_usd"] if r["avg_net_usd"] is not None else (r["gross_usd"] / r["n"] if r["gross_usd"]
                                                                      is not None else None)
         if tval is not None and avg is not None and avg > 0 and tval >= T_SIG:
-            cands.append(OrderedDict([("table", name), ("key", r["key"]), ("n", r["n"]), ("t", tval),
-                                      ("net_usd", r["net_usd"]), ("passes_bonferroni", tval >= bonf)]))
+            cands.append(OrderedDict([("table", name), ("table_ru", TABLE_RU[name]), ("key", r["key"]),
+                                      ("n", r["n"]), ("t", tval), ("net_usd", r["net_usd"]),
+                                      ("passes_bonferroni", tval >= bonf),
+                                      ("known_before_entry", name != "holding")]))
     subsets = OrderedDict([("subsets_tested", k_tests), ("bonferroni_t", bonf),
                            ("expected_false_positives_at_t2", 0.0228 * k_tests), ("positive_candidates", cands)])
 
@@ -1670,6 +1728,11 @@ def analyze(trips, ctx, extras):
         if zone(t_bps) != zone(t_g):
             C["caveats"].append("По доходности на сделку без учёта её размера картина другая (t = %s против %s "
                                 "в долларах): результат сильно зависит от размера позиций." % (f_num(t_bps), f_num(t_g)))
+    abs_sum = sum(abs(x) for x in gross_all)
+    C["largest_trade_share_pct"] = 100.0 * max(abs(x) for x in gross_all) / abs_sum if abs_sum > 0 else None
+    if C["largest_trade_share_pct"] is not None and C["largest_trade_share_pct"] >= 25 and len(gross_all) >= MIN_TRADES:
+        C["caveats"].append("Одна сделка даёт %s всего движения результата до издержек: вывод держится на ней "
+                            "(ликвидация или разовый выброс?)." % f_pct(C["largest_trade_share_pct"], 0))
     if S["period_days"] is not None and S["period_days"] < 14 and C["label"] != "INSUFFICIENT-DATA":
         C["caveats"].append("Период короче двух недель: это один рыночный режим, вывод может не повториться.")
     recon = extras.get("reconciliation")
@@ -1819,7 +1882,7 @@ def render_md(R, level=0):
     L = []
     L.append("# Аудит журнала сделок: %s" % I["label"])
     L.append("")
-    L.append("Файл `%s` · формат: %s · строк: %d · время: UTC · расчёт %s UTC · journal_audit %s" % (
+    L.append("Файл: `%s` · формат: %s · строк: %d · время: UTC · расчёт %s UTC · journal_audit %s" % (
         I["file"], I["kind_ru"], I["rows_total"], R["generated_utc"], VERSION.split(" ")[0]))
     L.append("Это расчёт по журналу, не финансовая рекомендация. Чего в журнале нет, то помечено «%s». "
              "1 bps = 0,01%%." % ND)
@@ -1852,6 +1915,8 @@ def render_md(R, level=0):
              "Срез с пометкой «мало» (меньше %d сделок) выводов не даёт." % MIN_TRADES)
     L.append("- Классы: COSTS-KILLED — плюс до издержек (t ≥ 2), минус после; NO-EDGE — до издержек ноль "
              "(|t| < 2); NEGATIVE-EDGE — минус до издержек (t ≤ −2); INSUFFICIENT-DATA — мало данных.")
+    L.append("- Для сравнения, наше исследование (trading/REPORT.md): внутридневные стратегии давали до издержек "
+             "≈ 0 и теряли издержки; круг 0,10–0,14% съедает 20–40% риска при стопе 0,3–0,5%.")
     return L
 
 
@@ -2001,7 +2066,7 @@ def _slices_md(R, level):
     L += _table_md("По месяцам (закрытие)" + (" — последние %d" % lim[1] if len(T["month"]) > lim[1] else ""),
                    months, lim[1], "Месяц")
     if level < 3 and len(T["exit_reason"]) > 1:
-        L += _table_md("По причине выхода", T["exit_reason"], 5, "Причина")
+        L += _table_md("По причине выхода (описание, не срез для отбора)", T["exit_reason"], 5, "Причина")
     if level < 2 and len(T["strategy_tag"]) > 1:
         L += _table_md("По метке стратегии", T["strategy_tag"], 5, "Метка")
     L.append("")
@@ -2014,10 +2079,12 @@ def _slices_md(R, level):
                  % (MIN_TRADES, k, f_num(sub["expected_false_positives_at_t2"]), f_num(sub["bonferroni_t"], 2)))
         if sub["positive_candidates"]:
             for c in sub["positive_candidates"][:4]:
+                tail = "проходит поправку; это повод проверить на новых данных, а не доказательство" \
+                    if c["passes_bonferroni"] else "поправку НЕ проходит, вероятно случайность"
+                if not c["known_before_entry"]:
+                    tail += "; время в сделке известно только после выхода — правилом отбора быть не может"
                 L.append("- Плюс с t ≥ 2: %s = %s (сделок %d, t = %s) — %s." % (
-                    c["table"], c["key"], c["n"], f_num(c["t"]),
-                    "проходит поправку; проверить на новых данных" if c["passes_bonferroni"]
-                    else "поправку НЕ проходит, вероятно случайность"))
+                    c["table_ru"], c["key"], c["n"], f_num(c["t"]), tail))
         else:
             L.append("Срезов с достоверным плюсом (t ≥ 2) нет.")
     ch = R["parameter_changes"]
@@ -2114,16 +2181,33 @@ def _round(obj):
 
 
 def _write(path, text, inputs):
+    """Write one output file. A regular file is replaced atomically through a temporary file next to it.
+    Anything else that already exists under that name (/dev/null, /dev/stdout, a pipe) is written INTO and is
+    never replaced; a directory is refused."""
     real = os.path.realpath(path)
     if real in inputs:
         raise InputError("Refusing to overwrite an input file: %s" % path)
-    d = os.path.dirname(real)
-    if d and not os.path.isdir(d):
-        os.makedirs(d)
-    tmp = real + ".tmp"
-    with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
-    os.replace(tmp, real)
+    try:
+        if os.path.isdir(real):
+            raise InputError("%s is a directory; give a file name." % path)
+        if os.path.lexists(real) and not os.path.isfile(real):
+            with io.open(real, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            return
+        d = os.path.dirname(real) or "."
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        fd, tmp = tempfile.mkstemp(dir=d, prefix=".journal_audit.", suffix=".tmp")     # mode 600
+        try:
+            with io.open(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            os.replace(tmp, real)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+    except OSError as e:
+        raise InputError("Cannot write %s: %s" % (path, e.strerror or e))
 
 
 def _csv_text(header, rows):
@@ -2200,7 +2284,9 @@ def build_parser():
                "NET-POSITIVE;\n  |t| < %g -> NO-EDGE;  t >= %g and net < 0 -> COSTS-KILLED.\n\n"
                "Exit codes: 0 report written (also for an empty journal), 2 the input cannot be read or mapped.\n"
                % (MIN_TRADES, T_SIG, T_SIG, T_SIG))
-    p.add_argument("journal", nargs="?", help="trades.csv or fills.csv (.csv, .csv.gz, .xlsx)")
+    p.add_argument("journal", nargs="*",
+                   help="trades.csv or fills.csv (.csv, .csv.gz, .xlsx). Several files of the same kind (monthly "
+                        "exports) are read as one journal; rows repeated in a later file are dropped")
     p.add_argument("--kind", choices=["auto", "trades", "fills"], default="auto",
                    help="what one row is: a closed round trip (trades) or one execution (fills). Default: detect")
     p.add_argument("--exchange", choices=["auto", "bingx", "bitunix", "generic"], default="auto",
@@ -2269,7 +2355,7 @@ def _parse_pairs(items, what, numeric=False):
 
 
 def run(argv=None):
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_intermixed_args(argv)      # files and options in any order
     if not args.journal:
         raise InputError("Give the journal file. Example: python3 deploy/journal_audit.py fills.csv   (see --help)")
     args.fee_asset_price = _parse_pairs(args.fee_asset_price, "--fee-asset-price", True)
@@ -2285,99 +2371,131 @@ def run(argv=None):
     if args.qty_mult <= 0:
         raise InputError("--qty-mult must be positive")
     ctx = Ctx(args)
-    inputs = set(os.path.realpath(x) for x in (args.journal, args.funding, args.equity, args.cashflows, args.changes)
+    journals = list(args.journal)
+    inputs = set(os.path.realpath(x) for x in journals + [args.funding, args.equity, args.cashflows, args.changes]
                  if x)
+    journals_real = set(os.path.realpath(x) for x in journals)
 
-    rows = read_table(args.journal, args.delimiter, args.encoding, args.sheet)
-    h = find_header(rows)
-    headers = [str(x) for x in rows[h]] if h is not None else []
-    data = rows[h + 1:] if h is not None else []
-    kind, cmap, tz_hint = (None, OrderedDict(), {})
-    if headers:
-        kind, cmap, tz_hint = detect_kind(headers, user_map, args.kind)
-        if kind:
-            cmap = resolve_ambiguous(headers, data, cmap, kind)
-    fmt = detect_format(headers) if headers else "empty file"
-    if args.exchange == "auto":
-        args.exchange = "bitunix" if fmt.startswith("Bitunix") else ("bingx" if fmt.startswith("BingX") else "generic")
-
+    files = [read_journal(path, args, user_map) for path in journals] if args.show_mapping else []
     if args.show_mapping:
-        out = ["file: %s" % os.path.basename(args.journal), "format: %s" % fmt, "kind: %s" % (kind or "NOT RECOGNISED"),
-               "header row: %s, data rows: %d" % ((h + 1) if h is not None else "none", len(data))]
-        for field, i in cmap.items():
-            out.append("  %-18s <- column %d %r" % (field, i + 1, headers[i]))
-        unused = [hh for i, hh in enumerate(headers) if i not in cmap.values() and hh.strip()]
-        out.append("not used: %s" % (", ".join(repr(x) for x in unused) or "-"))
-        out.append("fields you can set with --map FIELD=HEADER: %s" % ", ".join(
-            FILL_ALIASES if kind == "fills" else TRADE_ALIASES))
-        sys.stdout.write("\n".join(out) + "\n")
-        return 0 if (kind or not headers) else 2
-
-    if headers and not kind:
-        raise InputError(
-            "Cannot tell what the columns of %s mean.\n  Columns found: %s\n  For a fills file I need: time, side, "
-            "quantity, price.\n  For a trades file I need: open and close time, or entry and exit price.\n  Fix: "
-            "name the columns with --map, e.g. --map ts='Time' --map qty='Filled' --map price='Avg Price' "
-            "--map side='Direction', or see --help for the standard column names."
-            % (os.path.basename(args.journal), ", ".join(repr(x) for x in headers if x.strip())))
+        out, bad = [], False
+        for J in files:
+            out += ["file: %s" % J["name"], "format: %s" % J["fmt"], "kind: %s" % (J["kind"] or "NOT RECOGNISED"),
+                    "header row: %s, data rows: %d" % ((J["h"] + 1) if J["h"] is not None else "none", J["rows"])]
+            for field, i in J["cmap"].items():
+                out.append("  %-18s <- column %d %r" % (field, i + 1, J["headers"][i]))
+            unused = [hh for i, hh in enumerate(J["headers"]) if i not in J["cmap"].values() and hh.strip()]
+            out.append("not used: %s" % (", ".join(repr(x) for x in unused) or "-"))
+            out.append("fields you can set with --map FIELD=HEADER: %s" % ", ".join(
+                FILL_ALIASES if J["kind"] == "fills" else TRADE_ALIASES))
+            bad = bad or bool(J["headers"] and not J["kind"])
+        _emit("\n".join(out) + "\n")
+        return 2 if bad else 0
 
     fills, trips, open_positions, orphans, recon = [], [], [], [], None
-    first_rowno = (h or 0) + 2
+    kind, has_fee_col, has_funding_col, any_tz_hint = None, True, True, False
+    seen_fills, seen_trips, cross_dups = set(), set(), 0
+    for path in journals:
+        J = read_journal(path, args, user_map)                    # each file is parsed right after it is read:
+        files.append(J)                                           # DECIMAL_COMMA belongs to the file just read
+        headers, data, cmap, tz_hint = J["headers"], J["data"], J["cmap"], J["tz_hint"]
+        if not headers:
+            ctx.warn("Файл %s пуст: нет ни заголовка, ни строк." % J["name"] if len(journals) > 1
+                     else "Файл пуст: нет ни заголовка, ни строк.")
+            continue
+        if not J["kind"]:
+            raise InputError(
+                "Cannot tell what the columns of %s mean.\n  Columns found: %s\n  For a fills file I need: time, "
+                "side, quantity, price.\n  For a trades file I need: open and close time, or entry and exit price, "
+                "or a PnL column.\n  Fix: name the columns with --map, e.g. --map ts='Time' --map qty='Filled' "
+                "--map price='Avg Price' --map side='Direction', or see --help for the standard column names."
+                % (J["name"], ", ".join(repr(x) for x in headers if x.strip())))
+        if kind and J["kind"] != kind:
+            raise InputError("%s is a %s file but the files before it are %s files. Audit them separately, or "
+                             "force one reading with --kind." % (J["name"], J["kind"], kind))
+        kind = J["kind"]
+        any_tz_hint = any_tz_hint or bool(tz_hint)
+        ctx.exchange = args.exchange if args.exchange != "auto" else (
+            "bitunix" if J["fmt"].startswith("Bitunix") else ("bingx" if J["fmt"].startswith("BingX") else "generic"))
+        first_rowno = J["h"] + 2
+        if kind == "fills":
+            missing = [f for f in ("ts", "qty", "price") if f not in cmap]
+            if missing:
+                raise InputError("%s: the fills file lacks the column(s): %s. Use --map FIELD=HEADER."
+                                 % (J["name"], ", ".join(missing)))
+            if "side" not in cmap and not args.signed_qty:
+                if not any((num(_cell(r, cmap, "qty")) or 0) < 0 for r in data):
+                    raise InputError("%s: the fills file has no side column (buy/sell). Use --map side=HEADER, or "
+                                     "--signed-qty if sells are written as negative quantities." % J["name"])
+            if "symbol" not in cmap and not args.symbol:
+                ctx.note("В файле нет колонки монеты: все исполнения отнесены к одной монете (UNKNOWN).")
+            has_fee_col = has_fee_col and "fee" in cmap
+            part = parse_fills(data, cmap, tz_hint, ctx, first_rowno)
+            keys = [(f["ts"], f["symbol"], f["side"], f["ps"], f["qty"], f["price"], f["fee"], f["oid"]) for f in part]
+            keep = [f for f, k in zip(part, keys) if k not in seen_fills]
+            cross_dups += len(part) - len(keep)
+            seen_fills.update(keys)
+            fills += keep
+        else:
+            if not any(k in cmap for k in ("pnl_net", "pnl_gross", "pnl")) and \
+                    not all(k in cmap for k in ("side", "qty", "entry_price", "exit_price")):
+                raise InputError("%s: the trades file has no PnL column and not all of side, qty, entry_price, "
+                                 "exit_price. Use --map FIELD=HEADER (see --show-mapping)." % J["name"])
+            has_fee_col = has_fee_col and "fee" in cmap
+            has_funding_col = has_funding_col and "funding" in cmap
+            part, rc = parse_trades(data, cmap, tz_hint, ctx, first_rowno)
+            keys = [(t["t_open"], t["t_close"], t["symbol"], t["side"], t["qty"], t["entry"], t["exit"], t["net"],
+                     t["gross"]) for t in part]
+            keep = [t for t, k in zip(part, keys) if k not in seen_trips]
+            cross_dups += len(part) - len(keep)
+            seen_trips.update(keys)
+            trips += keep
+            if rc and (recon is None or rc["relative_difference"] > recon["relative_difference"]):
+                recon = rc
+
+    if ctx.dup_ids:
+        ctx.note("Удалено повторов исполнений (одинаковый trade id): %d." % ctx.dup_ids)
+    if cross_dups:
+        ctx.note("Файлы пересекаются: %d одинаковых строк из более поздних файлов удалено." % cross_dups)
     if kind == "fills":
-        missing = [f for f in ("ts", "qty", "price") if f not in cmap]
-        if missing:
-            raise InputError("The fills file lacks the column(s): %s. Use --map FIELD=HEADER." % ", ".join(missing))
-        if "side" not in cmap and not args.signed_qty:
-            neg = any((num(_cell(r, cmap, "qty")) or 0) < 0 for r in data)
-            if not neg:
-                raise InputError("The fills file has no side column (buy/sell). Use --map side=HEADER, or "
-                                 "--signed-qty if sells are written as negative quantities.")
-        if "symbol" not in cmap and not args.symbol:
-            ctx.note("В файле нет колонки монеты: все исполнения отнесены к одной монете (UNKNOWN).")
-        fills = parse_fills(data, cmap, tz_hint, ctx, first_rowno)
+        fills.sort(key=lambda f: f["ts"])
         trips, open_positions, orphans = build_round_trips(fills)
-        if any(t["hedge"] for t in trips) or any(f["ps"] for f in fills):
+        if any(f["ps"] for f in fills):
             ctx.note("Режим хеджирования: лонг и шорт одной монеты считаются отдельными позициями.")
-        if "fee" not in cmap:
+        if not has_fee_col:
             ctx.warn("В файле нет колонки комиссий: комиссии и чистый результат — «нет данных».")
         rp = [t for t in trips if t["rpnl"] is not None]
-        if rp:
-            scale = sum(abs(t["gross"]) for t in rp)
+        scale = sum(abs(t["gross"]) for t in rp)
+        if rp and scale > 0:
             e_gross = sum(abs(t["rpnl"] - t["gross"]) for t in rp)
             e_net = sum(abs(t["rpnl"] - (t["gross"] - (t["fee"] or 0.0))) for t in rp)
-            if scale > 0:
-                rel = min(e_gross, e_net) / scale
-                recon = {"against": "realized PnL column of the fills", "trades_compared": len(rp),
-                         "relative_difference": rel, "status": "OK" if rel <= RECON_TOL else "MISMATCH",
-                         "column_meaning": "gross (before fees)" if e_gross <= e_net else "net (after fees)"}
-                if rel > RECON_TOL:
-                    ctx.warn("Результат, собранный из исполнений, не сходится с колонкой realized PnL биржи "
-                             "(расхождение %.0f%% суммы): в выгрузке не хватает исполнений или количество не в "
-                             "монетах." % (100 * rel))
-        if any(split_symbol(s)[1] == "USD" for s in set(f["symbol"] for f in fills)):
+            rel = min(e_gross, e_net) / scale
+            recon = {"against": "realized PnL column of the fills", "trades_compared": len(rp),
+                     "relative_difference": rel, "status": "OK" if rel <= RECON_TOL else "MISMATCH",
+                     "column_meaning": "gross (before fees)" if e_gross <= e_net else "net (after fees)"}
+            if rel > RECON_TOL:
+                ctx.warn("Результат, собранный из исполнений, не сходится с колонкой realized PnL биржи "
+                         "(расхождение %.0f%% суммы): в выгрузке не хватает исполнений или количество не в "
+                         "монетах." % (100 * rel))
+        if any(split_symbol(sym)[1] == "USD" for sym in set(f["symbol"] for f in fills)):
             ctx.warn("Есть контракты с расчётом в монете (…USD): для них формула PnL другая, цифры по ним неверны.")
     elif kind == "trades":
-        if not any(k in cmap for k in ("pnl_net", "pnl_gross", "pnl")) and \
-                not all(k in cmap for k in ("side", "qty", "entry_price", "exit_price")):
-            raise InputError("The trades file has no PnL column and not all of side, qty, entry_price, exit_price. "
-                             "Use --map FIELD=HEADER (see --show-mapping).")
-        trips, recon = parse_trades(data, cmap, tz_hint, ctx, first_rowno)
-        if "fee" not in cmap:
+        if not has_fee_col:
             ctx.note("В файле нет колонки комиссий.")
-        if "funding" not in cmap and not args.funding:
+        if not has_funding_col and not args.funding:
             ctx.note("Фандинг в журнале не выделен: если он был, он сидит внутри результата или не учтён.")
-    else:
-        ctx.warn("Файл пуст: нет ни заголовка, ни строк.")
 
-    n_data = sum(1 for r in data if any(str(c).strip() for c in r))
+    n_data = sum(J["rows"] for J in files)
     n_skipped = sum(ctx.skipped.values())
     hard = sum(v for k, v in ctx.skipped.items() if not k.startswith("zero or empty quantity"))
     if n_data >= 10 and hard > 0.5 * n_data:
         raise InputError("%d of %d rows could not be read (%s). The column mapping is probably wrong: run with "
                          "--show-mapping.\n  %s" % (hard, n_data, "; ".join("%s: %d" % kv for kv in ctx.skipped.items()),
                                                     "\n  ".join(ctx.examples)))
-    if ctx.naive_seen and not args.tz and not tz_hint:
+    if ctx.naive_seen and not args.tz and not any_tz_hint:
         ctx.note("Время в файле без часового пояса: принято за UTC. Если это местное время — запустить с --tz.")
+    first = next((J for J in files if J["kind"]), files[0])
+    headers, cmap, fmt = first["headers"], first["cmap"], first["fmt"]
 
     funding_unalloc = None
     if args.funding and kind == "fills":
@@ -2403,12 +2521,16 @@ def run(argv=None):
     R["version"] = VERSION
     R["generated_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     R["input"] = OrderedDict([
-        ("file", os.path.basename(args.journal)), ("label", clean_text(args.label, 40) or "bot"),
+        ("file", ", ".join(J["name"] for J in files[:3]) + (" и ещё %d" % (len(files) - 3) if len(files) > 3 else "")),
+        ("files", [OrderedDict([("file", J["name"]), ("format_detected", J["fmt"]), ("rows", J["rows"])])
+                   for J in files]),
+        ("label", clean_text(args.label, 40) or "bot"),
         ("kind", kind or "empty"),
         ("kind_ru", {"fills": "исполнения (fills) → собраны сделки", "trades": "сделки (round trips)"}.get(kind, "пусто")),
         ("format_detected", fmt), ("rows_total", n_data), ("rows_skipped", n_skipped),
         ("skipped_reasons", ctx.skipped), ("fills", len(fills)),
-        ("timezone_of_naive_times", ctx.tz_label if args.tz else ("header hint" if tz_hint else "UTC (assumed)")),
+        ("timezone_of_naive_times", "not needed: every time carries its zone" if not ctx.naive_seen else (
+            ctx.tz_label if args.tz else ("from the column header" if any_tz_hint else "UTC (assumed)"))),
         ("mapping", OrderedDict((f, headers[i]) for f, i in cmap.items())),
         ("warnings", ctx.warnings), ("notes", ctx.notes)])
     R.update(analyze(trips, ctx, extras))
@@ -2425,29 +2547,57 @@ def run(argv=None):
     if args.out_dir:
         out_md = out_md or os.path.join(args.out_dir, "journal_audit.md")
         out_json = out_json or os.path.join(args.out_dir, "journal_audit.json")
-    written = []
+    outputs = []
     if out_md:
-        _write(out_md, md, inputs)
-        written.append(out_md)
+        outputs.append((out_md, md))
     if out_json:
-        _write(out_json, json.dumps(R, ensure_ascii=False, indent=1) + "\n", inputs)
-        written.append(out_json)
+        outputs.append((out_json, json.dumps(R, ensure_ascii=False, indent=1) + "\n"))
+    kept = []
     if args.export_dir:
-        p = os.path.join(args.export_dir, "trades.csv")
-        _write(p, export_trades_csv(trips), inputs)
-        written.append(p)
+        exports = [("trades.csv", export_trades_csv(trips))]
         if kind == "fills":
-            p = os.path.join(args.export_dir, "fills.csv")
-            _write(p, export_fills_csv(fills), inputs)
-            written.append(p)
+            exports.append(("fills.csv", export_fills_csv(fills)))
+        for name, text in exports:
+            path = os.path.join(args.export_dir, name)
+            if os.path.realpath(path) in journals_real:          # the journal already lies there under this name
+                kept.append(path)
+            else:
+                outputs.append((path, text))
+    for path, _ in outputs:                                      # nothing is written if one target is an input
+        if os.path.realpath(path) in inputs:
+            raise InputError("Refusing to overwrite an input file: %s. Choose another --out-* / --export-dir." % path)
+    written = []
+    for path, text in outputs:
+        _write(path, text, inputs)
+        written.append(path)
     if not (out_md and args.quiet):
         _emit(md)
     for ex in ctx.examples:
         sys.stderr.write("journal_audit: skipped %s\n" % ex)
     for w in written:
         sys.stderr.write("journal_audit: wrote %s\n" % w)
+    for w in kept:
+        sys.stderr.write("journal_audit: kept %s as it is (it is the input; check yourself that it is sanitized)\n" % w)
     sys.stderr.write("journal_audit: %s (%d round trips)\n" % (R["classification"]["label"], R["summary"]["trades"]))
     return 0
+
+
+def read_journal(path, args, user_map):
+    """Read one journal file and work out what its columns mean. Nothing is parsed yet."""
+    DECIMAL_COMMA[0] = False
+    rows = read_table(path, args.delimiter, args.encoding, args.sheet)
+    h = find_header(rows)
+    headers = [str(x) for x in rows[h]] if h is not None else []
+    data = rows[h + 1:] if h is not None else []
+    kind, cmap, tz_hint = None, OrderedDict(), {}
+    if headers:
+        kind, cmap, tz_hint = detect_kind(headers, user_map, args.kind)
+        if kind:
+            cmap = resolve_ambiguous(headers, data, cmap, kind)
+    name = re.sub(r"\d{6,}", "[id]", os.path.basename(path))      # export file names can carry an account id
+    return {"path": path, "name": name, "h": h, "headers": headers, "data": data, "kind": kind,
+            "cmap": cmap, "tz_hint": tz_hint, "fmt": detect_format(headers) if headers else "empty file",
+            "rows": sum(1 for r in data if any(str(c).strip() for c in r))}
 
 
 def _sum_by(orphans):
@@ -2470,6 +2620,11 @@ def main(argv=None):
         return run(argv)
     except InputError as e:
         sys.stderr.write("journal_audit: ERROR: %s\n" % e)
+        return 2
+    except (IOError, OSError) as e:
+        if isinstance(e, BrokenPipeError):
+            return 0
+        sys.stderr.write("journal_audit: ERROR: %s%s\n" % (e.strerror or e, (": %s" % e.filename) if e.filename else ""))
         return 2
     except BrokenPipeError:
         return 0

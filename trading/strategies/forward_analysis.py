@@ -415,6 +415,23 @@ def part_P1():
                           "capped_3pct_start_1001": bot_replica(fr, "2026-10-01", order),
                           "uncapped_start_0901": bot_replica(fr, "2026-09-01", order, cap_pct=1e9),
                           "uncapped_start_1001": bot_replica(fr, "2026-10-01", order, cap_pct=1e9)}
+    # --- what is still open at the end of the data, and how fragile the mark is
+    f_all = tr["all20"][tr["all20"]["t_entry"] >= FWD_START]
+    op = f_all[f_all["reason"] == "end"]
+    bump = 0.09     # BTC: 43.06k (close 2026-12-05, last bar) -> ~47k on 2026-12-07 as quoted in the task = +9%
+    dR = op["dir"] * bump * op["exit"] / (op["entry"] - op["stop"]).abs()
+    res["open_positions"] = {"n": int(len(op)), "n_short": int((op["dir"] < 0).sum()), "n_long": int((op["dir"] > 0).sum()),
+                             "sum_R": _r(op["R"].sum(), 2), "sum_usd": _r(op["R"].sum() * RISK_USD, 2),
+                             "closed_n": int((f_all["reason"] != "end").sum()),
+                             "closed_sum_R": _r(f_all.loc[f_all["reason"] != "end", "R"].sum(), 2),
+                             "closed_short_n": int(((f_all["reason"] != "end") & (f_all["dir"] < 0)).sum()),
+                             "closed_short_sum_R": _r(f_all.loc[(f_all["reason"] != "end") & (f_all["dir"] < 0), "R"].sum(), 2),
+                             "sensitivity_all_prices_plus_9pct_sum_R_change": _r(dR.sum(), 2),
+                             "sensitivity_all_prices_plus_9pct_FWD_sum_R": _r(f_all["R"].sum() + dR.sum(), 2),
+                             "sensitivity_note": "[estimate] every symbol +9% from its last close, no stop hit; formula: "
+                                                 "dR = dir * 0.09 * last_close / |entry - stop|",
+                             "median_unrealized_R": _r(op["R"].median(), 2),
+                             "by_symbol_R": {r.symbol: _r(r.R, 2) for r in op.itertuples(index=False)}}
     v = res["blocks"]["all20"]
     res["verdict"] = verdict(v, p_pl=res["placebo_shift"]["all20"]["p_avg_R"], m_ctl=None)
     res["verdict_other_universes"] = {u: verdict(res["blocks"][u], p_pl=res["placebo_shift"][u]["p_avg_R"]) for u in ("main", "holdout")}
@@ -588,7 +605,8 @@ def part_registry():
             except FileNotFoundError:
                 continue
             b.pop("mtm", None)
-            res["secondary"][f"{name}__{u}"] = {"job": job, "block": b, "verdict": verdict(b, primary=False)}
+            res["secondary"][f"{name}__{u}"] = {"job": job, "block": b, "verdict": verdict(b, primary=False),
+                                                "label_applicable": bool((b["OOS"].get("avg_R") or 0) > 0)}
     # ---- regime claim: low-vol breakouts beat high-vol breakouts
     res["regime_claim"] = {}
     for src in ("dvol", "rv"):
@@ -647,6 +665,8 @@ def part_registry():
         res["registry"]["rank_corr"][k] = {"OOS_vs_FWD": corr(d, "prior_OOS_avg_R", y),
                                            "IS_vs_OOS_benchmark": corr(d, "prior_IS_avg_R", "prior_OOS_avg_R"),
                                            "IS_vs_FWD": corr(d, "prior_IS_avg_R", y)}
+    res["registry"]["rank_corr_within_tf"] = {tf: corr(g, "prior_OOS_avg_R", "FWD_avg_R") for tf, g in ok.groupby("tf")}
+    res["registry"]["rank_corr_within_family"] = {fam: corr(g, "prior_OOS_avg_R", "FWD_avg_R") for fam, g in ok.groupby("family")}
     by = {}
     for cls, g in ok.groupby("formal_class"):
         by[cls] = {"n": int(len(g)), "share_FWD_positive_base": _r((g["FWD_avg_R"] > 0).mean(), 3),

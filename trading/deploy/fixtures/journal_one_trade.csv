@@ -1,0 +1,2 @@
+ts_open_utc,ts_close_utc,symbol,side,qty,entry_price,exit_price,fee_usd,funding_usd,pnl_usd_net,exit_reason,order_type_entry,order_type_exit,leverage,strategy_tag
+2026-11-03T12:05:00Z,2026-11-03T13:35:30Z,BTC-USDT,long,0.01,80000,79600,0.798,-0.05,-4.848,stop,market,market,10,zhao-v1

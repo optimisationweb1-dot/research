@@ -1,5 +1,5 @@
 {
- "note": "Binance Vision `metrics` archive: detect the timestamp convention per day and build a\nharmonized copy that emulates the archive as it was downloaded in September 2026.\n\nFINDING (2026-12-07, re-downloaded archive; see results/forward_test.md, section \"\u0414\u0430\u043d\u043d\u044b\u0435\"):\nthe 5-minute metrics rows are stamped in two different ways depending on the date:\n    'T' (start-stamped): the row stamped T describes the window [T, T+5min)\n    'E' (end-stamped)  : the row stamped T describes the window [T-5min, T)\ndetected per symbol and day from the correlation of log(sum_taker_long_short_vol_ratio) with the\ntaker buy/sell ratio of the 5m kline opened at T (-> 'T') or at T-5min (-> 'E'); the correlation\nis ~1.00 for the right alignment and ~0.1 for the wrong one.\n    re-downloaded archive : E 2024-01-01..2025-09-16, T 2025-09-17..09-30, E 2025-10-01..2026-02-04,\n                            T 2026-02-05..2026-11-15, E from 2026-11-16\n    September 2026 cache  : (inferred) E until 2024-02, T from 2024-03-01 to 2026-08-31 - with this\n                            assumption the September IS and OOS numbers of the metrics-based\n                            strategies are reproduced exactly (trade counts and avg R per symbol).\nSo the archive was re-published with a +5 minute stamp shift for 2024-03..2026-01, and the daily\nfiles switched to end-stamps again on 2026-11-16. With the strategies' fixed 6-minute lag neither\nconvention looks ahead; under 'E' the snapshot used at a bar close is simply 5 minutes older.",
+ "note": "Binance Vision `metrics` archive: detect the timestamp convention per day and build a\nharmonized copy that emulates the archive as it was downloaded in September 2026.\n\nFINDING (2026-12-07, re-downloaded archive; see results/forward_test.md, section \"\u0414\u0430\u043d\u043d\u044b\u0435\"):\nthe 5-minute metrics rows are stamped in two different ways depending on the date:\n    'T' (start-stamped): the row stamped T describes the window [T, T+5min)\n    'E' (end-stamped)  : the row stamped T describes the window [T-5min, T)\ndetected per symbol and day from the correlation of log(sum_taker_long_short_vol_ratio) with the\ntaker buy/sell ratio of the 5m kline opened at T (-> 'T') or at T-5min (-> 'E'); the correlation\nis ~1.00 for the right alignment and ~0.1 for the wrong one.\n    re-downloaded archive : E 2024-01-01..2025-09-16, T 2025-09-17..09-30, E 2025-10-01..2026-02-04,\n                            T 2026-02-05..2026-11-15, E from 2026-11-16\n    September 2026 cache  : E until 2024-03-03, T from 2024-03-04 to 2026-08-31.\nWhy: Binance writes the daily files end-stamped since 2026-11-16 and has been REGENERATING the\nhistorical files (2024-03-04 onwards) in the new convention since 2026-11-16; on 2026-12-07 the\nregeneration had reached 2025-09-18 and 2026-02-08 and was still running (HTTP Last-Modified of\nthe files, results/forward_metrics_headers.json). Files up to 2024-03-03 are the 2024 originals\n(end-stamped then and now). With the September convention restored the September IS and OOS\nnumbers of the metrics-based strategies are reproduced exactly. With the strategies' fixed\n6-minute lag neither convention looks ahead; under 'E' the snapshot used at a bar close is simply\n5 minutes older. A later re-download will contain more 'E' days - the detection below is\ndata-driven, so the harmonized copy stays the same.",
  "symbols": {
   "BTCUSDT": {
    "runs": [
@@ -35,7 +35,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "ETHUSDT": {
    "runs": [
@@ -71,7 +71,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "SOLUSDT": {
    "runs": [
@@ -107,7 +107,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "XRPUSDT": {
    "runs": [
@@ -143,7 +143,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "DOGEUSDT": {
    "runs": [
@@ -179,7 +179,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "BNBUSDT": {
    "runs": [
@@ -215,7 +215,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "ADAUSDT": {
    "runs": [
@@ -251,7 +251,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "AVAXUSDT": {
    "runs": [
@@ -287,7 +287,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "LINKUSDT": {
    "runs": [
@@ -323,7 +323,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "LTCUSDT": {
    "runs": [
@@ -359,7 +359,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "APTUSDT": {
    "runs": [
@@ -395,7 +395,7 @@
     ]
    ],
    "undetermined_days": 6,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "ARBUSDT": {
    "runs": [
@@ -431,7 +431,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "ATOMUSDT": {
    "runs": [
@@ -467,7 +467,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "BCHUSDT": {
    "runs": [
@@ -503,7 +503,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "DOTUSDT": {
    "runs": [
@@ -539,7 +539,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   },
   "ETCUSDT": {
    "runs": [
@@ -575,7 +575,7 @@
     ]
    ],
    "undetermined_days": 1,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "FILUSDT": {
    "runs": [
@@ -611,7 +611,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "NEARUSDT": {
    "runs": [
@@ -647,7 +647,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "OPUSDT": {
    "runs": [
@@ -683,7 +683,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205339
+   "rows_shifted": 204475
   },
   "UNIUSDT": {
    "runs": [
@@ -719,7 +719,7 @@
     ]
    ],
    "undetermined_days": 0,
-   "rows_shifted": 205051
+   "rows_shifted": 204187
   }
  },
  "share_of_days_all_symbols_agree": 0.9944

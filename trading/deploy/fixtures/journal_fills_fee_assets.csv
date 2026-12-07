@@ -1,0 +1,7 @@
+ts_utc,symbol,side,position_side,qty,price,fee,fee_asset,realized_pnl,order_type,maker_taker,order_id_hash
+2026-11-03T10:00:00Z,BTCUSDT,buy,,0.01,80000,0.000004,BTC,,market,taker,f1
+2026-11-03T11:00:00Z,BTCUSDT,sell,,0.01,81000,0.405,USDT,,market,taker,f2
+2026-11-03T12:00:00Z,ETHUSDT,buy,,1,3000,0.002,BNB,,market,taker,f3
+2026-11-03T13:00:00Z,ETHUSDT,sell,,1,2990,1.495,USDT,,market,taker,f4
+2026-11-03T14:00:00Z,SOLUSDT,buy,,10,150,0.75,USDC,,limit,maker,f5
+2026-11-03T15:00:00Z,SOLUSDT,sell,,10,151,0.755,USDC,,limit,maker,f6

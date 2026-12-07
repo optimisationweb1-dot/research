@@ -1,0 +1,293 @@
+{
+ "_about": "Response examples of the official BingX API docs (https://bingx-api.github.io/docs/, single-page app, read 2026-12-07). Mock data for deploy/test_zhao_fetch.py. No real account data. The docs mask ids with '*'. Some examples of the docs show the bare 'data' object: the wrapper {code, msg, data} is what the swap endpoints return in the other examples.",
+ "/openApi/swap/v2/server/time": {
+  "doc": "Market Data > Server time",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "serverTime": 1675319535362
+   }
+  }
+ },
+ "/openApi/v1/account/apiPermissions": {
+  "doc": "Account & Wallet > Query user API Key permissions",
+  "response": {
+   "apiKey": "",
+   "permissions": [
+    1,
+    2
+   ],
+   "ipAddresses": [],
+   "note": "demo"
+  }
+ },
+ "/openApi/swap/v2/user/commissionRate": {
+  "doc": "Trades > Query Trading Commission Rate",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "commission": {
+     "takerCommissionRate": 0.0005,
+     "makerCommissionRate": 0.0002
+    }
+   }
+  }
+ },
+ "/openApi/swap/v1/positionSide/dual": {
+  "doc": "Trades > Query position mode",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "dualSidePosition": "true"
+   }
+  }
+ },
+ "/openApi/swap/v3/user/balance": {
+  "doc": "Account > Query account data",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": [
+    {
+     "userId": "116***295",
+     "asset": "USDT",
+     "balance": "194.8212",
+     "equity": "196.7431",
+     "unrealizedProfit": "1.9219",
+     "realisedProfit": "-109.2504",
+     "availableMargin": "193.7609",
+     "usedMargin": "1.0602",
+     "freezedMargin": "0.0000"
+    }
+   ]
+  }
+ },
+ "/openApi/swap/v2/user/positions": {
+  "doc": "Account > Query position data",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": [
+    {
+     "positionId": "1735*****52",
+     "symbol": "BNB-USDT",
+     "currency": "USDT",
+     "positionAmt": "0.20",
+     "availableAmt": "0.20",
+     "positionSide": "SHORT",
+     "isolated": true,
+     "avgPrice": "246.43",
+     "initialMargin": "9.7914",
+     "leverage": 5,
+     "unrealizedProfit": "-0.0653",
+     "realisedProfit": "-0.0251",
+     "liquidationPrice": 294.16914617776246
+    }
+   ]
+  }
+ },
+ "/openApi/swap/v2/trade/openOrders": {
+  "doc": "Trades > Current All Open Orders",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "orders": [
+     {
+      "symbol": "BTC-USDT",
+      "orderId": 1733405587011123456,
+      "side": "SELL",
+      "positionSide": "LONG",
+      "type": "LIMIT",
+      "origQty": "0.0030",
+      "price": "44459.6",
+      "executedQty": "0.0000",
+      "avgPrice": "0.0",
+      "cumQuote": "0",
+      "stopPrice": "",
+      "profit": "0.0",
+      "commission": "0.0",
+      "status": "PENDING",
+      "time": 1702256915574,
+      "updateTime": 1702256915610,
+      "clientOrderId": "",
+      "leverage": "",
+      "postOnly": false,
+      "workingType": "MARK_PRICE"
+     }
+    ]
+   }
+  }
+ },
+ "/openApi/swap/v2/trade/allOrders": {
+  "doc": "Trades > Query Order history",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "orders": [
+     {
+      "symbol": "PYTH-USDT",
+      "orderId": 1736007506620112100,
+      "side": "SELL",
+      "positionSide": "SHORT",
+      "type": "LIMIT",
+      "origQty": "33",
+      "price": "0.3916",
+      "executedQty": "33",
+      "avgPrice": "0.3916",
+      "cumQuote": "13",
+      "stopPrice": "",
+      "profit": "0.0000",
+      "commission": "-0.002585",
+      "status": "FILLED",
+      "time": 1702731418000,
+      "updateTime": 1702731470000,
+      "clientOrderId": "",
+      "leverage": "15X",
+      "advanceAttr": 0,
+      "positionID": 0,
+      "orderType": "",
+      "workingType": "MARK_PRICE",
+      "stopGuaranteed": false,
+      "triggerOrderId": 1736012449498123456
+     }
+    ]
+   }
+  },
+  "error_range": {
+   "code": 80014,
+   "msg": "the query range is more than seven days",
+   "data": {}
+  }
+ },
+ "/openApi/swap/v2/trade/fillHistory": {
+  "doc": "Trades > Query historical transaction details",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": {
+    "fill_history_orders": [
+     {
+      "filledTm": "2023-12-16T20:58:36Z",
+      "volume": "4.10",
+      "price": "3.1088",
+      "qty": "12.74",
+      "quoteQty": "211.40",
+      "commission": "-0.0025",
+      "commissionAsset": "USDT",
+      "orderId": "1736007768311123456",
+      "tradeId": "241512",
+      "filledTime": "2023-12-16T20:58:36.000+0800",
+      "symbol": "WLD-USDT",
+      "role": "maker",
+      "side": "buy",
+      "positionSide": "short"
+     }
+    ],
+    "total": 290
+   }
+  }
+ },
+ "/openApi/swap/v2/user/income": {
+  "doc": "Account > Get Account Profit and Loss Fund Flow",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": [
+    {
+     "symbol": "LDO-USDT",
+     "incomeType": "FUNDING_FEE",
+     "income": "-0.0292",
+     "asset": "USDT",
+     "info": "Funding Fee",
+     "time": 1702713615000,
+     "tranId": "170***6*2_3*9_20***97",
+     "tradeId": "170***6*2_3*9_20***97"
+    }
+   ]
+  }
+ },
+ "/openApi/swap/v1/trade/positionHistory": {
+  "doc": "Trades > Query Position History",
+  "response": {
+   "code": 0,
+   "msg": "",
+   "data": [
+    {
+     "positionId": "180870089***590996",
+     "symbol": "BTC-USDT",
+     "isolated": false,
+     "positionSide": "LONG",
+     "openTime": 1720062873000,
+     "updateTime": 1720062878000,
+     "avgPrice": "58942.31",
+     "avgClosePrice": "58930.00",
+     "realisedProfit": "-0.04",
+     "netProfit": "-0.16",
+     "positionAmt": "33.0000",
+     "closePositionAmt": "33.0000",
+     "leverage": 20,
+     "closeAllPositions": true,
+     "positionCommission": "-0.11669358690000001",
+     "totalFunding": "0.00000000000000001388"
+    }
+   ]
+  }
+ },
+ "/openApi/api/v3/asset/transferRecord": {
+  "doc": "Account & Wallet > Asset transfer records new",
+  "response": {
+   "total": 2,
+   "rows": [
+    {
+     "asset": "VST",
+     "amount": "100000.00000000000000000000",
+     "status": "CONFIRMED",
+     "transferId": "37600111",
+     "timestamp": 1702252271000,
+     "fromAccount": "fund",
+     "toAccount": "spot"
+    }
+   ]
+  }
+ },
+ "/openApi/api/v3/capital/deposit/hisrec": {
+  "doc": "Account & Wallet > Deposit records",
+  "response": [
+   {
+    "amount": "49999.00000000000000000000",
+    "coin": "USDTTRC20",
+    "network": "TRC20",
+    "status": 1,
+    "address": "TP******B4v",
+    "addressTag": "",
+    "txId": "60*****1d",
+    "insertTime": 1701557778000,
+    "unlockConfirm": "2/2",
+    "confirmTimes": "2/2"
+   }
+  ]
+ },
+ "/openApi/api/v3/capital/withdraw/history": {
+  "doc": "Account & Wallet > Withdraw records",
+  "response": [
+   {
+    "address": "TR****zc",
+    "amount": "3500.00000000000000000000",
+    "applyTime": "2023-12-14T04:05:02.000+08:00",
+    "coin": "USDTTRC20",
+    "id": "125*****98",
+    "network": "TRC20",
+    "transferType": 1,
+    "transactionFee": "1.00000000000000000000",
+    "confirmNo": 2,
+    "info": "",
+    "txId": "b9***********b67"
+   }
+  ]
+ }
+}

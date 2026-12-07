@@ -1,0 +1,1 @@
+ts_open_utc,ts_close_utc,symbol,side,qty,entry_price,exit_price,fee_usd,funding_usd,pnl_usd_net,exit_reason,order_type_entry,order_type_exit,leverage,strategy_tag

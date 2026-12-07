@@ -2475,6 +2475,11 @@ def mode_inbox(args):
     say("inbox of code branch %s%s%s" % (branch, " (HEAD is detached)" if detached else "",
                                           "" if fetched else " - NOT fetched, the list may be old"))
     pending = 0
+    runnable = 0                 # pending, not expired, needs_owner is literally "no": what an unattended run may take
+
+    def shown(value):            # front-matter text comes from git: show a short, plain token, never free text
+        value = (value or "?").strip()
+        return value if re.match(r"^[A-Za-z0-9:._+-]{1,32}\Z", value) else "INVALID"
     for name in sorted(tasks):
         num = TASK_RE.match(name).group(1)
         text, local = tasks[name]
@@ -2495,11 +2500,19 @@ def mode_inbox(args):
             print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it)" % name)
             continue
         pending += 1
+        expires = meta.get("expires", "").strip()
+        if (meta.get("needs_owner", "").strip().lower() == "no" and re.match(r"^[0-9]{3,6}-[a-z0-9-]{1,80}\.md\Z", name)
+                and (expires.lower() == "never" or (exp is not None and exp >= ctx.now))):
+            runnable += 1
         print("  PENDING  %s  priority=%s needs_owner=%s expires=%s%s" % (
-            name, meta.get("priority", "?"), meta.get("needs_owner", "?"), meta.get("expires", "?"),
+            name if re.match(r"^[A-Za-z0-9._-]{1,120}\Z", name) else "(file name with unusual characters)",
+            shown(meta.get("priority")), shown(meta.get("needs_owner")), shown(meta.get("expires")),
             ("  [" + "; ".join(flags) + "]") if flags else ""))
     if not tasks:
         print("  (no task files %s/NNN-*.md)" % inbox_dir)
+    # for deploy/inbox_agent.sh: tasks an unattended run may look at. A task without a valid "expires"
+    # (a UTC time in the future, or the word never) or with any needs_owner value other than "no" is not counted.
+    print("RUNNABLE_WITHOUT_OWNER: %d" % runnable)
     print("PENDING: %d" % pending)
     if pending:
         say("reply to a task by writing live/state/outbox/inbox/NNN-<slug>-reply.md, then run the sync. "

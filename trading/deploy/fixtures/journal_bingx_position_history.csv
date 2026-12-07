@@ -1,0 +1,3 @@
+positionId,symbol,isolated,positionSide,openTime,updateTime,avgPrice,avgClosePrice,realisedProfit,netProfit,positionAmt,closePositionAmt,leverage,closeAllPositions,positionCommission,totalFunding
+1900000000000000001,LTC-USDT,false,LONG,1793707500000,1793880300000,95.18,129.48,102.9,99.6416,3.0,3.0,6,true,-0.33699,-2.92141
+1900000000000000002,BTC-USDT,true,SHORT,1793900000000,1793903600000,80000,80400,-4.0,-4.8020,0.01,0.01,10,true,-0.802,0

@@ -1,0 +1,11 @@
+ts_utc,symbol,side,position_side,qty,price,fee,fee_asset,realized_pnl,order_type,maker_taker,order_id_hash
+2026-11-01T10:00:00Z,BTC-USDT,buy,LONG,0.010,80000,0.40,USDT,0,market,taker,a1
+2026-11-01T10:05:00Z,BTC-USDT,buy,LONG,0.010,79000,0.395,USDT,0,limit,maker,a2
+2026-11-01T11:00:00Z,BTC-USDT,sell,LONG,0.005,80500,0.20125,USDT,5,market,taker,a3
+2026-11-01T12:00:00Z,BTC-USDT,sell,LONG,0.015,79000,0.5925,USDT,-7.5,market,taker,a4
+2026-11-01T10:30:00Z,BTC-USDT,sell,SHORT,0.020,80200,0.802,USDT,0,market,taker,b1
+2026-11-01T13:00:00Z,BTC-USDT,buy,SHORT,0.020,79700,0.797,USDT,10,market,taker,b2
+2026-11-02T09:00:00Z,ETH-USDT,buy,BOTH,1.0,3000,1.5,USDT,0,market,taker,c1
+2026-11-02T10:00:00Z,ETH-USDT,sell,BOTH,2.5,3030,3.7875,USDT,30,market,taker,c2
+2026-11-02T11:00:00Z,ETH-USDT,buy,BOTH,1.0,3010,1.505,USDT,20,market,taker,c3
+2026-11-02T12:00:00Z,SOL-USDT,sell,LONG,3,150,0.225,USDT,-4,market,taker,d1

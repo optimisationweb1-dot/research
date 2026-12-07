@@ -1,0 +1,3 @@
+positionId,symbol,maxQty,entryPrice,closePrice,liqQty,side,marginMode,positionMode,leverage,fee,funding,realizedPNL,liqPrice,ctime,mtime
+880001,ETHUSDT,2,3000,3015,0,LONG,ISOLATION,ONE_WAY,10,7.218,-0.5,30,2700,1793707500000,1793715000000
+880002,ETHUSDT,1,3010,3020,0,SHORT,ISOLATION,ONE_WAY,10,3.618,0.2,-10,3300,1793720000000,1793723600000

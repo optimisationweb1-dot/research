@@ -10,15 +10,19 @@ taker buy/sell ratio of the 5m kline opened at T (-> 'T') or at T-5min (-> 'E');
 is ~1.00 for the right alignment and ~0.1 for the wrong one.
     re-downloaded archive : E 2024-01-01..2025-09-16, T 2025-09-17..09-30, E 2025-10-01..2026-02-04,
                             T 2026-02-05..2026-11-15, E from 2026-11-16
-    September 2026 cache  : (inferred) E until 2024-02, T from 2024-03-01 to 2026-08-31 - with this
-                            assumption the September IS and OOS numbers of the metrics-based
-                            strategies are reproduced exactly (trade counts and avg R per symbol).
-So the archive was re-published with a +5 minute stamp shift for 2024-03..2026-01, and the daily
-files switched to end-stamps again on 2026-11-16. With the strategies' fixed 6-minute lag neither
-convention looks ahead; under 'E' the snapshot used at a bar close is simply 5 minutes older.
+    September 2026 cache  : E until 2024-03-03, T from 2024-03-04 to 2026-08-31.
+Why: Binance writes the daily files end-stamped since 2026-11-16 and has been REGENERATING the
+historical files (2024-03-04 onwards) in the new convention since 2026-11-16; on 2026-12-07 the
+regeneration had reached 2025-09-18 and 2026-02-08 and was still running (HTTP Last-Modified of
+the files, results/forward_metrics_headers.json). Files up to 2024-03-03 are the 2024 originals
+(end-stamped then and now). With the September convention restored the September IS and OOS
+numbers of the metrics-based strategies are reproduced exactly. With the strategies' fixed
+6-minute lag neither convention looks ahead; under 'E' the snapshot used at a bar close is simply
+5 minutes older. A later re-download will contain more 'E' days - the detection below is
+data-driven, so the harmonized copy stays the same.
 
-harmonize(): on every day flagged 'E' from 2024-03-01 on, shift the stamps by -5 minutes, so the
-whole history from 2024-03-01 follows the convention the frozen backtests were run with.
+harmonize(): on every day flagged 'E' from 2024-03-04 on, shift the stamps by -5 minutes, so the
+whole history follows the convention the frozen backtests were run with (September 2026 cache).
 Writes trading/data/forward/harm_root/ (gitignored): metrics/*.parquet + symlinks to klines,
 funding, dvol. Use it by setting bt.data.ROOT before running a strategy (forward_run --variant harm).
 
@@ -35,7 +39,7 @@ import bt.data as D
 
 SRC = D.ROOT
 ALT = os.path.join(SRC, "forward", "harm_root")
-OLD_CACHE_T_FROM = pd.Timestamp("2024-03-01", tz="UTC")   # inferred, see docstring
+OLD_CACHE_T_FROM = pd.Timestamp("2024-03-04", tz="UTC")   # first regenerated daily file (Last-Modified)
 RESULTS = os.path.join(os.path.dirname(SRC), "results")
 
 

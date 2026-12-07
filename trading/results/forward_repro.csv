@@ -26,13 +26,13 @@ funding_positioning_Az_ema_4h,harm,4h,"{""metrics"": true, ""funding"": true}",1
 funding_positioning_Az_none_4h,raw,4h,"{""metrics"": true, ""funding"": true}",281,281,-0.03,-0.03,166,166,-0.005,-0.005,0.0,0.0,True,0
 funding_positioning_Az_none_4h,harm,4h,"{""metrics"": true, ""funding"": true}",281,281,-0.03,-0.03,166,166,-0.005,-0.005,0.0,0.0,True,0
 funding_positioning_B_tdiv_4h,raw,4h,"{""metrics"": true, ""funding"": true}",121,124,0.022,0.085,195,193,-0.203,-0.141,-0.063,-0.062,False,0
-funding_positioning_B_tdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",125,124,0.101,0.085,193,193,-0.141,-0.141,0.016,0.0,False,0
+funding_positioning_B_tdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",124,124,0.085,0.085,193,193,-0.141,-0.141,0.0,0.0,True,0
 funding_positioning_B_topdiv_4h,raw,4h,"{""metrics"": true, ""funding"": true}",650,646,0.094,0.09,1219,1221,0.014,0.022,0.004,-0.008,False,4
-funding_positioning_B_topdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",647,646,0.089,0.09,1221,1221,0.022,0.022,-0.001,0.0,False,4
+funding_positioning_B_topdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",646,646,0.09,0.09,1221,1221,0.022,0.022,0.0,0.0,True,4
 funding_positioning_C_dcrowd_4h,raw,4h,"{""metrics"": true, ""funding"": true}",203,198,0.229,0.247,374,370,-0.023,-0.019,-0.018,-0.004,False,0
 funding_positioning_C_dcrowd_4h,harm,4h,"{""metrics"": true, ""funding"": true}",198,198,0.247,0.247,370,370,-0.019,-0.019,0.0,0.0,True,0
 funding_positioning_C_resid_4h,raw,4h,"{""metrics"": true, ""funding"": true}",644,647,0.089,0.077,1112,1111,-0.01,-0.011,0.012,0.001,False,5
-funding_positioning_C_resid_4h,harm,4h,"{""metrics"": true, ""funding"": true}",647,647,0.078,0.077,1111,1111,-0.011,-0.011,0.001,0.0,True,5
+funding_positioning_C_resid_4h,harm,4h,"{""metrics"": true, ""funding"": true}",647,647,0.077,0.077,1111,1111,-0.011,-0.011,0.0,0.0,True,5
 funding_positioning_D_oicrowd_4h,raw,4h,"{""metrics"": true, ""funding"": true}",210,212,0.058,0.07,470,474,-0.008,-0.004,-0.012,-0.004,False,0
 funding_positioning_D_oicrowd_4h,harm,4h,"{""metrics"": true, ""funding"": true}",212,212,0.07,0.07,474,474,-0.004,-0.004,0.0,0.0,True,0
 funding_positioning_R2Ffollow_4h,raw,4h,"{""metrics"": true, ""funding"": true}",95,95,0.149,0.149,72,72,0.035,0.035,0.0,0.0,True,1
@@ -59,15 +59,15 @@ funding_positioning_Az_ema_1h,harm,1h,"{""metrics"": true, ""funding"": true}",2
 funding_positioning_Az_none_1h,raw,1h,"{""metrics"": true, ""funding"": true}",303,303,0.013,0.013,189,189,-0.21,-0.21,0.0,0.0,True,0
 funding_positioning_Az_none_1h,harm,1h,"{""metrics"": true, ""funding"": true}",303,303,0.013,0.013,189,189,-0.21,-0.21,0.0,0.0,True,0
 funding_positioning_B_tdiv_1h,raw,1h,"{""metrics"": true, ""funding"": true}",575,574,0.066,0.065,998,1005,-0.066,-0.084,0.001,0.018,False,0
-funding_positioning_B_tdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",574,574,0.06,0.065,1005,1005,-0.084,-0.084,-0.005,0.0,False,0
+funding_positioning_B_tdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",574,574,0.065,0.065,1005,1005,-0.084,-0.084,0.0,0.0,True,0
 funding_positioning_B_topdiv_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1097,1096,0.092,0.077,2073,2108,-0.056,-0.07,0.015,0.014,False,4
-funding_positioning_B_topdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1096,1096,0.079,0.077,2108,2108,-0.07,-0.07,0.002,0.0,False,4
+funding_positioning_B_topdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1096,1096,0.077,0.077,2108,2108,-0.07,-0.07,0.0,0.0,True,4
 funding_positioning_C_dcrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1211,1188,0.064,0.085,2062,2061,-0.045,-0.039,-0.021,-0.006,False,3
-funding_positioning_C_dcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1187,1188,0.086,0.085,2061,2061,-0.039,-0.039,0.001,0.0,False,3
+funding_positioning_C_dcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1188,1188,0.085,0.085,2061,2061,-0.039,-0.039,0.0,0.0,True,3
 funding_positioning_C_level_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1185,1198,0.072,0.097,2153,2157,0.045,0.037,-0.025,0.008,False,4
-funding_positioning_C_level_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1196,1198,0.089,0.097,2157,2157,0.037,0.037,-0.008,0.0,False,4
+funding_positioning_C_level_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1197,1198,0.098,0.097,2157,2157,0.037,0.037,0.001,0.0,False,4
 funding_positioning_C_resid_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1407,1387,0.037,0.022,2574,2578,-0.012,-0.013,0.015,0.001,False,5
-funding_positioning_C_resid_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1388,1387,0.021,0.022,2578,2578,-0.013,-0.013,-0.001,0.0,False,5
+funding_positioning_C_resid_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1387,1387,0.022,0.022,2578,2578,-0.013,-0.013,0.0,0.0,True,5
 funding_positioning_D_oicrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",237,236,-0.215,-0.212,544,545,-0.1,-0.09,-0.003,-0.01,False,0
 funding_positioning_D_oicrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",236,236,-0.212,-0.212,545,545,-0.09,-0.09,0.0,0.0,True,0
 funding_positioning_R2Ffollow_1h,raw,1h,"{""metrics"": true, ""funding"": true}",133,133,0.114,0.114,93,93,0.233,0.233,0.0,0.0,True,0
@@ -75,9 +75,9 @@ funding_positioning_R2Ffollow_1h,harm,1h,"{""metrics"": true, ""funding"": true}
 funding_positioning_R2ctlPrice_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1716,1716,-0.058,-0.058,1478,1478,-0.09,-0.09,0.0,0.0,True,2
 funding_positioning_R2ctlPrice_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1716,1716,-0.058,-0.058,1478,1478,-0.09,-0.09,0.0,0.0,True,2
 funding_positioning_R2smartcrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",631,640,0.08,0.117,1311,1319,0.022,0.023,-0.037,-0.001,False,5
-funding_positioning_R2smartcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",640,640,0.117,0.117,1319,1319,0.023,0.023,0.0,0.0,True,5
+funding_positioning_R2smartcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",639,640,0.119,0.117,1319,1319,0.023,0.023,0.002,0.0,False,5
 funding_positioning_R3short_1h,raw,1h,"{""metrics"": true, ""funding"": true}",672,680,0.108,0.122,1096,1096,0.114,0.109,-0.014,0.005,False,0
-funding_positioning_R3short_1h,harm,1h,"{""metrics"": true, ""funding"": true}",678,680,0.117,0.122,1096,1096,0.109,0.109,-0.005,0.0,False,0
+funding_positioning_R3short_1h,harm,1h,"{""metrics"": true, ""funding"": true}",679,680,0.124,0.122,1096,1096,0.109,0.109,0.002,0.0,False,0
 mean_reversion_a_vwap_1h,raw,1h,"{""dvol"": true}",113,113,-0.254,-0.254,223,223,-0.118,-0.118,0.0,0.0,True,0
 mean_reversion_b0_bbctl_1h,raw,1h,"{""dvol"": true}",8463,8463,-0.123,-0.123,6888,6888,-0.085,-0.085,0.0,0.0,True,7
 mean_reversion_b_bb_1h,raw,1h,"{""dvol"": true}",2070,2070,-0.135,-0.135,2286,2286,-0.082,-0.082,0.0,0.0,True,7
@@ -90,7 +90,7 @@ oi_flow_buildctl_1h,harm,1h,"{""metrics"": true}",827,827,0.067,0.067,1721,1721,
 oi_flow_capit_1h,raw,1h,"{""metrics"": true}",43,47,-0.025,-0.084,101,105,-0.198,-0.206,0.059,0.008,False,2
 oi_flow_capit_1h,harm,1h,"{""metrics"": true}",47,47,-0.084,-0.084,105,105,-0.206,-0.206,0.0,0.0,True,2
 oi_flow_cont_1h,raw,1h,"{""metrics"": true}",672,701,0.009,-0.001,1272,1303,-0.024,-0.029,0.01,0.005,False,1
-oi_flow_cont_1h,harm,1h,"{""metrics"": true}",702,701,-0.002,-0.001,1303,1303,-0.029,-0.029,-0.001,0.0,False,1
+oi_flow_cont_1h,harm,1h,"{""metrics"": true}",701,701,-0.001,-0.001,1303,1303,-0.029,-0.029,0.0,0.0,True,1
 oi_flow_newpos_1h,raw,1h,"{""metrics"": true}",177,192,0.032,0.111,369,402,0.063,0.072,-0.079,-0.009,False,0
 oi_flow_newpos_1h,harm,1h,"{""metrics"": true}",192,192,0.111,0.111,402,402,0.072,0.072,0.0,0.0,True,0
 oi_flow_smart_1h,raw,1h,"{""metrics"": true}",1852,1892,0.038,0.033,3361,3367,-0.019,-0.02,0.005,0.001,False,3
@@ -126,9 +126,9 @@ oi_flow_cont_15m,harm,15m,"{""metrics"": true}",353,353,-0.006,-0.006,638,638,-0
 oi_flow_newpos_15m,raw,15m,"{""metrics"": true}",50,52,0.091,0.061,99,101,-0.087,-0.061,0.03,-0.026,False,0
 oi_flow_newpos_15m,harm,15m,"{""metrics"": true}",52,52,0.061,0.061,101,101,-0.061,-0.061,0.0,0.0,True,0
 oi_flow_smart_15m,raw,15m,"{""metrics"": true}",1405,1447,-0.037,-0.068,2362,2386,-0.059,-0.059,0.031,0.0,False,1
-oi_flow_smart_15m,harm,15m,"{""metrics"": true}",1446,1447,-0.068,-0.068,2386,2386,-0.059,-0.059,0.0,0.0,False,1
+oi_flow_smart_15m,harm,15m,"{""metrics"": true}",1447,1447,-0.068,-0.068,2386,2386,-0.059,-0.059,0.0,0.0,True,1
 oi_flow_squeeze_15m,raw,15m,"{""metrics"": true}",334,337,-0.045,-0.08,710,736,-0.151,-0.14,0.035,-0.011,False,0
-oi_flow_squeeze_15m,harm,15m,"{""metrics"": true}",337,337,-0.084,-0.08,736,736,-0.14,-0.14,-0.004,0.0,False,0
+oi_flow_squeeze_15m,harm,15m,"{""metrics"": true}",337,337,-0.08,-0.08,736,736,-0.14,-0.14,0.0,0.0,True,0
 oi_flow_taker_15m,raw,15m,"{""metrics"": true}",1261,1261,-0.16,-0.16,1016,1016,-0.252,-0.252,0.0,0.0,True,0
 oi_flow_taker_15m,harm,15m,"{""metrics"": true}",1261,1261,-0.16,-0.16,1016,1016,-0.252,-0.252,0.0,0.0,True,0
 session_time_a_break_15m,raw,15m,{},3167,3167,-0.041,-0.041,2979,2979,-0.058,-0.058,0.0,0.0,True,0
@@ -168,7 +168,7 @@ volume_absorption_a_fade_5m,raw,5m,{},475,475,-0.335,-0.335,1376,1376,-0.283,-0.
 volume_absorption_a_fade_lim_5m,raw,5m,{},352,352,-0.218,-0.218,1011,1011,-0.186,-0.186,0.0,0.0,True,0
 volume_absorption_a_follow_5m,raw,5m,{},7365,7365,-0.305,-0.305,11161,11161,-0.297,-0.297,0.0,0.0,True,2
 volume_absorption_b_oi_5m,raw,5m,"{""metrics"": true}",2405,2349,-0.307,-0.258,6046,6297,-0.282,-0.293,-0.049,0.011,False,2
-volume_absorption_b_oi_5m,harm,5m,"{""metrics"": true}",2286,2349,-0.322,-0.258,5946,6297,-0.295,-0.293,-0.064,-0.002,False,2
+volume_absorption_b_oi_5m,harm,5m,"{""metrics"": true}",2284,2349,-0.32,-0.258,5946,6297,-0.295,-0.293,-0.062,-0.002,False,2
 volume_absorption_b_sweep_5m,raw,5m,{},2469,2469,-0.284,-0.284,3930,3930,-0.319,-0.319,0.0,0.0,True,1
 volume_absorption_b_swing_5m,raw,5m,{},2032,2032,-0.232,-0.232,2845,2845,-0.327,-0.327,0.0,0.0,True,0
 volume_absorption_b_swing_lim_5m,raw,5m,{},1417,1417,-0.196,-0.196,1992,1992,-0.244,-0.244,0.0,0.0,True,0

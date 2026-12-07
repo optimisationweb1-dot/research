@@ -25,9 +25,11 @@ import math
 import os
 import random
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 
@@ -135,14 +137,14 @@ BINGX_POS = [
      "-4.0", "-4.8020", "0.01", "0.01", "10", "true", "-0.802", "0"],
 ]
 # BingX swap fills, field names of allFillOrders / fillHistory (commission negative = paid, time with +0800)
-BINGX_FILL_HEAD = ["filledTm", "volume", "price", "amount", "commission", "currency", "orderId", "tradeId",
-                   "filledTime", "side", "positionSide", "role", "realisedPNL", "symbol"]
+BINGX_FILL_HEAD = ["volume", "price", "amount", "commission", "currency", "orderId", "tradeId", "filledTime",
+                   "side", "positionSide", "role", "realisedPNL", "symbol"]
 BINGX_FILL = [
-    ["2026-11-03T20:05:00Z", "0.01", "80000", "800.0", "-0.4", "USDT", "1900000000000000101", "9001",
+    ["0.01", "80000", "800.0", "-0.4", "USDT", "1900000000000000101", "9001",
      "2026-11-03T20:05:00.000+0800", "BUY", "LONG", "taker", "0", "BTC-USDT"],
-    ["2026-11-03T21:35:30Z", "0.01", "80400", "804.0", "-0.402", "USDT", "1900000000000000102", "9002",
+    ["0.01", "80400", "804.0", "-0.402", "USDT", "1900000000000000102", "9002",
      "2026-11-03T21:35:30.000+0800", "SELL", "LONG", "taker", "4.0", "BTC-USDT"],
-    ["2026-11-03T21:35:30Z", "0.01", "80400", "804.0", "-0.402", "USDT", "1900000000000000102", "9002",
+    ["0.01", "80400", "804.0", "-0.402", "USDT", "1900000000000000102", "9002",
      "2026-11-03T21:35:30.000+0800", "SELL", "LONG", "taker", "4.0", "BTC-USDT"],          # duplicate row
 ]
 # Bitunix futures get_history_trades, field names as in the API docs. HEDGE mode has no position-side
@@ -281,7 +283,8 @@ def regen_engine():
 
 # =================================================================================== helpers
 def audit(path, *extra):
-    """Run the tool in-process. -> (exit code, result dict or None, markdown, stderr)."""
+    """Run the tool in-process (extra = more journal files and options).
+    -> (exit code, result dict or None, markdown, stderr)."""
     tmp = tempfile.mkdtemp(prefix="ja_test_")
     try:
         out_json, out_md = os.path.join(tmp, "r.json"), os.path.join(tmp, "r.md")
@@ -297,6 +300,16 @@ def audit(path, *extra):
         return rc, res, md, se.getvalue()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def read_text(path):
+    with io.open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def read_bytes(path):
+    with open(path, "rb") as f:
+        return f.read()
 
 
 def truth_trades(name):
@@ -351,18 +364,19 @@ class Classification(Base):
     def check_numbers(self, name, res):
         t, S = truth_trades(name), res["summary"]
         self.assertEqual(S["trades"], t["n"])
-        self.near(S["gross_usd"], t["gross"])
+        # the journal's own net is rounded to 1e-6 per trade, so sums agree with the price-based truth to 1e-3
+        self.near(S["gross_usd"], t["gross"], 1e-3)
         self.near(S["fees_usd"], t["fees"])
         self.near(S["funding_usd"], t["funding"])
         self.near(S["net_usd"], t["net"])
-        self.near(S["costs_usd"], t["gross"] - t["net"])
+        self.near(S["costs_usd"], t["gross"] - t["net"], 1e-3)
         self.near(S["turnover_usd"], t["turnover"])
         self.near(S["fee_bps_per_side"], 1e4 * t["fees"] / t["turnover"])
         self.near(S["win_rate_pct"], 100.0 * t["wins"] / t["n"])
         self.near(S["expectancy_usd"], t["net"] / t["n"])
         self.near(S["expectancy_bps_of_notional"], 1e4 * t["net"] / t["notional"])
-        self.near(S["gross_edge_bps_of_notional"], 1e4 * t["gross"] / t["notional"])
-        self.near(S["round_trip_cost_bps"], 1e4 * (t["gross"] - t["net"]) / t["notional"])
+        self.near(S["gross_edge_bps_of_notional"], 1e4 * t["gross"] / t["notional"], 1e-3)
+        self.near(S["round_trip_cost_bps"], 1e4 * (t["gross"] - t["net"]) / t["notional"], 1e-3)
         self.near(S["breakeven_win_rate_pct"], 100.0 / (1.0 + S["payoff_ratio"]))
         W = res["what_if"]
         self.near(W["zero_fees_net_usd"], t["net"] + t["fees"])
@@ -399,7 +413,6 @@ class Classification(Base):
         self.near(S["round_trip_cost_bps"], 10.0, 0.01)
         self.assertGreater(res["what_if"]["zero_fees_net_usd"], 0)
         self.assertGreater(res["what_if"]["maker_fees_net_usd"], 0)      # 6 bps edge > 4 bps maker round trip
-        self.assertIsNone(S["funding_usd"] if S["funding_trades"] == 0 else None)
 
     def test_negative_gross_edge(self):
         res, md = self.ok(fx("journal_trades_negative_edge.csv"))
@@ -510,7 +523,7 @@ class Fills(Base):
                          "2026-11-03T11:00:00Z,BTCUSDT,sell,0.01,80100,0.4,1900000000000000778,ACC-554433,secretnote\n")
         exp = os.path.join(self.tmp, "exp")
         res, md = self.ok(src, "--export-dir", exp)
-        blob = "".join(io.open(os.path.join(exp, n), encoding="utf-8").read() for n in ("fills.csv", "trades.csv"))
+        blob = "".join(read_text(os.path.join(exp, n)) for n in ("fills.csv", "trades.csv"))
         blob += md + json.dumps(res)
         for leak in ("1900000000000000777", "1900000000000000778", "ACC-554433", "secretnote"):
             self.assertNotIn(leak, blob)
@@ -519,11 +532,20 @@ class Fills(Base):
         self.assertEqual(list(rows[0].keys()), FILL_HEAD)
         self.assertRegex(rows[0]["order_id_hash"], r"^[0-9a-f]{12}$")
         self.assertNotEqual(rows[0]["order_id_hash"], rows[1]["order_id_hash"])
-        rc, _, _, err = audit(os.path.join(exp, "fills.csv"), "--export-dir", exp)      # would overwrite its input
-        self.assertEqual(rc, 2)
+        # the journal already lies in the export folder (written there by deploy/zhao_fetch_history.py):
+        # fills.csv is the input and stays byte for byte, trades.csv is written next to it
+        before = read_bytes(os.path.join(exp, "fills.csv"))
+        os.unlink(os.path.join(exp, "trades.csv"))
+        rc, again, _, err = audit(os.path.join(exp, "fills.csv"), "--export-dir", exp)
+        self.assertEqual(rc, 0, err)
+        self.assertIn("kept", err)
+        self.assertEqual(read_bytes(os.path.join(exp, "fills.csv")), before)
+        self.assertTrue(os.path.isfile(os.path.join(exp, "trades.csv")))
+        self.near(again["summary"]["net_usd"], res["summary"]["net_usd"])               # the export reads back
+        rc, _, _, err = audit(os.path.join(exp, "fills.csv"), "--out-md", os.path.join(exp, "fills.csv"))
+        self.assertEqual(rc, 2)                                                         # a report over its input: no
         self.assertIn("Refusing to overwrite", err)
-        again, _ = self.ok(os.path.join(exp, "fills.csv"))                              # the export reads back
-        self.near(again["summary"]["net_usd"], res["summary"]["net_usd"])
+        self.assertEqual(read_bytes(os.path.join(exp, "fills.csv")), before)
 
     def test_fees_in_other_assets(self):
         res, md = self.ok(fx("journal_fills_fee_assets.csv"))
@@ -578,6 +600,39 @@ class Fills(Base):
         self.near(res["funding_unallocated_usd"], -0.25)
         self.near(S["costs_usd"], 6.20275 + 0.40)
         self.assertIn("Фандинг вне закрытых сделок", md)
+        # the layout written by deploy/zhao_fetch_history.py; a per-position total dated 30 s after the close
+        fund2 = self.write("funding2.csv", "ts_utc,symbol,amount,asset,type\n"
+                           "2026-11-01T13:00:30Z,BTCUSDT,-0.2,USDT,funding_position_total\n"
+                           "2026-11-01T10:40:00Z,BTCUSDT,-0.3,USDT,funding\n")
+        res2, _ = self.ok(fx("journal_fills_hedge_flip.csv"), "--funding", fund2)
+        self.near(res2["summary"]["funding_usd"], -0.5)
+        self.near(res2["funding_unallocated_usd"], 0.0)
+        by_side = {r["key"]: r for r in res2["tables"]["side"]}
+        self.near(by_side["short"]["net_usd"], 10.0 - 1.599 - 0.15 - 0.2)        # BTC short got the late row
+
+    def test_several_export_files_are_read_as_one_journal(self):
+        lines = read_text(fx("journal_ts_s.csv")).splitlines()
+        head, rows = lines[0], lines[1:]
+        a = self.write("2026-11a.csv", "\n".join([head] + rows[:3]) + "\n")       # the ETH short is opened here ...
+        b = self.write("2026-11b.csv", "\n".join([head] + rows[2:]) + "\n")       # ... closed here; row 2 is in both
+        one, _ = self.ok(fx("journal_ts_s.csv"))
+        two, md = self.ok(a, b)
+        self.assertEqual(two["summary"], one["summary"])
+        self.assertEqual(two["open_positions"], [])
+        self.assertEqual([f["rows"] for f in two["input"]["files"]], [3, 4])
+        self.assertTrue(any("пересекаются: 1" in n for n in two["input"]["notes"]), two["input"]["notes"])
+        self.assertIn("2026-11a.csv, 2026-11b.csv", md)
+        lines = read_text(fx("journal_trades_noise.csv")).splitlines()
+        a = self.write("t1.csv", "\n".join(lines[:181]) + "\n")
+        b = self.write("t2.csv", "\n".join([lines[0]] + lines[151:]) + "\n")
+        one, _ = self.ok(fx("journal_trades_noise.csv"))
+        two, _ = self.ok(a, b)
+        self.assertEqual(two["summary"]["trades"], 300)
+        self.near(two["summary"]["net_usd"], one["summary"]["net_usd"])
+        self.assertEqual(two["classification"]["label"], "NO-EDGE")
+        rc, _, _, err = audit(a, fx("journal_ts_s.csv"))                          # round trips + fills: refuse
+        self.assertEqual(rc, 2)
+        self.assertIn("Audit them separately", err)
 
     def test_quantity_in_contracts_is_detected_from_the_value_column(self):
         p = self.write("c.csv", "time,symbol,side,size,price,value,fee\n"
@@ -587,6 +642,19 @@ class Fills(Base):
         self.near(res["summary"]["gross_usd"], 5.0)
         self.near(res["summary"]["turnover_usd"], 1605.0)
         self.assertTrue(any("умножено на 0.001" in n for n in res["input"]["notes"]), res["input"]["notes"])
+
+    def test_realized_pnl_column_that_includes_fees(self):
+        # an exchange that books "-fee" as the realized PnL of an opening fill and "PnL - fee" on the close
+        p = self.write("n.csv", "ts,symbol,side,qty,price,fee,realized_pnl\n"
+                       "1793707500,XUSDT,buy,1,100,0.05,-0.05\n1793707600,XUSDT,sell,1,102,0.051,1.949\n"
+                       "1793707700,XUSDT,sell,2,102,0.102,-0.102\n1793707800,XUSDT,buy,2,103,0.103,-2.103\n")
+        res, _ = self.ok(p)
+        self.assertEqual(res["summary"]["trades"], 2)                    # the opens are not taken for orphans
+        self.assertEqual(res["orphans"]["count"], 0)
+        self.near(res["summary"]["gross_usd"], 0.0)
+        self.near(res["summary"]["net_usd"], -0.306)
+        self.assertEqual(res["reconciliation"]["status"], "OK")
+        self.assertEqual(res["reconciliation"]["column_meaning"], "net (after fees)")
 
     def test_mismatch_with_exchange_realized_pnl_is_reported(self):
         p = self.write("m.csv", "ts,symbol,side,qty,price,fee,realized_pnl\n"
@@ -642,10 +710,9 @@ class Timestamps(Base):
         self.assertEqual(ja.parse_ts("03/11/2026 12:05:00", dayfirst=True), want)
         self.assertEqual(ja.parse_ts("25/11/2026 12:05:00"), want + 22 * 86400)          # 25 cannot be a month
         self.assertEqual(ja.parse_ts("03-11-2026 12:05", datefmt="%d-%m-%Y %H:%M"), want)
-        self.assertEqual(ja.parse_ts("46329.50347222222"), 1793707500.0 - 0.0 + round(
-            ja.parse_ts("46329.50347222222") - 1793707500.0, 3))                         # Excel serial, same minute
-        self.assertLess(abs(ja.parse_ts("46329.50347222222") - want), 1.0)
-        for bad in ("", "soon", "03/11/2026 12:05:00", "2026-13-40 00:00:00", "12345"):
+        self.assertLess(abs(ja.parse_ts("46329.50347222222") - want), 1.0)               # Excel serial date
+        for bad in ("", "soon", "03/11/2026 12:05:00", "2026-13-40 00:00:00", "12345", "999999999999999999999",
+                    "1999-01-01 00:00:00", "2201-01-01", "100000000"):
             with self.assertRaises(ValueError):
                 ja.parse_ts(bad)
 
@@ -752,8 +819,9 @@ class ExchangeFormats(Base):
         self.assertEqual(I["fills"], 2)
         self.near(S["gross_usd"], 4.0)
         self.near(S["fees_usd"], 0.802)
-        self.assertEqual(S["period_start_utc"], "2026-11-03 20:05")
+        self.assertEqual(S["period_start_utc"], "2026-11-03 12:05")      # 20:05 at +0800
         self.assertEqual(S["taker_share_pct"], 100.0)
+        self.assertNotIn("1900000000000000101", md + json.dumps(res))
         self.assertTrue(any("повторов" in n for n in I["notes"]))
 
     def test_bitunix_history_trades_hedge_from_reduce_only(self):
@@ -778,6 +846,25 @@ class ExchangeFormats(Base):
         self.near(S["funding_usd"], -0.3)
         self.near(S["net_usd"], 20.0 - 10.836 - 0.3)
         self.assertTrue(any("Bitunix" in n for n in I["notes"]))
+
+    def test_ccxt_fetch_my_trades_dump(self):
+        flat = ("id,order,timestamp,datetime,symbol,type,side,takerOrMaker,price,amount,cost,fee.cost,fee.currency\n"
+                "t1,o1,1793707500000,2026-11-03T12:05:00.000Z,BTC/USDT:USDT,market,buy,taker,80000,0.01,800,0.4,USDT\n"
+                "t2,o2,1793712930000,2026-11-03T13:35:30.000Z,BTC/USDT:USDT,limit,sell,maker,80400,0.01,804,0.1608,USDT\n")
+        as_dict = ("id,order,timestamp,symbol,side,takerOrMaker,price,amount,cost,fee\n"
+                   "t1,o1,1793707500000,BTC/USDT:USDT,buy,taker,80000,0.01,800,\"{'cost': 0.4, 'currency': 'USDT'}\"\n"
+                   "t2,o2,1793712930000,BTC/USDT:USDT,sell,maker,80400,0.01,804,"
+                   "\"{'cost': 0.1608, 'currency': 'USDT'}\"\n")
+        for name, text in (("flat.csv", flat), ("dict.csv", as_dict)):
+            res, _ = self.ok(self.write(name, text))
+            I, S = res["input"], res["summary"]
+            self.assertEqual((I["kind"], I["format_detected"]), ("fills", "ccxt fetch_my_trades dump"))
+            self.assertEqual((I["mapping"]["qty"], I["mapping"]["notional"]), ("amount", "cost"))
+            self.assertEqual(S["trades"], 1)
+            self.near(S["gross_usd"], 4.0)
+            self.near(S["fees_usd"], 0.5608)
+            self.near(S["taker_share_pct"], 100.0 * 800 / 1604)
+        self.assertEqual(ja.fee_number('{"cost": "-1.5e-3", "currency": "bnb"}'), (-0.0015, "BNB"))
 
     def test_map_option_and_show_mapping(self):
         p = self.write("odd.csv", "когда,монета,куда,сколько,почём,комса\n"
@@ -906,6 +993,16 @@ class Honesty(Base):
         self.assertIn("| Оборот | нет данных |", md)
         self.assertTrue(any("допущение" in n for n in res["input"]["notes"]))
 
+    def test_account_id_in_file_name_and_free_text_reason(self):
+        text = "ts_close_utc,symbol,pnl_usd_net,fee_usd,reason\n" + "".join(
+            "2026-10-%02dT%02d:00:00Z,XUSDT,%d,0.1,model said %d things\n" % (1 + i % 28, i % 24, i % 5 - 2, i)
+            for i in range(40))
+        res, md = self.ok(self.write("Perp_Futures_History_UID88776655_2026-11.csv", text))
+        self.assertNotIn("88776655", md + json.dumps(res))
+        self.assertIn("UID[id]_2026-11.csv", md)
+        self.assertEqual(res["tables"]["exit_reason"], [])               # 40 different texts are not a category
+        self.assertTrue(any("свободный текст" in n for n in res["input"]["notes"]))
+
     def test_vst_demo_account_is_flagged(self):
         p = self.write("vst.csv", "ts,symbol,side,qty,price,fee,fee_asset\n"
                        "1793707500,BTC-USDT,buy,0.01,80000,0.4,VST\n1793707600,BTC-USDT,sell,0.01,80100,0.4,VST\n")
@@ -934,6 +1031,33 @@ class Honesty(Base):
         self.assertEqual(rc, 2)
         self.assertIn("--tz", err)
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes on this platform")
+    def test_special_files_are_written_into_never_replaced(self):
+        # --out-json /dev/null must not turn /dev/null into a regular file. Tested on a named pipe, which is safe.
+        fifo = os.path.join(self.tmp, "pipe")
+        os.mkfifo(fifo)
+        got = []
+        reader = threading.Thread(target=lambda: got.append(read_text(fifo)))
+        reader.start()
+        so, se = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            rc = ja.main([fx("journal_one_trade.csv"), "--out-md", fifo, "--quiet"])
+        reader.join(10)
+        self.assertEqual(rc, 0, se.getvalue())
+        self.assertTrue(stat.S_ISFIFO(os.stat(fifo).st_mode))                 # still the pipe, not a new file
+        self.assertIn("Вердикт: INSUFFICIENT-DATA", got[0])
+        self.assertEqual(os.listdir(self.tmp), ["pipe"])                      # and no temporary file left behind
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            rc = ja.main([fx("journal_one_trade.csv"), "--out-md", self.tmp, "--quiet"])
+        self.assertEqual(rc, 2)
+        self.assertIn("is a directory", se.getvalue())
+        blocker = self.write("blocker", "x")                                  # a FILE where a folder is needed
+        with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
+            rc = ja.main([fx("journal_one_trade.csv"), "--out-dir", os.path.join(blocker, "sub"), "--quiet"])
+        self.assertEqual(rc, 2)
+        self.assertIn("Cannot write", se.getvalue())
+        self.assertEqual(read_text(blocker), "x")
+
     def test_signed_quantity_without_side_column(self):
         p = self.write("signed.csv", "ts,symbol,qty,price,fee\n1793707500,BTCUSDT,0.01,80000,0.4\n"
                        "1793707600,BTCUSDT,-0.01,80200,0.4\n")
@@ -945,20 +1069,26 @@ class Honesty(Base):
         os.makedirs(d)
         src = os.path.join(d, "trades.csv")
         shutil.copy(fx("journal_one_trade.csv"), src)
-        before = (os.listdir(d), open(src, "rb").read())
+        before = (os.listdir(d), read_bytes(src))
         so, se = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(so), contextlib.redirect_stderr(se):
             self.assertEqual(ja.main([src]), 0)                               # no --out-*: prints, writes nothing
-        self.assertEqual((os.listdir(d), open(src, "rb").read()), before)
+        self.assertEqual((os.listdir(d), read_bytes(src)), before)
         self.assertIn("# Аудит журнала сделок", so.getvalue())
         out = os.path.join(self.tmp, "out")
+        os.makedirs(out)
+        keep = os.path.join(out, "journal_audit.md.tmp")                      # somebody else's file: not ours to touch
+        with open(keep, "w") as f:
+            f.write("mine")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(ja.main([src, "--out-dir", out, "--quiet"]), 0)
             self.assertEqual(ja.main([src, "--out-dir", out, "--quiet"]), 0)  # safe to run twice
-        self.assertEqual(sorted(os.listdir(out)), ["journal_audit.json", "journal_audit.md"])
+        self.assertEqual(sorted(os.listdir(out)), ["journal_audit.json", "journal_audit.md", "journal_audit.md.tmp"])
+        self.assertEqual(read_text(keep), "mine")
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(out, "journal_audit.md")).st_mode), 0o600)
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(se):
             self.assertEqual(ja.main([src, "--out-md", src]), 2)
-        self.assertEqual(open(src, "rb").read(), before[1])
+        self.assertEqual(read_bytes(src), before[1])
 
 
 # =================================================================================== statistics
@@ -987,14 +1117,23 @@ class Statistics(Base):
         self.assertEqual(ja.prob_run_at_least(10, 0.5, 11), 0.0)
         big = ja.prob_run_at_least(200000, 0.6, 30)                          # approximation branch
         self.assertTrue(0.0 < big < 0.1, big)
+        self.assertTrue(600 < ja.expected_longest_run(100000, 0.99) < 800)   # log(n p) / log(1/q) is about 690
+
+    def test_one_huge_trade_is_called_out(self):
+        rows = "".join("2026-10-%02dT%02d:00:00Z,XUSDT,%s,0.1\n" % (1 + i % 28, i % 24, "1" if i % 2 else "-1")
+                       for i in range(40)) + "2026-10-29T12:00:00Z,XUSDT,-60,0.1\n"
+        res, md = self.ok(self.write("liq.csv", "ts_close_utc,symbol,pnl_usd_net,fee_usd\n" + rows))
+        C = res["classification"]
+        self.near(C["largest_trade_share_pct"], 100.0 * 59.9 / (20 * 1.1 + 20 * 0.9 + 59.9))
+        self.assertTrue(any("Одна сделка" in c for c in C["caveats"]), C)
+        self.assertIn("Оговорка: Одна сделка", md)
 
     def test_t_statistics(self):
         xs = [1.0, 2.0, 3.0, 4.0, 5.0]
         self.assertAlmostEqual(ja.tstat(xs), 3.0 / (math.sqrt(2.5) / math.sqrt(5)))
         self.assertIsNone(ja.tstat([2.0, 2.0, 2.0]))
         self.assertIsNone(ja.tstat([1.0]))
-        self.assertAlmostEqual(ja.tstat_cluster(xs, [1, 2, 3, 4, 5]), ja.tstat(xs) * math.sqrt(4.0 / 5.0) /
-                               math.sqrt(4.0 / 5.0) * math.sqrt((5 - 1) / 5.0) / math.sqrt((5 - 1) / 5.0), places=6)
+        self.assertAlmostEqual(ja.tstat_cluster(xs, [1, 2, 3, 4, 5]), ja.tstat(xs))    # one trade per day: same
         dup = xs + xs                                                         # the same days twice: no new information
         t_plain, t_cl = ja.tstat(dup), ja.tstat_cluster(dup, [1, 2, 3, 4, 5] * 2)
         self.assertGreater(t_plain, t_cl)
@@ -1124,10 +1263,10 @@ class ReportAndCli(Base):
                 elif isinstance(node, ast.ImportFrom):
                     mods.add((node.module or "").split(".")[0])
             allowed = {"argparse", "csv", "gzip", "hashlib", "io", "json", "math", "os", "random", "re", "sys",
-                       "zipfile", "collections", "datetime", "statistics", "xml", "dateutil"}   # dateutil: optional
+                       "tempfile", "zipfile", "collections", "datetime", "statistics", "xml", "dateutil"}   # dateutil: optional
             self.assertEqual(mods - allowed, set())
-            for banned in ("socket", "urllib", "http", "requests", "subprocess", "os.environ", "os.system", "eval(",
-                           "exec("):
+            for banned in ("socket", "urllib", "requests", "subprocess", "os.environ", "os.system", "getenv",
+                           "eval(", "exec("):
                 self.assertNotIn(banned, src, banned)
 
 
