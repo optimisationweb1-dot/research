@@ -19,7 +19,8 @@ HL_TOP_N by leaderboard accountValue). v2 only ADDS:
                             (leaderboard, INCLUDES spot), name, day/week/month/allTime vlm and pnl, role
                             (API userRole), flags, spot (top spot balances [[coin, total, entryNtl], ...])
   meta/runs_YYYY-MM.jsonl   one line per run: ts, n_av, n_ext, n_ok, n_err, err (addresses that failed in
-                            this run: their rows are MISSING, not flat), elapsed_s, list_date, list_stale
+                            this run: their rows are MISSING, not flat), err_kinds ({"HTTP 429": n, ...}),
+                            elapsed_s, list_date, list_stale
   ext/positions_YYYY-MM-DD.jsonl[.gz]   extended list (HL_EXT_N wallets, default 100): the largest accounts
                             that actually traded perps this month (leaderboard month volume > 0) and are not
                             in the v1 list. Why: v1 ranks by accountValue, which includes spot, so most of the
@@ -74,11 +75,30 @@ def post(payload, tries=2):
                                          headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
-        except Exception as e:  # noqa: BLE001 - retry once, then let the caller record the failure
+        except Exception as e:  # noqa: BLE001 - retry, then let the caller record the failure
             last = e
             if k + 1 < tries:
-                time.sleep(1.0)
+                time.sleep(1.0 * (k + 1) ** 2)    # 1 s, 4 s: a 429 (weight limit per minute) needs more than 1 s
     raise last
+
+
+def _err_kind(e):
+    code = getattr(e, "code", None)
+    return f"HTTP {code}" if code else type(e).__name__
+
+
+def known_roles(meta, today):
+    """address -> role from the wallet lists of previous days. userRole weighs 60 of the 1200 per minute
+    Hyperliquid allows per IP (shared with the whale monitor), and a role (user / vault) practically never
+    changes: only addresses without a known role are asked again."""
+    out = {}
+    names = sorted(n for n in (os.listdir(meta) if os.path.isdir(meta) else [])
+                   if n.startswith("leaderboard_") and n.endswith(".json") and n < f"leaderboard_{today}.json")
+    for name in names[-7:]:                     # oldest first: newer files overwrite
+        for w in (read_json(os.path.join(meta, name)) or {}).get("wallets") or []:
+            if w.get("role") and w.get("address"):
+                out[w["address"].lower()] = w["role"]
+    return out
 
 
 def _f(x, default=0.0):
@@ -124,8 +144,10 @@ def select_wallets(rows, top_n=TOP_N, ext_n=EXT_N):
     return out
 
 
-def enrich(wallets):
-    """Once a day: API role, HLP family, top spot balances. Failures leave the fields empty."""
+def enrich(wallets, roles=None):
+    """Once a day: API role (only for addresses not in `roles`), HLP family, top spot balances.
+    Failures leave the fields empty."""
+    roles = roles or {}
     family = {HLP}
     try:
         vd = post({"type": "vaultDetails", "vaultAddress": HLP})
@@ -134,10 +156,13 @@ def enrich(wallets):
         pass
     for w in wallets:
         a = w["address"]
-        try:
-            w["role"] = (post({"type": "userRole", "user": a}, tries=1) or {}).get("role")
-        except Exception:  # noqa: BLE001
-            w["role"] = None
+        if roles.get(a.lower()):
+            w["role"] = roles[a.lower()]
+        else:
+            try:
+                w["role"] = (post({"type": "userRole", "user": a}, tries=1) or {}).get("role")
+            except Exception:  # noqa: BLE001
+                w["role"] = None
         if w.get("role") == "vault" or a.lower() in family:
             w["flags"] = sorted(set(w.get("flags", [])) | {"vault"})
         try:
@@ -164,7 +189,7 @@ def wallet_lists(ts):
         with urllib.request.urlopen(LEADERBOARD, timeout=120) as r:
             rows = json.load(r)["leaderboardRows"]
         wallets = select_wallets(rows)
-        family = enrich(wallets)
+        family = enrich(wallets, known_roles(meta, today))
         write_json_atomic(path, {"ts": ts.isoformat(timespec="seconds"), "v": LOGGER_V, "source": LEADERBOARD,
                                  "n_rows_total": len(rows), "top_n": TOP_N, "ext_n": EXT_N,
                                  "hlp_family": family, "wallets": wallets})
@@ -238,13 +263,14 @@ def main():
     wallets, list_date, stale = wallet_lists(ts)
     groups = {g: defaultdict(lambda: {"net_usd": 0.0, "long_usd": 0.0, "short_usd": 0.0, "n_long": 0,
                                       "n_short": 0, "net_coins": 0.0}) for g in ("av", "all", "nonmm")}
-    err, n_ok = [], 0
+    err, n_ok, kinds = [], 0, defaultdict(int)
     v1_lines, ext_lines = [], []
     for w in wallets:
         try:
-            st = post({"type": "clearinghouseState", "user": w["address"]})
-        except Exception:  # noqa: BLE001 - recorded in meta/runs; the wallet has no row in this snapshot
+            st = post({"type": "clearinghouseState", "user": w["address"]}, tries=3)
+        except Exception as e:  # noqa: BLE001 - recorded in meta/runs; the wallet has no row in this snapshot
             err.append(w["address"])
+            kinds[_err_kind(e)] += 1
             continue
         n_ok += 1
         pos, gross, net, nl, ns = parse_state(st)
@@ -305,6 +331,7 @@ def main():
     append_line(os.path.join(OUT, "meta", f"runs_{ts:%Y-%m}.jsonl"), json.dumps({
         "ts": tss, "v": LOGGER_V, "n_av": sum(1 for w in wallets if w["sel"] == "av"),
         "n_ext": sum(1 for w in wallets if w["sel"] == "ext"), "n_ok": n_ok, "n_err": len(err), "err": err,
+        "err_kinds": dict(kinds),
         "elapsed_s": round(time.time() - t0, 1), "list_date": list_date, "list_stale": stale}))
     try:
         compact(ts, past_months=os.environ.get("HL_GZIP_PAST_MONTHS") == "1")

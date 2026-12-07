@@ -27,3 +27,8 @@ Started 2026-12-07 09:22 UTC.
 ## Run 2 (resumed 2026-12-07 after interruption)
 - [ ] Step 3c BingX retry (optional)
 - [ ] Step 5: wording review; write verify_forward.md
+- [x] Run 2: fixed week-label bug in verify_forward_stats.py (FWD_weeks keys were all '1970-01-21'; grouping/t were right, only labels), re-ran P1-P3 stats (numbers unchanged).
+- [ ] Step 3e: placebo leak check results/verify_forward_placebo.py (circular wrap = future signals for u>N/2) - running P1, then P2 P3
+- [x] Step 3e: results/verify_forward_placebo.py -> verify_forward_placebo.json. Circular shift leaks: offsets u>N/2 put future signals (lead N-u) on most bars; P3 top-6 placebo offsets = lead 1..6 bars, P1 top-10% all lead-major. P1 all20 p_pl: prereg 0.24 -> leak-free 0.013-0.07 (lag-major 0.041, gap>=20 0.069, lag-only u>=20 0.013); holdout 0.025-0.44 depending on construction. P2 0.19-0.31, P3 0.985-0.991: robust. Verdicts unchanged (P1 fails S2 and S3 anyway).
+- [ ] Step 5: write verify_forward.md
+- [x] Step 5: results/verify_forward.md written (sections 1-8, sources, not verified). P1 IS 239 vs 245 explained: bot needs 103 closes (first trade 2023-04-14 vs 2023-03-15); audit_bt gives 245.

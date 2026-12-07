@@ -1794,7 +1794,12 @@ def main(argv=None):
     if a.cmd == "all":
         return run_all(a.start) and None
     if a.cmd == "ratio-check":
-        return ratio_check(a.host, a.symbols) and None
+        import urllib.error
+        try:
+            return ratio_check(a.host, a.symbols) and None
+        except urllib.error.HTTPError as e:   # 451/403 = the host is blocked for this IP: say so, no traceback
+            sys.exit(f"ratio-check: {a.host} answered HTTP {e.code}"
+                     + (" - blocked for this IP (US cloud?); run it on the server" if e.code in (403, 451) else ""))
     if a.cmd == "xcheck":
         from bt.data import load
         end_b = int(_to_ms(load("BTCUSDT", "1d").index)[-1]) + DAY

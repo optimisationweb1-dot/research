@@ -297,6 +297,78 @@ def test_hl():
     print("ok hl: wallet selection (v1 list + extended), state parser, market-maker flags")
 
 
+def test_hl_roles_and_errors():
+    """Review 2026-12-07: userRole (weight 60) is asked only for addresses without a known role; a snapshot
+    request is retried with backoff and the error kind is recorded (45 of 200 roles and 7 of 200 snapshots were
+    lost in one run here while another Hyperliquid client shared the IP)."""
+    import urllib.error
+    tmp = tempfile.mkdtemp()
+    out0, post0, pause0, sleep0 = hl_whales_logger.OUT, hl_whales_logger.post, hl_whales_logger.PAUSE, hl_whales_logger.time.sleep
+    try:
+        meta = os.path.join(tmp, "meta")
+        os.makedirs(meta)
+        a1, a2, a3 = "0x" + "a" * 40, "0x" + "B" * 40, "0x" + "c" * 40
+        with open(os.path.join(meta, "leaderboard_2026-12-05.json"), "w") as f:
+            json.dump({"wallets": [{"address": a1, "role": "user"}, {"address": a2.lower(), "role": "vault"}]}, f)
+        with open(os.path.join(meta, "leaderboard_2026-12-06.json"), "w") as f:
+            json.dump({"wallets": [{"address": a1, "role": None}, {"address": a3, "role": None}]}, f)
+        with open(os.path.join(meta, "leaderboard_2026-12-07.json"), "w") as f:     # today: not a source
+            json.dump({"wallets": [{"address": a3, "role": "user"}]}, f)
+        roles = hl_whales_logger.known_roles(meta, "2026-12-07")
+        assert roles == {a1: "user", a2.lower(): "vault"}, roles
+        calls = []
+
+        def fake_post(payload, tries=2):
+            calls.append(payload["type"])
+            if payload["type"] == "userRole":
+                return {"role": "user"}
+            if payload["type"] == "vaultDetails":
+                return {}
+            return {"balances": []}
+        hl_whales_logger.post, hl_whales_logger.PAUSE = fake_post, 0.0
+        ws = [{"address": a, "flags": []} for a in (a1, a2, a3)]
+        hl_whales_logger.enrich(ws, roles)
+        assert calls.count("userRole") == 1, calls                      # only a3 is asked
+        assert [w["role"] for w in ws] == ["user", "vault", "user"] and ws[1]["flags"] == ["vault"]
+        # post(): 429 twice, then ok -> 3 tries with 1 s and 4 s pauses
+        hl_whales_logger.post = post0
+        waits, n = [], [0]
+
+        class Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return b'{"ok": 1}'
+
+        def fake_urlopen(req, timeout=None):
+            n[0] += 1
+            if n[0] < 3:
+                raise urllib.error.HTTPError(hl_whales_logger.INFO, 429, "Too Many Requests", {}, None)
+            return Resp()
+        u0 = hl_whales_logger.urllib.request.urlopen
+        hl_whales_logger.urllib.request.urlopen, hl_whales_logger.time.sleep = fake_urlopen, waits.append
+        try:
+            assert hl_whales_logger.post({"type": "clearinghouseState"}, tries=3) == {"ok": 1} and waits == [1.0, 4.0]
+            n[0] = -10
+            try:
+                hl_whales_logger.post({"type": "clearinghouseState"}, tries=3)
+                raise AssertionError("must raise")
+            except urllib.error.HTTPError as e:
+                assert hl_whales_logger._err_kind(e) == "HTTP 429"
+        finally:
+            hl_whales_logger.urllib.request.urlopen = u0
+        assert hl_whales_logger._err_kind(TimeoutError()) == "TimeoutError"
+    finally:
+        hl_whales_logger.OUT, hl_whales_logger.post, hl_whales_logger.PAUSE = out0, post0, pause0
+        hl_whales_logger.time.sleep = sleep0
+        shutil.rmtree(tmp)
+    print("ok hl roles: known roles reused (userRole only for new addresses), 429 retried 1 s / 4 s, error kind recorded")
+
+
 def test_compact():
     tmp = tempfile.mkdtemp()
     try:
@@ -328,6 +400,7 @@ def main():
     asyncio.run(_stub_sticky_and_bad_frames())
     test_ibit()
     test_hl()
+    test_hl_roles_and_errors()
     test_compact()
     print("ALL LOGGER TESTS PASSED")
 

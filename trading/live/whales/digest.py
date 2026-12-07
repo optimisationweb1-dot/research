@@ -542,7 +542,8 @@ def monitor_status(d):
         return "монитор: нет данных (сервис whale-monitor не запущен?)", False
     age = d["now"] - (hb.get("ts") or 0)
     if hb.get("stopped"):
-        return f"монитор ОСТАНОВЛЕН {fmt_dur(age)} назад (systemctl status whale-monitor)", False
+        # the kit runs the monitor under deploy/tick.py, not systemd (whales/README.md, "Установка")
+        return f"монитор ОСТАНОВЛЕН {fmt_dur(age)} назад (python3 deploy/tick.py --list)", False
     if age > 300:
         return f"монитор НЕ отвечает: последний сигнал жизни {fmt_dur(age)} назад", False
     src = hb.get("sources") or {}

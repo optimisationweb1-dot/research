@@ -64,7 +64,10 @@ def block(tr, trh):
          "exit_reasons": {k: int(v) for k, v in f["reason"].value_counts().items()}}
     # weekly sums: how concentrated is the forward result
     wk = pd.Series(f["R"].to_numpy(), index=pd.DatetimeIndex(L._keys(f["t_entry"], "W"), tz="UTC")).groupby(level=0).agg(["sum", "count"])
-    b["FWD_weeks"] = {str(k.date()): [round(float(r["sum"]), 2), int(r["count"])] for k, r in wk.iterrows()}
+    wlab = (f["t_entry"].dt.tz_convert("UTC").dt.normalize() - pd.to_timedelta(f["t_entry"].dt.tz_convert("UTC").dt.day_of_week, unit="D"))
+    wk_lab = pd.Series(f["R"].to_numpy(), index=wlab.dt.strftime("%Y-%m-%d").to_numpy()).groupby(level=0).agg(["sum", "count"])
+    assert len(wk_lab) == len(wk)                         # same grouping, readable labels (the int keys can be us or ns)
+    b["FWD_weeks"] = {k: [round(float(r["sum"]), 2), int(r["count"])] for k, r in wk_lab.iterrows()}
     b["FWD_weeks_negative"] = int((wk["sum"] < 0).sum())
     b["FWD_weeks_total"] = int(len(wk))
     # leave-one-week-out range of the forward mean
