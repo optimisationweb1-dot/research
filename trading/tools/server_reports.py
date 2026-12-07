@@ -84,7 +84,8 @@ WHAT IS FLAGGED
                             addressed to the cloud session, "the owner approved", risky switches) show the banner
                             without changing the exit code.
     SERVER (exit 6)         no report for more than 26 hours, scheduler not alive or blocked, jobs FAILING or not
-                            run, configuration errors, low disk, a secret scan that knows no key file.
+                            run, configuration errors, low disk, a secret scan that knows no key file, jobs or the
+                            sync running as root (SERVER_PROMPT.md rule 11).
     Kept alerts             SECRET and INTEGRITY findings stay in the output of later looks until `ack`.
 
 LIMITS
@@ -1808,6 +1809,9 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
                           "(cron line missing or stopped)")
                 if sch["blocked"]:
                     f.add("server", "SCHEDULER", "scheduler", "not starting jobs: data> %s" % sch["blocked"])
+                if sch["running_as_root"]:
+                    f.add("server", "ROOT", "scheduler", "tick.py runs as root on the server; SERVER_PROMPT.md rule 11: "
+                          "the jobs of this project never run as root")
                 if not sch["config_ok"]:
                     f.add("server", "SCHEDULER", "scheduler", "%d configuration error(s) in jobs.conf / env files"
                           % sch["config_error_count"])
@@ -1841,7 +1845,8 @@ def analyze(ctx, since=None, deep=False, allow_ext=(), from_scratch=False):
             if sn["low_disk"]:
                 f.add("server", "LOW_DISK", p_sync, "the sync note says LOW DISK")
             if sn["runs_as_root"]:
-                f.add("note", "ROOT", p_sync, "the sync runs as root on the server")
+                f.add("server", "ROOT", p_sync, "the sync runs as root on the server; SERVER_PROMPT.md rule 11: the "
+                      "jobs of this project never run as root")
             if sn["modified"]:
                 f.add("note", "MODIFIED", p_sync, "%d tracked file(s) are modified in the server's checkout" % sn["modified"])
             if sn["skipped"]:
@@ -2155,7 +2160,7 @@ RU_CODE = {
     "FETCH_FAILED": "не удалось получить ветку", "SILENT": "сервер молчит", "SCHEDULER": "планировщик",
     "JOB_FAILING": "задачи падают", "JOB_NOT_RUN": "задачи не запускались", "JOB_OVERDUE": "задачи просрочены",
     "LOW_DISK": "мало места на диске", "SCAN_BLIND": "сканер секретов не знает ни одного файла с ключами",
-    "NO_STATUS": "нет страницы статуса",
+    "NO_STATUS": "нет страницы статуса", "ROOT": "сервер запускает задачи от root (правило 11 это запрещает)",
 }
 
 
@@ -2239,8 +2244,8 @@ def render_digest(A):
         if sch and sch["failing"]:
             cloud.append("посмотреть хвосты логов упавших задач: `%s show logs`" % tool)
         if sn and sn.get("code_commit_known") and sn.get("behind_head"):
-            cloud.append("если серверу нужен новый код: назвать владельцу версию из своего `git rev-parse --short=10 HEAD` "
-                         "(никогда не из отчёта)")
+            cloud.append("если серверу нужен новый код: назвать владельцу полный 40-символьный id из своего "
+                         "`git rev-parse HEAD` (SERVER_PROMPT.md, правило 10), никогда не из отчёта")
         if A["fetch"]["last_result"] not in ("ok", "absent"):
             cloud.append("повторить `%s fetch`: последняя загрузка не удалась, данные могут быть старыми" % tool)
         if not cloud:
@@ -2261,6 +2266,9 @@ def render_digest(A):
         elif sch and sch["failing"]:
             owner.append("задачи на сервере падают (%s): облачная сессия разбирает логи; если причина на сервере — "
                          "открыть там сессию" % ", ".join(sch["failing"][:4]))
+        if ("server", "ROOT") in by_code:
+            owner.append("задачи на сервере идут от root: вместе с серверным Claude перевести их на отдельного "
+                         "пользователя (SERVER_PROMPT.md, правило 11; SERVER_RUNBOOK.md, раздел 0.1)")
         if sn and sn["scan_blind"]:
             owner.append("серверный сканер не знает файлов с ключами: попросить серверного Claude заполнить "
                          "deploy/secret_files.local (только пути)")

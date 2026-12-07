@@ -19,8 +19,8 @@ How it works
                    definition or one of its watched files changes (an update of the code), stopped on request.
 
 Safety (enforced here, not configurable from git)
-    * Refuses to start anything as root unless deploy/server.env (server-side, gitignored) says
-      ALLOW_ROOT=1.
+    * Refuses to start anything as root. There is no override (server prompt, rule 11): the jobs run as a
+      dedicated unprivileged user (deploy/SERVER_RUNBOOK.md, section 0.1).
     * Jobs get a minimal clean environment. It always contains LIVE_CONFIRM=NO and EMPTY
       BINGX_API_KEY / BINGX_SECRET, so a job started by tick can neither trade real money nor use the
       exchange keys from live/.env (the bots load .env with setdefault, which never overrides these).
@@ -84,7 +84,7 @@ SCHEMA_VERSION = 1
 RC_OK = 0
 RC_CONFIG = 2          # configuration error (--check-config, unknown job, ...)
 RC_BUSY = 75           # the job is already running (lock held)
-RC_REFUSED = 77        # refused: root without ALLOW_ROOT=1, or disk almost full
+RC_REFUSED = 77        # refused: running as root, or disk almost full
 RC_TIMEOUT = 124       # the job was killed because it exceeded its timeout
 RC_SPAWN = 127         # the command could not be started
 
@@ -105,7 +105,8 @@ SERVER_ONLY_FILES = ("server.env", "jobs.local.conf")
 
 # Always set for every job, after everything else. See "Safety" in the module docstring.
 FORCED_ENV = {"LIVE_CONFIRM": "NO", "BINGX_API_KEY": "", "BINGX_SECRET": ""}
-# Read from the env files by tick itself; never passed on to jobs.
+# Never passed on to jobs. ALLOW_ROOT was an opt-in to run as root in kit versions before 2026-12-07 (round 2);
+# it is not honoured any more (server prompt, rule 11) and only produces a warning.
 SERVER_ONLY_KEYS = ("ALLOW_ROOT",)
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -627,7 +628,7 @@ def git_tracked(deploy_dir, names=SERVER_ONLY_FILES):
         return set()
     try:
         env = dict((k, v) for k, v in os.environ.items() if not k.startswith("GIT_"))
-        env.update({"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"})
+        env.update({"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_REPLACE_OBJECTS": "1"})
         p = subprocess.run(["git", "ls-files", "-z", "--"] + present, cwd=deploy_dir, env=env, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
     except (OSError, subprocess.SubprocessError):
@@ -735,11 +736,8 @@ class Ctx(object):
                         self.env_problems.append(("deploy/" + fname, 0, "%s is a server-side setting and is ignored "
                                                   "here (this file comes from git); set it in deploy/server.env" % k))
             if "ALLOW_ROOT" in env:
-                if is_server:
-                    self.allow_root = env["ALLOW_ROOT"].strip() == "1"
-                else:
-                    self.env_problems.append(("deploy/" + fname, 0, "ALLOW_ROOT is honoured only in deploy/server.env "
-                                                                    "(a server-side decision, never taken through git)"))
+                self.env_problems.append(("deploy/" + fname, 0, "ALLOW_ROOT is not honoured: the kit never runs as root "
+                                                                "(server prompt, rule 11). Delete this line"))
             for k in SERVER_ONLY_KEYS:
                 env.pop(k, None)
             self.env.update(env)
@@ -773,20 +771,16 @@ class Ctx(object):
 
     # -- refusal checks
     def root_refused(self):
-        return self.geteuid() == 0 and not self.allow_root
+        return self.geteuid() == 0
 
     def root_help(self):
-        return ("tick: REFUSING to start jobs as root.\n"
-                "  Recommended - run the stack as its own unprivileged user:\n"
-                "      sudo adduser --disabled-password --gecos \"\" trader\n"
-                "      sudo -iu trader      # then clone the repository there and run trading/deploy/install.sh\n"
-                "  Or accept the risk on this server only (this file is never committed):\n"
-                "      echo \"ALLOW_ROOT=1\" >> %s" % shlex.quote(os.path.join(self.deploy, "server.env")))
+        return ("tick: REFUSING to start jobs as root (server prompt, rule 11): the kit runs only as a dedicated "
+                "unprivileged user that the owner agreed to - deploy/SERVER_RUNBOOK.md, section 0.1.")
 
     def blocked(self):
         """Why no job may be started right now: (code, text), or None. The code is stable, the text has numbers."""
         if self.root_refused():
-            return "root", "running as root without ALLOW_ROOT=1 in deploy/server.env"
+            return "root", "running as root (the kit never runs as root: server prompt, rule 11)"
         free = self.disk_free_mb()
         need = float(self.settings["TICK_MIN_FREE_MB"])
         if free is not None and free < need:

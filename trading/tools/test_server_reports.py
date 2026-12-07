@@ -224,12 +224,19 @@ class Sandbox(object):
     def set_tick(self, doc):
         self.write("fake_tick_status.json", json.dumps(doc))
 
-    def sync(self, now=NOW, expect=0):
-        """One run of the REAL sync_reports.py on the server checkout."""
+    def sync(self, now=NOW, expect=0, as_root=False):
+        """One run of the REAL sync_reports.py on the server checkout. The sandbox stands for a server that keeps
+        SERVER_PROMPT.md rule 11 (never as root): when this test process is root, the sync run alone sees a
+        non-root euid through a two-line shim, unless as_root=True."""
         stamp = "@%d +0000" % epoch(now)
         env = self.env(SYNC_REPORTS_NOW=now, SYNC_RETRY_DELAYS="0,0", GIT_AUTHOR_DATE=stamp, GIT_COMMITTER_DATE=stamp)
-        p = subprocess.run([sys.executable, os.path.join("deploy", "sync_reports.py")], cwd=self.trading, env=env,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
+        script = os.path.join("deploy", "sync_reports.py")
+        if hasattr(os, "geteuid") and os.geteuid() == 0 and not as_root:
+            cmd = [sys.executable, "-c", "import os, runpy, sys; os.geteuid = lambda: 1000; sys.argv = [%r]; "
+                                         "runpy.run_path(%r, run_name='__main__')" % (script, script)]
+        else:
+            cmd = [sys.executable, script]
+        p = subprocess.run(cmd, cwd=self.trading, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
         out = p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
         if expect is not None and p.returncode != expect:
             raise AssertionError("sync_reports.py exit %d (expected %d):\n%s" % (p.returncode, expect, out))
@@ -402,7 +409,8 @@ class Genuine(Base):
         rc, doc, out, err = sb.tool_json("status")
         self.assertEqual(rc, 0, json.dumps(doc["flags"], indent=1, ensure_ascii=False))
         self.assertFalse(doc["banner"])
-        self.assertEqual(self.codes(doc) - {"ROOT", "SKIPPED"}, set(), doc["flags"])
+        self.assertEqual(self.codes(doc), set(), doc["flags"])
+        self.assertIsNone(doc["sync_note"]["runs_as_root"] or None)
         self.assertTrue(doc["branch"]["first_look"])
         self.assertTrue(all(c["bot_identity"] for c in doc["commits"]))
         self.assertEqual(doc["tree"]["refused"], 0)
@@ -498,6 +506,24 @@ class Genuine(Base):
         details = " ".join(f["detail"] for f in doc["flags"] if f["code"] == "SCHEDULER")
         self.assertIn("not alive", details)
         self.assertIn("not starting jobs", details)
+
+    def test_jobs_or_sync_as_root_break_rule_11(self):
+        sb = self.sb
+        sb.set_tick(dict(tick_doc(), running_as_root=True))
+        self.published()
+        rc, doc, _, _ = sb.tool_json("status")
+        self.assertEqual(rc, 6)
+        self.assertEqual([f["where"] for f in doc["flags"] if f["code"] == "ROOT"], ["scheduler"])
+        if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            return                                               # a real root run of the sync needs root here
+        sb.set_tick(tick_doc())
+        sb.write("bot.log", "2026-12-07 11:00:00Z tsmom paper: bar ok\n")
+        sb.sync(now=shift(NOW, 1), as_root=True)
+        self.assertRc(sb.tool("fetch", now=shift(NOW, 1)), 0)
+        rc, doc, _, _ = sb.tool_json("digest", now=shift(NOW, 1))
+        self.assertEqual(rc, 6)
+        self.assertEqual([f["where"] for f in doc["flags"] if f["code"] == "ROOT"], ["server_reports/status/sync.md"])
+        self.assertTrue(any("правило 11" in x for x in doc["owner_decides"]), doc["owner_decides"])
 
     def test_silent_server_after_26_hours(self):
         sb = self.sb

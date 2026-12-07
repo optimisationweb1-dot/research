@@ -10,4 +10,6 @@ trading/tools/README.md, trading/results/cloud_reader*.
 | 2b. session 2 (after restart): re-read draft (2976 lines) + inbox/README + residual risks; journal_audit.py runs on fixture (COSTS-KILLED, keys classification/summary) | done 2026-12-07 | |
 | 3. tests trading/tools/test_server_reports.py (real sync_reports.py builds the branch, then hostile variants) | done 2026-12-07: 31 tests OK in 24 s | sandbox: server checkout + fake deploy/tick.py printing a JSON file + live/.env fake key, bare origin, cloud clone; hostile = git plumbing straight into origin.git |
 | 3b. self-check: mutation check (14/14 mutants caught by their targeted test), real-origin run (fetch/status/digest: 'no reports yet', exit 0, tree unchanged), gaps fixed (secret in author fields, --again, digest without branch + fetch error, zhao order) | done 2026-12-07: 35 tests OK | the 2 extra failures per mutant = copy outside trading/tools cannot find ../deploy/journal_audit.py (confirmed with an unmodified copy) |
-| 4. README.md (RU) + results/cloud_reader.md | in progress | |
+| 3c. SERVER_PROMPT v4 (e20a079) arrived mid-work: ROOT raised to SERVER (rule 11), sandbox sync runs with a geteuid shim + a real root test; digest advice = full 40-char id (rule 10) | done 2026-12-07: 36 tests OK | inbox/README.md ~l.203 still says first 10 chars (not my file: reported) |
+| 4. README.md (RU) + results/cloud_reader.md + cloud_reader_tests.txt | done 2026-12-07 | |
+| 5. final full test run (36 OK, 29 s) + structured output | done 2026-12-07 | log: trading/results/cloud_reader_tests.txt |

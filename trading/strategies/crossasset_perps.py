@@ -29,6 +29,7 @@ BASE = "https://data.binance.vision/"
 LIST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision?delimiter=/&prefix={}"
 RAW = os.path.join(X.EXT, "perps")
 ACCESS = "2026-12-07"
+DEC = r"-2026-12-\d\d\.zip$"                   # daily files only for the month without a monthly zip
 # symbol: (cost class, long series of the same asset or None, group)
 SYMS = {
     "XAUUSDT": ("gold", "GOLD", "prereg"), "PAXGUSDT": ("gold", "GOLD", "prereg"), "XAUTUSDT": ("gold", "GOLD", "prereg"),
@@ -79,11 +80,13 @@ def list_keys(prefix):
         marker = ks[-1]
 
 
-def fetch_prefix(prefix, sub):
+def fetch_prefix(prefix, sub, keep=None):
     d = os.path.join(RAW, sub)
     os.makedirs(d, exist_ok=True)
     got = []
     for k in list_keys(prefix):
+        if keep and not re.search(keep, k):
+            continue
         p = os.path.join(d, os.path.basename(k))
         if os.path.exists(p) or curl(BASE + k, p):
             got.append(p)
@@ -223,8 +226,7 @@ def main():
     fund_all = {}
     for s, (cls, longname, grp) in SYMS.items():
         mk = fetch_prefix(f"data/futures/um/monthly/klines/{s}/1d/", f"{s}/kl_m")
-        dk = fetch_prefix(f"data/futures/um/daily/klines/{s}/1d/", f"{s}/kl_d")
-        dk = [p for p in dk if re.search(r"-2026-12-\d\d\.zip$", p)]
+        dk = fetch_prefix(f"data/futures/um/daily/klines/{s}/1d/", f"{s}/kl_d", DEC)
         fr = fetch_prefix(f"data/futures/um/monthly/fundingRate/{s}/", f"{s}/fund")
         if not mk and not dk:
             out["symbols"][s] = {"error": "no klines"}
@@ -256,7 +258,7 @@ def main():
               f"rule={res.get('ohlc_realistic')}", flush=True)
     # PAXG spot (2020-08..): longest tokenised-gold daily series; OHLC vs close-only and vs the NBU gold series
     sk = fetch_prefix("data/spot/monthly/klines/PAXGUSDT/1d/", "PAXGUSDT_spot/kl_m")
-    sd = [p for p in fetch_prefix("data/spot/daily/klines/PAXGUSDT/1d/", "PAXGUSDT_spot/kl_d") if re.search(r"-2026-12-\d\d\.zip$", p)]
+    sd = fetch_prefix("data/spot/daily/klines/PAXGUSDT/1d/", "PAXGUSDT_spot/kl_d", DEC)
     ps = klines(sk + sd)
     tr = rule(ps, "gold")
     trc = rule(X.close_frame(ps["close"]), "gold")

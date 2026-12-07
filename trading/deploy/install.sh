@@ -44,8 +44,9 @@ Environment:
 
 Exit codes: 0 ok, 1 failed, 2 wrong usage, 3 the owner must do something first (the command is printed).
 
-This script never needs root. If the venv module is missing it prints the one apt command the owner
-has to run; it does not run it.
+This script never needs root, and the set-up and --cron refuse to run as root (server prompt, rule 11:
+deploy/SERVER_RUNBOOK.md, section 0.1). If the venv module is missing it prints the one apt command
+the owner has to run; it does not run it.
 EOF
 }
 
@@ -115,20 +116,16 @@ find_python() {
     return 0
 }
 
+ROOT_LINE="the kit never runs as root (server prompt, rule 11): it runs only as a dedicated unprivileged user that the owner agreed to - deploy/SERVER_RUNBOOK.md, section 0.1."
+# set-up and --cron: refused as root. --status and --uninstall (read, or stop) only say it.
+refuse_root() {
+    [ "$(id -u)" -eq 0 ] || return 0
+    fail "refusing to run as root: $ROOT_LINE"
+    return 1
+}
 root_warning() {
     [ "$(id -u)" -eq 0 ] || return 0
-    if [ -f "$SCRIPT_DIR/server.env" ] && grep -q '^[[:space:]]*ALLOW_ROOT=1[[:space:]]*$' "$SCRIPT_DIR/server.env"; then
-        say "note: running as root; allowed by ALLOW_ROOT=1 in deploy/server.env"
-        return 0
-    fi
-    warn "you are root. The scheduler REFUSES to start jobs as root. This is the OWNER's decision"
-    say  "  (deploy/SERVER_RUNBOOK.md, section 0.1):"
-    say  "    a) recommended - a dedicated unprivileged user that cannot read the exchange keys of other bots:"
-    say  "         adduser --disabled-password --gecos \"\" trader"
-    say  "         then clone the repository as that user and run every kit command as:"
-    say  "         su - trader -c 'cd ~/research-trading/trading && bash deploy/install.sh'"
-    say  "    b) not advised - everything as root, next to the keys (server-only file, not in git):"
-    say  "         echo \"ALLOW_ROOT=1\" >> \"$SCRIPT_DIR/server.env\""
+    warn "you are root: $ROOT_LINE"
 }
 
 # ------------------------------------------------------------------------------------------ set-up
@@ -281,10 +278,10 @@ run_selftests() {
 
 SETUP_RC=0
 do_setup() {
+    refuse_root || return 1
     step "Python"
     find_python || return 1
     say "system python: $SYS_PY ($("$SYS_PY" -V 2>&1))"
-    root_warning
 
     step "State folders and live/.env"
     ensure_state_dirs || return 1
@@ -330,7 +327,6 @@ do_setup() {
     say "  3. Try one job by hand:          python3 deploy/tick.py --run gex"
     say "  4. Start the automation:         deploy/install.sh --cron"
     say "  5. Scheduler's own tests (optional, about a minute, never as root):   python3 deploy/test_tick.py"
-    root_warning
     return "$SETUP_RC"
 }
 
@@ -420,9 +416,9 @@ apply_crontab() {   # new-file
 }
 
 do_cron() {
+    refuse_root || return 1
     step "Scheduler line in crontab"
     find_python || return 1
-    root_warning
     if ! "$SYS_PY" "$TICK" --check-config > /dev/null 2>&1; then
         fail "deploy/jobs.conf has errors; fix them first:"
         "$SYS_PY" "$TICK" --check-config >&2

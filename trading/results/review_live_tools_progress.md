@@ -1,12 +1,12 @@
 # review_live_tools - progress (reviewer run started 2026-12-07)
 
 Steps:
-- [ ] 1 test suites + documented commands
-- [ ] 2 code review (loggers, whales, analysis, status, replay, reconcile)
-- [ ] 3 bot patches assessment
-- [ ] 4 fixes
-- [ ] 5 soak test
-- [ ] 6 report results/review_live_tools.md
+- [x] 1 test suites + documented commands
+- [x] 2 code review (loggers, whales, analysis, status, replay, reconcile)
+- [x] 3 bot patches assessment
+- [x] 4 fixes
+- [x] 5 soak test
+- [x] 6 report results/review_live_tools.md
 
 ## Log
 - 09:22-09:26 step 1a: clean-shell (env -i) test suites: live.loggers.test_loggers rc0, live.whales.test_whales rc0 (37, 11.9s), bt.test_engine rc0, live.analysis.test_analysis rc0 (~100 s), live.test_crowd_bot rc0, live.test_replay (see below)
@@ -32,3 +32,5 @@ Steps:
 - 09:58 FIX hl_whales_logger.py: roles reused from previous 7 days' meta (userRole only for new addresses), post backoff 1 s/4 s and tries=3 for snapshots, err_kinds in runs jsonl; test_hl_roles_and_errors (fails on old module: AttributeError, passes now). FIX replay.py ratio-check: HTTP 451/403 -> one-line message instead of traceback.
 - replay docs commands in clean export: fetch 37 s; tsmom BTC+ETH +11.21; paper 20 +20.99; skip-days +21.09; crowd as coded -0.37 (152+4), --stamps start +14.00 (153+5) = author's 12-07 numbers; crowd first run 466 s (archive download).
 - soak analysis with current code: OKX late rows 78/228 (70.4% of OKX USD) excluded; side check binance 0.98 / bybit 1.00 / okx 1.00.
+- 10:01 saved results/review_live_tools_bot_patches.diff (revised, dry-run applies to HEAD) + results/review_live_tools_dup_journal.py. Corrupt whale state (truncated json x5, partial jsonl/csv lines): monitor starts/stops clean, digest + status rc0; partial last line swallows the next appended record (low impact, readers skip it). Final clean-shell test run started (results in $S/rev/final_tests.log). Next: write report.
+- 10:12 final clean-shell run after all edits: loggers rc0, whales rc0, analysis rc0 (95 s), crowd_bot rc0, bt.test_engine rc0, test_replay rc0 ALL OK 47 (196 s). Seq-looks sim saved: results/review_live_tools_seqlooks.py (0.15% single look vs 5.4% daily looks). REPORT WRITTEN: results/review_live_tools.md. ALL STEPS DONE.

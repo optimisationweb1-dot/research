@@ -1,0 +1,44 @@
+test_again_repeats_what_the_scheduled_digest_covered (__main__.Genuine.test_again_repeats_what_the_scheduled_digest_covered) ... ok
+test_digest_is_short_russian_and_has_json (__main__.Genuine.test_digest_is_short_russian_and_has_json) ... ok
+test_exit_zero_and_json_for_automation (__main__.Genuine.test_exit_zero_and_json_for_automation) ... ok
+test_inbox_pending_not_pushed_and_orphan_reply (__main__.Genuine.test_inbox_pending_not_pushed_and_orphan_reply) ... ok
+test_jobs_or_sync_as_root_break_rule_11 (__main__.Genuine.test_jobs_or_sync_as_root_break_rule_11) ... ok
+test_new_since_last_look_and_state_outside_the_working_tree (__main__.Genuine.test_new_since_last_look_and_state_outside_the_working_tree) ... ok
+test_real_sync_branch_reads_clean (__main__.Genuine.test_real_sync_branch_reads_clean) ... ok
+test_scheduler_failing_and_not_run_jobs (__main__.Genuine.test_scheduler_failing_and_not_run_jobs) ... ok
+test_scheduler_not_alive_is_flagged (__main__.Genuine.test_scheduler_not_alive_is_flagged) ... ok
+test_show_and_export_of_a_genuine_branch (__main__.Genuine.test_show_and_export_of_a_genuine_branch) ... ok
+test_silent_server_after_26_hours (__main__.Genuine.test_silent_server_after_26_hours) ... ok
+test_zhao_journal_is_audited_on_a_copy (__main__.Genuine.test_zhao_journal_is_audited_on_a_copy) ... ok
+test_branch_deleted_on_origin_after_reports_were_seen (__main__.Hostile.test_branch_deleted_on_origin_after_reports_were_seen) ... ok
+test_commit_id_suggested_by_a_report (__main__.Hostile.test_commit_id_suggested_by_a_report) ... ok
+test_files_outside_server_reports_and_program_types (__main__.Hostile.test_files_outside_server_reports_and_program_types) ... ok
+test_force_pushed_history_is_a_rewrite_and_stays_until_ack (__main__.Hostile.test_force_pushed_history_is_a_rewrite_and_stays_until_ack) ... ok
+test_forged_author_and_committer (__main__.Hostile.test_forged_author_and_committer) ... ok
+test_hostile_file_names_never_reach_the_terminal (__main__.Hostile.test_hostile_file_names_never_reach_the_terminal) ... ok
+test_invisible_characters_and_fullwidth_letters (__main__.Hostile.test_invisible_characters_and_fullwidth_letters) ... ok
+test_key_looking_strings_say_revoke_first_and_are_never_echoed (__main__.Hostile.test_key_looking_strings_say_revoke_first_and_are_never_echoed) ... ok
+test_oversized_file_is_refused_unread (__main__.Hostile.test_oversized_file_is_refused_unread) ... ok
+test_png_metadata_and_csv_gz_are_scanned (__main__.Hostile.test_png_metadata_and_csv_gz_are_scanned) ... ok
+test_prompt_injection_and_terminal_escapes_through_the_real_sync (__main__.Hostile.test_prompt_injection_and_terminal_escapes_through_the_real_sync)
+A stranger's text in a log line travels through the genuine pipeline (the server's scan looks for keys, ... ok
+test_secret_in_the_author_field (__main__.Hostile.test_secret_in_the_author_field) ... ok
+test_server_sees_the_forgery_and_says_so (__main__.Hostile.test_server_sees_the_forgery_and_says_so)
+The server's own sync notices commits it did not make; its note reaches the cloud as a flag. ... ok
+test_submodule_entry_is_refused (__main__.Hostile.test_submodule_entry_is_refused) ... ok
+test_symlink_entry_is_refused_and_never_followed (__main__.Hostile.test_symlink_entry_is_refused_and_never_followed) ... ok
+test_tag_named_like_the_branch_on_origin_and_locally (__main__.Hostile.test_tag_named_like_the_branch_on_origin_and_locally) ... ok
+test_tool_never_writes_to_the_working_tree_or_creates_branches (__main__.Hostile.test_tool_never_writes_to_the_working_tree_or_creates_branches) ... ok
+test_missing_branch_is_a_clean_no_reports_yet (__main__.Missing.test_missing_branch_is_a_clean_no_reports_yet) ... ok
+test_no_origin_reachable_is_a_network_error_not_a_crash (__main__.Missing.test_no_origin_reachable_is_a_network_error_not_a_crash) ... ok
+test_bip39_list_is_the_official_one (__main__.Units.test_bip39_list_is_the_official_one) ... ok
+test_clean_removes_every_control (__main__.Units.test_clean_removes_every_control) ... ok
+test_injection_patterns (__main__.Units.test_injection_patterns) ... ok
+test_secret_patterns (__main__.Units.test_secret_patterns) ... ok
+test_tick_parser_rejects_garbage (__main__.Units.test_tick_parser_rejects_garbage) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 28.828s
+
+OK
+exit=0

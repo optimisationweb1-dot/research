@@ -317,8 +317,8 @@ RETRY_KINDS = ("rate_limit", "timeout", "network")
 
 TLS_HELP = ("the TLS certificate of the exchange could not be verified, so nothing was sent (no request, no key). "
             "Something between this server and the exchange answers in its place (a proxy, a TLS-inspecting "
-            "firewall) or the CA bundle of this Python is outdated (python3 -m pip install -U certifi). This tool "
-            "never switches the certificate check off and does not retry.")
+            "firewall) or the certificate store of this server is outdated: report it to the owner, do not install "
+            "or update anything by hand. This tool never switches the certificate check off and does not retry.")
 
 
 HTTP403_HELP = ("HTTP 403: the exchange (or a proxy on the way) REFUSES this server. Usually a geo-block of the "

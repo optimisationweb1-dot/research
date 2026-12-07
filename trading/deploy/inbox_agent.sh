@@ -27,6 +27,10 @@
 #     off (live/state/inbox_agent/DISABLED) until a person removes that file.
 set -u
 umask 077
+# git never honours a replace ref (refs/replace/<id> would show another commit's content under an id), here and in
+# every git command of the unattended run (BASE_ENV below repeats it for the clean environment)
+export GIT_NO_REPLACE_OBJECTS=1
+unset GIT_REPLACE_REF_BASE GIT_GRAFT_FILE
 NEED="2.1.337"     # the version whose options (--restricted, --tools, hook "onFailure") this script was checked against
 MODE="run"
 case "${1:-}" in
@@ -75,6 +79,15 @@ for r in $(git -C "$trading" remote 2>/dev/null); do
     exit 1
   fi
 done
+# a replace ref, or a tag or local branch named like a commit id (git looks such a name up before an abbreviated id),
+# can make "git show <id>" read another commit. A clone made as the runbook says (git clone --no-tags) has none.
+odd="$(git -C "$trading" for-each-ref --format='%(refname)' refs/replace/ refs/tags/ refs/heads/ 2>/dev/null \
+       | grep -E -m 1 '^refs/replace/|/[0-9a-fA-F]{7,64}$')"
+if [ -n "$odd" ]; then
+  say "a replace ref or a ref named like a commit id exists (first: $(printf '%s' "$odd" | tr -c 'A-Za-z0-9._/\n-' '?' | head -c 90)). Refusing."
+  say "A person should look at it (git for-each-ref refs/replace refs/tags); tell the owner: nobody here creates such refs."
+  exit 1
+fi
 "$PY" -I deploy/headless/guard.py --self-test >/dev/null 2>&1 || { say "guard self-test failed; not running"; exit 1; }
 
 # --- settings: deploy/server.env only -------------------------------------------------------------------
@@ -157,7 +170,7 @@ if [ -n "$(find "$CLAUDE_REAL" -maxdepth 0 -perm /022 2>/dev/null)" ]; then say 
 RUN_PATH="$(dirname -- "$CLAUDE"):$(dirname -- "$CLAUDE_REAL"):/usr/local/bin:/usr/bin:/bin"
 # git, when the agent runs it: no pager program, no question on the terminal, no lock files written by "git status"
 BASE_ENV=(env -i "PATH=$RUN_PATH" "HOME=${HOME:-/nonexistent}" "USER=$(id -un)" "LOGNAME=$(id -un)" LANG=C.UTF-8 TZ=UTC TERM=dumb
-          GIT_PAGER=cat PAGER=cat GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0)
+          GIT_PAGER=cat PAGER=cat GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1)
 ver="$("${BASE_ENV[@]}" "$CLAUDE" --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
 if [ -z "$ver" ] || [ "$(printf '%s\n%s\n' "$NEED" "$ver" | sort -V | head -n 1)" != "$NEED" ]; then
   say "claude version '$ver' is older than $NEED; update Claude Code before enabling level 2"; exit 1
