@@ -20,6 +20,11 @@ WHAT IT DOES (default mode)
     4. PUBLISH   copy staging -> server_reports/ in a dedicated git worktree of branch 'server-sync'
                  (live/state/_sync/worktree), commit, `git push origin server-sync`.
                  Never force-pushes, never touches the code branch or the code worktree.
+                 Before that it asks, WITHOUT any login, whether the repository can be read by anyone (an
+                 anonymous `git ls-remote` of https://github.com/<owner>/<repo>.git): if it can, or if that cannot
+                 be found out, nothing is committed or pushed (exit 9; a network error of the check: committed
+                 locally, not pushed, exit 5), unless the owner set ALLOW_PUBLIC_REPORTS=yes in
+                 deploy/server.env (then a WARNING on every run).
     5. OUTBOX    after a successful push the sent outbox files are moved to
                  live/state/outbox_sent/<UTC date>/.
 
@@ -61,13 +66,20 @@ EXIT CODES
     2   usage or setup error (not a git checkout, state folder not ignored, bad argument ...)
     3   SECRET FOUND: the push is blocked, nothing left the server, the outbox is untouched
     4   the secret scan could not run (unreadable secret file, bad allowlist): nothing is pushed
-    5   network error after retries; the report commit is kept locally and goes out with the next run
+    5   network error after retries (also of the visibility check: then nothing was pushed at all); the
+        report commit is kept locally and goes out with the next run
     6   push rejected (no write access, protected branch ...); deploy-key instructions are printed
     7   another sync_reports.py is running (lock held)
     8   --pull refused: local modifications, detached HEAD, a history that is not a fast-forward, an id
         that is not the full 40-character commit id, DANGER / REVIEW FIRST without --reviewed, or (with
         or without --reviewed) a commit without a verified signature of a pinned key, or no ssh-keygen
         to check it
+    9   NOT SENT: the repository can be read by anyone (an anonymous git ls-remote answered), or that
+        cannot be checked (an SSH remote outside github.com, a git error): nothing was committed or pushed,
+        the outbox is untouched (a NETWORK error of that check is exit 5: committed locally, not pushed).
+        The owner decides: make the repository private, or set ALLOW_PUBLIC_REPORTS=yes in
+        deploy/server.env (deploy/SERVER_RUNBOOK.md, section 11, D12). --dry-run and --scan-only only
+        report the check. A remote that is a folder of this server (a path or file://) is not checked
 
 LAYOUT ON BRANCH 'server-sync'
     README.md                               what this branch is (created once)
@@ -92,7 +104,8 @@ OUTBOX (how a free-form report travels)
     Put the file into live/state/outbox/ (sub-folders are kept): outbox/zhao/audit.md arrives as
     server_reports/zhao/audit.md, outbox/inbox/001-first-contact-reply.md as server_reports/inbox/...
     Allowed: UTF-8 text of any extension, .png, .csv.gz. At most 5 MB per file.
-    Ignored: names starting with "." and names ending in .tmp / .part / ~ (use them while writing).
+    Ignored: names starting with "." and names ending in .tmp / .part / ~ (use them while writing); every
+    run, --dry-run and --scan-only name them in a NOTE (a finished file with such a name is never sent).
     Not followed: symbolic links. The eight automatic folder names above are reserved.
     Check a file first:  python3 deploy/sync_reports.py --scan-only live/state/outbox/zhao/audit.md
 
@@ -157,6 +170,10 @@ SETTINGS
     deploy/server.env (not in git)  AUTO_PULL=1   lets --pull fast-forward the code checkout by itself. Leave it
                                                   off: with it, whoever can push to the repository runs code here
                                     CODE_BRANCH=  code branch to follow when HEAD is detached
+                                    ALLOW_PUBLIC_REPORTS=yes  the OWNER's decision to push reports although the
+                                                  repository can be read by anyone (exit 9 otherwise). Only
+                                                  from deploy/server.env (never config.env, which is in git,
+                                                  never the environment); a WARNING on every run
     deploy/config.env, server.env   TICK_PY=      interpreter for `-m live.status`
                                                   (default trading/.venv/bin/python, then this python)
     Server-only files of deploy/ (secret_files.local, scan_allow.local, server.env) are git-ignored by
@@ -210,6 +227,7 @@ EXIT_NETWORK = 5
 EXIT_REJECTED = 6
 EXIT_BUSY = 7
 EXIT_PULL_REFUSED = 8
+EXIT_PUBLIC = 9
 
 SYNC_BRANCH = "server-sync"
 DEFAULT_CODE_BRANCH = "claude/serene-cori-jokmev"
@@ -1765,7 +1783,10 @@ PATH_END = r"(?![A-Za-z0-9_\-]|\.[A-Za-z0-9_\-])"
 USER_MASK_SKIP = frozenset(("root", "ubuntu", "debian", "admin", "user", "users", "home", "data", "test", "server",
                             "deploy", "live", "state", "trading", "nobody", "daemon", "www-data"))
 # separators of a path in other spellings: (regex of the separator, how a name part is written, flags)
-_SEP_FORMS = ((r"\\/", lambda c: re.escape(c), 0),                                   # JSON  \/home\/ian
+# JSON writes "/" as "\/"; JSON inside JSON as "\\/" or "\\\/" (recheck4_operator_r2 T1: "\\/home\\/<user>" kept the
+# home folder): one or more backslashes before the slash
+JSON_SEP = r"\\+/"
+_SEP_FORMS = ((JSON_SEP, lambda c: re.escape(c), 0),                                  # JSON  \/home\/ian, \\/home\\/ian
               (r"%2F", lambda c: re.escape(quote(c, safe="")), re.I),                 # URL   %2Fhome%2Fian
               (r"%252F", lambda c: re.escape(quote(quote(c, safe=""), safe="")), re.I),   # twice URL-encoded
               (r"\\u002f", lambda c: re.escape(c), re.I),                             # JSON  /home
@@ -1844,7 +1865,7 @@ def set_path_masks(ctx=None, clone=None, home=None, users=None):
         parts = p.split("/")[1:]
         for sep, form, flags in _SEP_FORMS:
             rx = "".join("(?:%s)%s" % (sep, form(c)) for c in parts)
-            before = r"(?:(?<=file:\\/\\/)|(?<![A-Za-z0-9_.~/\-]))" if sep == r"\\/" else (
+            before = r"(?:(?<=file:\\/\\/)|(?<![A-Za-z0-9_.~/\-]))" if sep == JSON_SEP else (
                 r"(?:(?<=file%3A%2F%2F)|(?<=file%253A%252F%252F)|(?<![A-Za-z0-9_.~/\-]))")
             PATH_MASKS.append((re.compile(before + rx + end, flags), pairs[p]))
     for u in sorted(set(users or ()), key=len, reverse=True):
@@ -2408,9 +2429,27 @@ def collect_whales(ctx, sg):
 BAD_NAME_RE = re.compile(r"[\x00-\x1f\x7f\\]")
 
 
+BEING_WRITTEN_ENDS = (".tmp", ".part", "~")
+
+
+def being_written(name):
+    """A name the outbox ignores on purpose: a file that is still being written (a leading dot, .tmp, .part, ~)."""
+    return name.startswith(".") or name.endswith(BEING_WRITTEN_ENDS)
+
+
+def note_being_written(names):
+    """recheck4_attack_r2 Z05 / N3: such a file is never sent, so a finished one with such a name must not vanish
+    silently (a journal cut by hand into x.part files)."""
+    shown = [plain_text(n, 120) for n in sorted(names)]
+    say("NOTE: %d file(s) in the outbox are skipped as files being written (.tmp, .part, ~ or a leading dot): %s%s. If "
+        "one is finished, rename it, or it is never sent" % (len(shown), ", ".join(shown[:5]),
+                                                            (" and %d more" % (len(shown) - 5)) if len(shown) > 5 else ""))
+
+
 def collect_outbox(ctx, sg):
     if not os.path.isdir(ctx.outbox):
         return
+    skipped = []
     for root, dirs, files in os.walk(ctx.outbox):
         keep = []
         for d in sorted(dirs):
@@ -2419,12 +2458,15 @@ def collect_outbox(ctx, sg):
                 sg.skip(rel + "/", None, "symbolic link (not followed)", True)
             elif not d.startswith("."):
                 keep.append(d)
+            else:
+                skipped.append(os.path.relpath(os.path.join(root, d), ctx.outbox).replace(os.sep, "/") + "/")
         dirs[:] = keep
         for fn in sorted(files):
             p = os.path.join(root, fn)
             rel = os.path.relpath(p, ctx.outbox).replace(os.sep, "/")
-            if fn.startswith(".") or fn.endswith((".tmp", ".part", "~")):
-                continue                                         # being written: ignored on purpose
+            if being_written(fn):
+                skipped.append(rel)                              # being written: ignored on purpose, but named
+                continue
             if BAD_NAME_RE.search(rel) or len(rel) > 200 or ".." in rel.split("/"):
                 sg.skip(rel[:80], None, "file name has control characters, a backslash or is too long", True)
                 continue
@@ -2438,6 +2480,8 @@ def collect_outbox(ctx, sg):
                 continue
             st = os.lstat(p)
             sg.add(rel, data, "outbox", outbox_src=p, src_sig=(st.st_size, st.st_mtime_ns))
+    if skipped:
+        note_being_written(skipped)
 
 
 def collect_all(ctx):
@@ -2615,6 +2659,158 @@ def probe_remote(ctx):
     if rc != 0:
         return kind, err
     return "exists", g.out("rev-parse", "--verify", "-q", "refs/remotes/%s/%s" % (ctx.remote, SYNC_BRANCH))
+
+
+# ---- is the repository readable by anyone? (round 5: trading/results/kit_round5_fix.md) ---------------------------
+# On 2026-12-07 the repository of this project was PUBLIC (GitHub API: private=false). Everything this script pushes to
+# server-sync would then be readable by anybody, for good (git keeps the history). So before a push the script asks
+# GitHub the way a stranger would: `git ls-remote` of https://github.com/<owner>/<repo>.git with no login at all (no
+# credential helper, no ~/.netrc, no git configuration of this user or of the system, no SSH key, no prompt). An answer
+# means "public": no push. "Authentication required" means "private": the push goes ahead. Anything else (a network
+# error, a time-out, another git error) cannot tell, so it fails closed: no push this run, the next run asks again.
+# The owner may decide otherwise with ALLOW_PUBLIC_REPORTS=yes in deploy/server.env (never in a file of git, never in
+# the environment). A remote that is a folder of this server (a path or file://) is nobody's on the internet.
+PUBLIC_PROBE_BASE = "https://github.com/"        # tests point their copy of this script at a local fake of GitHub
+PUBLIC_PROBE_TIMEOUT_S = 20
+GITHUB_REMOTE_RE = re.compile(r"^(?:(?:https?|git|ssh|git\+ssh)://(?:[^@/\s]+@)?github\.com(?::\d+)?/+"
+                              r"|(?:[^@/\s:]+@)?github\.com:/*)([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/*\Z", re.I)
+SCP_LIKE_RE = re.compile(r"^[^/:]+:")              # host:path (git reads it as SSH unless a / comes before the :)
+# what an anonymous request to a private (or missing) GitHub repository gets: HTTP 401, and git cannot ask for a login
+PRIVATE_MARKERS = ("could not read username", "could not read password", "terminal prompts disabled",
+                   "authentication failed", "returned error: 401", "http 401", "invalid username or password")
+PUBLIC_OPT_IN = "ALLOW_PUBLIC_REPORTS"
+
+
+def remote_url_raw(ctx):
+    """The URL the push goes to as it is configured (pushurl first), before any url.*.insteadOf rewriting."""
+    g = ctx.git
+    return (g.out("config", "--get", "remote.%s.pushurl" % ctx.remote)
+            or g.out("config", "--get", "remote.%s.url" % ctx.remote) or "")
+
+
+def remote_kind(url):
+    """('github', 'owner/repo') | ('local', path) | ('http', url without a login) | ('other', url) | ('none', '')."""
+    url = (url or "").strip()
+    if not url:
+        return "none", ""
+    m = GITHUB_REMOTE_RE.match(url)
+    if m:
+        return "github", "%s/%s" % (m.group(1), m.group(2))
+    low = url.lower()
+    if low.startswith("file://") or (("://" not in url) and not SCP_LIKE_RE.match(url)):
+        return "local", url
+    if low.startswith(("http://", "https://")):
+        return "http", re.sub(r"^(https?://)[^@/\s]*@", r"\1", url, flags=re.I)
+    return "other", redact_url(url)
+
+
+def anonymous_ls_remote(url):
+    """(rc, out, err) of `git ls-remote --heads <url>` as a stranger: no login of any kind, only http(s)."""
+    tmp = tempfile.mkdtemp(prefix="sync_visibility_")
+    try:
+        env = git_env()
+        for k in list(env):
+            if k.startswith(("GIT_CONFIG", "GIT_SSH", "GIT_ASKPASS", "SSH_ASKPASS")) or k == "SSH_AUTH_SOCK":
+                env.pop(k, None)
+        env.update({"HOME": tmp, "XDG_CONFIG_HOME": tmp, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/false", "SSH_ASKPASS": "/bin/false",
+                    "GIT_CEILING_DIRECTORIES": os.path.dirname(tmp)})
+        cmd = ["git", "-c", "credential.helper=", "-c", "http.extraHeader=", "-c", "protocol.allow=never",
+               "-c", "protocol.https.allow=always", "-c", "protocol.http.allow=always", "ls-remote", "--heads", url]
+        return run_cmd(cmd, cwd=tmp, timeout=PUBLIC_PROBE_TIMEOUT_S, env=env)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def repo_visibility(ctx):
+    """('public' | 'private' | 'local' | 'offline' | 'unknown', what was asked, why). 'offline': a network error or a
+    time-out, so nobody can tell; 'unknown': the check cannot tell for another reason. Never raises."""
+    try:
+        url = remote_url_raw(ctx)
+    except Exception:                                    # noqa: the check must never crash the sync
+        url = ""
+    kind, what = remote_kind(url)
+    if kind == "local":
+        return "local", "a folder of this server", "the remote is a path on this server: nobody on the internet reads it"
+    if kind == "none":
+        return "unknown", "remote '%s'" % ctx.remote, "the remote '%s' has no URL" % ctx.remote
+    if kind == "other":
+        return "unknown", what, "a remote that is neither github.com nor http(s) cannot be checked without a login"
+    probe = (PUBLIC_PROBE_BASE + what + ".git") if kind == "github" else what
+    label = ("github.com/" + what) if kind == "github" else redact_url(what)
+    try:
+        rc, _out, err = anonymous_ls_remote(probe)
+    except Exception as e:                               # noqa: fail closed, never crash the job
+        return "unknown", label, "the check could not run (%s)" % e.__class__.__name__
+    low = (err or "").lower()
+    if rc == 0:
+        return "public", label, "an anonymous git ls-remote (no login of any kind) answered"
+    if any(m in low for m in PRIVATE_MARKERS):
+        return "private", label, "an anonymous git ls-remote was asked for a login"
+    if rc == 124:
+        return "offline", label, "the anonymous check timed out after %d s" % PUBLIC_PROBE_TIMEOUT_S
+    reason = classify_remote_error(err)
+    return ("offline" if reason == "network" else "unknown"), label, "the anonymous check failed (%s): %s" % (
+        {"network": "network error"}.get(reason, "git error"), redact_url((err or "").strip().replace("\n", " | "))[-200:])
+
+
+def public_opt_in(ctx):
+    """True when the OWNER allowed reports on a repository that anyone can read: ALLOW_PUBLIC_REPORTS=yes in
+    deploy/server.env, a server-only file. config.env is in git and the environment can come from a job file, so
+    neither counts; a server.env that is tracked by git does not count either."""
+    if (ctx.server_env.get(PUBLIC_OPT_IN, "") or "").strip().lower() != "yes":
+        return False
+    if ctx.git("ls-files", "--error-unmatch", "--", os.path.join(ctx.deploy, "server.env"))[0] == 0:
+        warn("deploy/server.env is tracked by git, so its %s=yes did not come from the server: ignored." % PUBLIC_OPT_IN)
+        return False
+    return True
+
+
+PUBLIC_DECIDE = ("The owner decides (runbook, section 11, D12): make the repository private (GitHub -> Settings -> "
+                 "General -> Danger Zone -> Change visibility), or allow public reports with the line %s=yes in "
+                 "deploy/server.env." % PUBLIC_OPT_IN)
+
+
+def visibility_line(verdict, label, why, opt_in, dry=False):
+    """(text, what a sync does: 'push' | 'hold' | 'refuse', is it a warning?) for a verdict of repo_visibility().
+    'hold': commit locally and push nothing (exit 5, like a network error: the next run checks again). dry: worded for
+    --dry-run and --scan-only, which only report it."""
+    if verdict == "local":
+        return "visibility: not checked: %s" % why, "push", False
+    if verdict == "private":
+        return ("visibility: %s is not readable without a login (%s)%s"
+                % (label, why, ": a sync pushes its reports" if dry else "")), "push", False
+    if verdict == "public":
+        head = "%s can be read by ANYONE (%s): whatever reaches %s is public, for good" % (label, why, SYNC_BRANCH)
+    else:
+        head = "whether %s can be read by anyone could not be checked (%s)" % (label, why)
+    if opt_in:
+        return ("%s; %s anyway because the owner set %s=yes in deploy/server.env (his decision, runbook D12)"
+                % (head, "a sync pushes" if dry else "pushed", PUBLIC_OPT_IN)), "push", True
+    if verdict == "offline":
+        if dry:
+            return ("%s. A sync would commit the report locally and push nothing until the check works (exit 5). If "
+                    "this repeats: %s" % (head, PUBLIC_DECIDE)), "hold", True
+        return ("%s: the report is committed locally and NOT pushed; the next run checks again. If this repeats: %s"
+                % (head, PUBLIC_DECIDE)), "hold", True
+    if dry:
+        return ("%s. A sync would NOT commit or push anything while that is so (exit 9). %s"
+                % (head, PUBLIC_DECIDE)), "refuse", True
+    return ("NOT SENT: %s. Nothing was committed or pushed (exit 9); the outbox is untouched. %s"
+            % (head, PUBLIC_DECIDE)), "refuse", True
+
+
+def report_visibility(ctx, dry=False):
+    """Run the check and print its line. Returns what a sync does: 'push', 'hold' or 'refuse'."""
+    verdict, label, why = repo_visibility(ctx)
+    text, action, loud = visibility_line(verdict, label, why, public_opt_in(ctx), dry=dry)
+    if action == "refuse" and not dry:
+        error_line("ERROR: " + text)
+    elif loud:
+        warn(text)
+    else:
+        say(text)
+    return action
 
 
 def common_dir(git):
@@ -3053,11 +3249,12 @@ def move_outbox(ctx, items):
     return moved, left
 
 
-def publish(ctx, sg, secrets, allow, push):
+def publish(ctx, sg, secrets, allow, push, hold=False):
+    """hold: the visibility check could not reach GitHub (round 5): commit locally, push nothing, exit 5."""
     g = ctx.git
     ensure_identity(ctx)
     state, info = ("offline", None)
-    if push:
+    if push and not hold:
         state, info = probe_remote(ctx)
         if state in ("network", "denied", "other"):
             warn("cannot use the remote '%s' (%s): %s" % (ctx.remote, {"network": "network error", "denied": "access "
@@ -3080,6 +3277,10 @@ def publish(ctx, sg, secrets, allow, push):
         if not push:
             say("--no-push: not pushed, the outbox is left as it is")
             return EXIT_OK
+        if hold:
+            raise SyncError(EXIT_NETWORK, "network error: whether anyone can read the repository could not be checked, "
+                                          "so the report is committed locally and NOT pushed; it goes out with the "
+                                          "next run that can check it. The outbox is untouched.")
         if state == "network":
             raise SyncError(EXIT_NETWORK, "network error: the report is committed locally and goes out with the next "
                                           "run. The outbox is untouched.")
@@ -3164,11 +3365,16 @@ def mode_sync(args):
                     print("  %-7s %10s  %s" % (mark, human(it.size), it.rel))
                 for rel, size, why, outbox in sg.skipped:
                     print("  SKIPPED %10s  %s  (%s)" % (human(size) if size is not None else "-", rel, why))
+                report_visibility(ctx, dry=True)
                 say("--dry-run: nothing was committed or pushed; the staged copies are in %s" % ctx.staging)
                 keep_staging = True
                 return EXIT_OK
+            action = "push" if args.no_push else report_visibility(ctx)
+            if action == "refuse":
+                # round 5: a repository that anyone can read gets no report (nothing committed, nothing pushed)
+                return EXIT_PUBLIC
             try:
-                return publish(ctx, sg, secrets, allow, push=not args.no_push)
+                return publish(ctx, sg, secrets, allow, push=not args.no_push, hold=(action == "hold"))
             except SecretFound as e:
                 print_hits(e.hits)
                 return EXIT_SECRET
@@ -3188,7 +3394,7 @@ def mode_scan_only(args):
     secrets = load_secrets(ctx)
     allow = load_allowlist(ctx, secrets)
     set_path_masks(ctx, users=mask_user_names(secrets.paths))
-    files = []
+    files, being_written_here = [], []
     if os.path.isdir(target) and not os.path.islink(target):
         for r, dirs, fns in os.walk(target):
             dirs[:] = sorted(d for d in dirs if not os.path.islink(os.path.join(r, d)) and d != ".git")
@@ -3196,9 +3402,13 @@ def mode_scan_only(args):
                 files.append(os.path.join(r, fn))
     else:
         files.append(target)
+    base = target if os.path.isdir(target) else os.path.dirname(target)
+    for p in files:
+        rel = os.path.relpath(p, base).replace(os.sep, "/")
+        if any(being_written(part) for part in rel.split("/")):
+            being_written_here.append(rel)
     hits, scanned, problems = [], 0, 0
     totals = {"ipv4": 0, "ipv6": 0, "email": 0, "paths": 0}
-    base = target if os.path.isdir(target) else os.path.dirname(target)
     for p in files:
         rel = os.path.relpath(p, base).replace(os.sep, "/")
         nhits, shown = name_findings(rel, secrets, allow)
@@ -3234,6 +3444,12 @@ def mode_scan_only(args):
             continue
         scanned += 1
     report_secret_files(secrets, per_file=True)
+    if being_written_here:
+        note_being_written(being_written_here)
+    if ctx.repo:
+        report_visibility(ctx, dry=True)
+    else:
+        say("visibility: not checked (not inside a git checkout)")
     if hits:
         print_hits(hits)
         return EXIT_SECRET
@@ -3476,8 +3692,9 @@ PULL_RISK_NAMES = {".mcp.json": "MCP servers that Claude Code would start", ".gi
 # Every job runs `python3 -m live....` with trading/ as its working folder, and the kit's scripts run as
 # `python3 deploy/<script>.py` (deploy/headless/guard.py too): Python looks an imported name up in that folder FIRST.
 # So a new trading/json.py replaces the json module for every job, a new trading/deploy/csv.py the csv module for the
-# kit's scripts, and a new trading/ssl/__init__.py the ssl package. With a signing key shared by all cloud sessions
-# (not known) the signature check cannot stop such a commit; its file name can. A file that exists already and is only
+# kit's scripts, and a new trading/ssl/__init__.py the ssl package. With the signing key shared by all cloud sessions
+# (it is: checked 2026-12-07, trading/results/recheck4_attack_r2.md) the signature check cannot stop such a commit; its
+# file name can. A file that exists already and is only
 # changed is judged by the cloud session's rule (deploy/inbox/README.md, section 3: no path is harmless).
 SCRIPT_DIRS = ("", "deploy", "deploy/headless")
 _MODULES_CACHE = {}
@@ -3598,14 +3815,32 @@ def new_top_level(path, prefix, known_top):
     return name if name and name not in known_top else ""
 
 
-def pull_risks(names, prefix, added=(), modules=None, known_top=None):
-    """[(path, why)] for changed paths that can steer the server Claude or flip a server-side switch, and for NEW files
+# ---- compiled Python code (round 5: recheck4_attack_r2 N1 / Z02, Z02s) --------------------------------------------
+# Python runs an unchecked-hash .pyc in __pycache__/ and an extension module (.so) INSTEAD of the source file next to
+# it, and nobody can read either in a diff: a commit that only adds trading/live/__pycache__/mod.cpython-311.pyc for an
+# existing live/mod.py changes no .py file and still replaces the module. The project keeps no such file in git (one
+# .pyc of 2026-09-27 aside, untracked on 2026-12-07), so any added or changed one is REVIEW FIRST; a deleted one is not.
+COMPILED_ENDS = (".pyc", ".pyo", ".so", ".pyd")
+
+
+def compiled_code(path):
+    """True for a path that holds compiled Python code: anything in a __pycache__ folder, .pyc, .pyo, .so (also
+    .so.<version>), .pyd."""
+    parts = path.split("/")
+    base = parts[-1].lower()
+    return "__pycache__" in parts or base.endswith(COMPILED_ENDS) or ".so." in base
+
+
+def pull_risks(names, prefix, added=(), modules=None, known_top=None, removed=()):
+    """[(path, why)] for changed paths that can steer the server Claude or flip a server-side switch, for NEW files
     (`added`) that would replace an importable module (`modules`, see importable_modules()) or add a new top-level
-    import name in trading/ (`known_top`: the names at the old commit, see known_top_level())."""
+    import name in trading/ (`known_top`: the names at the old commit, see known_top_level()), and for compiled
+    Python code that the update adds or changes (not `removed`)."""
     out = []
     dep = (prefix + "/" if prefix else "") + "deploy/"
     live = (prefix + "/" if prefix else "") + "live/"
     added = set(added or ())
+    removed = set(removed or ())
     for n in names:
         parts = n.split("/")
         base = parts[-1].lower()
@@ -3622,6 +3857,11 @@ def pull_risks(names, prefix, added=(), modules=None, known_top=None):
                            "there first, so any job or library that imports '%s', or only tries to (ccxt tries "
                            "simplejson, socks and Crypto), would run this file. New top-level names are rare: ask the "
                            "cloud session what it is" % (newtop, newtop)))
+        elif compiled_code(n) and n not in removed:
+            out.append((n, "compiled Python code (bytecode or an extension module): Python can run it INSTEAD of the "
+                           "source next to it (an unchecked-hash .pyc in __pycache__/ or a .so is loaded in place of "
+                           "the .py) and nobody can read it in a diff. The project keeps no such file in git: ask the "
+                           "cloud session what it is"))
         elif n == dep + CLOUD_SIGNERS:
             out.append((n, "the pinned signing key of the cloud session: the commits of later updates are checked "
                            "against it"))
@@ -3637,17 +3877,38 @@ def pull_risks(names, prefix, added=(), modules=None, known_top=None):
 
 FULL_COMMIT_RE = re.compile(r"^[0-9a-f]{40}\Z")
 
-# The server Claude reads these two files as its standing rules at the start of every session (OWNER_GUIDE.md,
-# section 2). A change is no stop (most kit updates change the runbook), but it is named, with the command that shows
-# it, before the update (recheck4_attack N3 / W03).
-RULE_FILES = ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md")
+# The server Claude reads these files as its standing rules and procedures: the prompt and the runbook at the start of
+# every session (OWNER_GUIDE.md, section 2), the others when the prompt sends it there (the inbox procedure, the audit,
+# the policies, the owner's guide it quotes to him). A change is no stop (most kit updates change the runbook), but it
+# is named, with the command that shows it, before the update (recheck4_attack N3 / W03; recheck4_attack_r2 N2 / Z03:
+# inbox/README.md and ZHAO_AUDIT.md were not named). Every *.md directly in deploy/ and deploy/headless/ counts too,
+# and in deploy/inbox/ the README and a task file that is CHANGED (a committed task is never edited; a new task file is
+# ordinary work and only a request).
+RULE_FILES = ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md", "deploy/inbox/README.md", "deploy/ZHAO_AUDIT.md",
+              "deploy/SECRETS_POLICY.md", "deploy/OWNER_GUIDE.md", "deploy/READONLY_KEYS.md",
+              "deploy/inbox/001-first-contact.md", "deploy/headless/INBOX_MODE_PROMPT.md")
 
 
-def note_rules_change(names, prefix, old_rev, new_rev):
+def rule_file(rel, new=False):
+    """True for a path (relative to trading/) that the server Claude reads as rules or a procedure; `new`: the update
+    adds it (a new task file of deploy/inbox/ is a request, not a rule)."""
+    if rel in RULE_FILES:
+        return True
+    head, _, base = rel.rpartition("/")
+    if not base.lower().endswith(".md"):
+        return False
+    if head == "deploy/inbox":
+        return not (new and TASK_RE.match(base))
+    return head in ("deploy", "deploy/headless")
+
+
+def note_rules_change(names, prefix, old_rev, new_rev, added=()):
     p = (prefix + "/") if prefix else ""
-    changed = [f for f in RULE_FILES if (p + f) in names]
+    added = set(added or ())
+    changed = sorted(n[len(p):] for n in names if n.startswith(p) and rule_file(n[len(p):], n in added))
     if changed:
-        say("NOTE: this update changes the server Claude's own rules (%s): read what changed before you follow them, "
+        say("NOTE: this update changes the server Claude's own rules or procedures (%s): read what changed before you "
+            "follow them, "
             "git diff %s %s -- %s, and tell the owner of any rule that got weaker or was removed (or a first line that "
             "now says READY although he did not hear that the kit was released)"
             % (", ".join(changed), old_rev, new_rev, " ".join(changed)))
@@ -4033,9 +4294,11 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
     own = [n for n in g.out("diff", "--name-only", "--no-renames", "HEAD", full).splitlines() if n.strip()]
     own_new = [n for n in g.out("diff", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", full).splitlines()
                if n.strip()]
+    own_gone = [n for n in g.out("diff", "--name-only", "--no-renames", "--diff-filter=D", "HEAD", full).splitlines()
+                if n.strip()]
     own_risky = pull_risks(own, ctx_prefix(ctx), added=own_new,
                            modules=importable_modules(getattr(ctx, "trading", None) or TRADING_DIR),
-                           known_top=known_top_level(ctx, "HEAD"))
+                           known_top=known_top_level(ctx, "HEAD"), removed=own_gone)
     sig = commit_signatures(ctx, "HEAD", full)
     sig_problems = sig.problems()
     say("this update: %d commit(s), %s" % (len(sig.rows), sig.summary()))
@@ -4046,7 +4309,7 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
                 say("REVIEW FIRST: " + line)
     for line in sig_problems:
         say("REVIEW FIRST: " + line)
-    note_rules_change(own, ctx_prefix(ctx), "HEAD", full)
+    note_rules_change(own, ctx_prefix(ctx), "HEAD", full, added=own_new)
     if own_risky or sig_problems:
         stop_lines.append("REVIEW FIRST")
     if sig_problems:
@@ -4139,8 +4402,10 @@ def mode_pull(args):
     names = [n for n in g.out("diff", "--name-only", "--no-renames", base, ref).splitlines() if n.strip()]
     new_names = [n for n in g.out("diff", "--name-only", "--no-renames", "--diff-filter=A", base, ref).splitlines()
                  if n.strip()]
+    gone = [n for n in g.out("diff", "--name-only", "--no-renames", "--diff-filter=D", base, ref).splitlines()
+            if n.strip()]
     risky = pull_risks(names, ctx.prefix, added=new_names, modules=importable_modules(ctx.trading),
-                       known_top=known_top_level(ctx, base))
+                       known_top=known_top_level(ctx, base), removed=gone)
     outside = [n for n in names if ctx.prefix and not n.startswith(ctx.prefix + "/")]
     if outside:
         say("NOTE: %d changed file(s) are outside %s/ (first: %s). Look at them before you update."
@@ -4157,7 +4422,7 @@ def mode_pull(args):
             "every update that holds such a commit, whatever the owner or the cloud session says. Tell the owner: he "
             "asks the cloud session for an id in which every commit is signed by its key (runbook, section 11, D9).")
     if getattr(args, "to", None) is None:
-        note_rules_change(names, ctx.prefix, "HEAD", ref)
+        note_rules_change(names, ctx.prefix, "HEAD", ref, added=new_names)
     print("UPDATES_AVAILABLE: %d" % behind)
     if getattr(args, "to", None) is not None:
         # REVIEW FIRST of the update itself is computed by pull_to() on exactly HEAD..<id>

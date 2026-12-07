@@ -24,6 +24,8 @@ Safety (enforced here, not configurable from git)
     * Jobs get a minimal clean environment. It always contains LIVE_CONFIRM=NO and EMPTY
       BINGX_API_KEY / BINGX_SECRET, so a job started by tick can neither trade real money nor use the
       exchange keys from live/.env (the bots load .env with setdefault, which never overrides these).
+    * It also always contains PYTHONNOUSERSITE=1: no job loads the kit user's ~/.local site-packages (a
+      usercustomize.py planted there would otherwise run in every job).
     * A command that asks for real-money mode (--mode live) is rejected as a configuration error.
     * tick never opens live/.env and never prints the VALUE of any environment variable.
     * Writes only under live/state/tick/ and live/state/logs/.
@@ -104,7 +106,10 @@ SERVER_SIDE_NAME_RE = re.compile(
 SERVER_ONLY_FILES = ("server.env", "jobs.local.conf")
 
 # Always set for every job, after everything else. See "Safety" in the module docstring.
-FORCED_ENV = {"LIVE_CONFIRM": "NO", "BINGX_API_KEY": "", "BINGX_SECRET": ""}
+# PYTHONNOUSERSITE=1 (round 5, recheck4_operator_r2 R2): no job's Python loads the user's own site-packages
+# (~/.local/lib/python3.X/site-packages), so a usercustomize.py or .pth file planted there by code that once ran as the
+# kit user does not run again inside every job.
+FORCED_ENV = {"LIVE_CONFIRM": "NO", "BINGX_API_KEY": "", "BINGX_SECRET": "", "PYTHONNOUSERSITE": "1"}
 # Never passed on to jobs. ALLOW_ROOT was an opt-in to run as root in kit versions before 2026-12-07 (round 2);
 # it is not honoured any more (server prompt, rule 11) and only produces a warning.
 SERVER_ONLY_KEYS = ("ALLOW_ROOT",)

@@ -18,9 +18,9 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 ## Before you send anything
 
 0. Your checkout must be at the FULL commit id (40 characters) the owner brought, cloned with `--no-tags`,
-   and checks 1 to 4 of `trading/deploy/SERVER_RUNBOOK.md`, section 0.2, must have passed (if one failed,
+   and checks 1 to 4b of `trading/deploy/SERVER_RUNBOOK.md`, section 0.2, must have passed (if one failed,
    run nothing of this task: checks 1 to 3, stop and tell the owner which check failed and what it printed;
-   check 4, section 11, D11 of the runbook). Run `id -u`. If it prints 0 you are root: read the
+   check 4 or 4b, section 11, D11 of the runbook). Run `id -u`. If it prints 0 you are root: read the
    runbook, section 0.1, before anything else. The kit never runs as root; the owner decides whether the
    jobs get a dedicated user, and that decides which clone sends the reports. Reports name no users:
    write "root", "the kit user" or "another user".
@@ -61,9 +61,11 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
   outbox folders (`zhao/` and `zhao_journal/`): the second run would overwrite the first.
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
   use `.csv.gz` if it is larger than 5 MB; a `.csv.gz` that unpacks to more than 16 MB is not sent, because
-  the cloud cannot read it: split it by period, for example one file per month, and move the big file out of
-  the outbox, `mv live/state/outbox/zhao/<file> live/state/zhao_raw/`: until then every sync repeats the
-  warning), `zhao/equity.csv` if
+  the cloud cannot read it: split it by period, for example one file per month, with the kit's own options
+  (`zhao_fetch_history.py --since/--until`), never by bytes or lines (`split -b` / `split -l`): a cut inside a
+  record can hide a secret from the scan, which reads each file alone; never give a part a name that ends with
+  .part or .tmp; and move the big file out of the outbox, `mv live/state/outbox/zhao/<file> live/state/zhao_raw/`:
+  until then every sync repeats the warning), `zhao/equity.csv` if
   recoverable. Sanitize: no keys, no
   account identifiers, order ids hashed, no raw log lines.
 - If `trading/deploy/journal_audit.py` exists, do not copy the bot's journal into the outbox by hand.
@@ -114,7 +116,10 @@ python3 deploy/sync_reports.py
 ```
 
 Done means: `server_reports/000-inventory.md`, `server_reports/zhao/audit.md` and
-`server_reports/inbox/001-first-contact-reply.md` are on branch `server-sync`. If the audit needs more
+`server_reports/inbox/001-first-contact-reply.md` are on branch `server-sync`. The repository is public
+(2026-12-07): while anyone can read it the sync sends nothing (exit 9) and these files stay in the outbox on the
+server. Then ask the owner D12 of the runbook (section 11), keep the files there, and tell him the results in the
+chat in your own words (no secrets, no account ids); the task stays open until he has decided. If the audit needs more
 than one session, send the inventory and a reply with `status: partial` first. After that reply the task
 no longer shows as PENDING in `--inbox`: remember it yourself, and when the audit is complete write the
 same reply file again with `status: done`.

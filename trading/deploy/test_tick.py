@@ -60,6 +60,10 @@ elif mode == "flaky":         # fails on the first call, succeeds afterwards
 elif mode == "env":           # dump the environment
     with open(path, "w") as f:
         json.dump(dict(os.environ), f)
+elif mode == "site":          # does this Python load the user's own site-packages (~/.local)?
+    import site
+    with open(path, "w") as f:
+        json.dump({"ENABLE_USER_SITE": site.ENABLE_USER_SITE, "no_user_site_flag": sys.flags.no_user_site}, f)
 elif mode == "spam":          # spam FILE BYTES: print that many bytes
     add("x")
     line = "y" * 99
@@ -1083,7 +1087,8 @@ class SchedulerTest(Box):
         self.assertEqual((env["HL_TOP_N"], env["SHARED"], env["MY_SETTING"]), ("50", "from-server", "1"))
         allowed = {"PATH", "HOME", "LANG", "TZ", "USER", "LOGNAME", "PYTHONUNBUFFERED", "PYTHONIOENCODING",
                    "TICK_JOB", "LIVE_CONFIRM", "BINGX_API_KEY", "BINGX_SECRET", "HL_TOP_N", "SHARED", "MY_SETTING",
-                   "LC_CTYPE"}                                            # LC_CTYPE: set by python itself in the C locale
+                   "LC_CTYPE",                                            # LC_CTYPE: set by python itself in the C locale
+                   "PYTHONNOUSERSITE"}                                    # round 5 (R2): forced for every job
         self.assertEqual(set(env) - allowed, set())
         self.assertNotIn("leak", json.dumps(env))
         self.assertNotIn("abc123", json.dumps(env))
@@ -1091,6 +1096,30 @@ class SchedulerTest(Box):
         self.assertEqual(sorted(names), ["BINGX_API_KEY", "LIVE_CONFIRM", "SOME_API_KEY"])
         self.assertNotIn("abc123", self.ticklog())                        # the warning names the variable only
         self.assertIn("ENV FILE WARNING", self.ticklog())
+
+    def test_no_job_loads_the_users_own_site_packages(self):
+        # recheck4_operator_r2 R2: code that once ran as the kit user left a usercustomize.py in ~/.local, and every
+        # Python of that user ran it again. PYTHONNOUSERSITE=1 is forced for every job; neither env file can unset it.
+        self.conf("e periodic every=1m -- {py} helper.py env env.json\n"
+                  "s periodic every=1m -- {py} helper.py site site.json\n")
+        self.write("deploy/config.env", "PYTHONNOUSERSITE=\n")
+        self.write("deploy/server.env", self.SERVER_ENV + "PYTHONNOUSERSITE=0\n")
+        old = os.environ.get("PYTHONNOUSERSITE")
+        os.environ.pop("PYTHONNOUSERSITE", None)                          # what cron or a shell might (not) carry
+        self.addCleanup(lambda: os.environ.__setitem__("PYTHONNOUSERSITE", old) if old is not None
+                        else os.environ.pop("PYTHONNOUSERSITE", None))
+        ctx = self.ctx(utc(2026, 12, 7, 10, 0, 1))
+        self.run_tick(ctx)
+        self.assertEqual(self.wait_idle(ctx, "e")["last_exit"], 0)
+        self.assertEqual(self.wait_idle(ctx, "s")["last_exit"], 0)
+        with open(os.path.join(self.root, "env.json")) as f:
+            self.assertEqual(json.load(f).get("PYTHONNOUSERSITE"), "1")
+        with open(os.path.join(self.root, "site.json")) as f:
+            got = json.load(f)
+        self.assertFalse(got["ENABLE_USER_SITE"], got)
+        self.assertTrue(got["no_user_site_flag"], got)
+        names = [m.split()[0] for _f, _l, m in ctx.env_problems]
+        self.assertEqual(names.count("PYTHONNOUSERSITE"), 2, ctx.env_problems)
 
     def test_job_log_rotation_keeps_three_files(self):
         self.write("deploy/server.env", self.SERVER_ENV + "TICK_LOG_MAX_MB=0.01\n")       # about 10 KB

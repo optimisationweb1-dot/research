@@ -42,6 +42,15 @@ gpg.ssh.program in a document is /usr/bin/ssh-keygen (F1); the prompt and the ru
 the first message (F2); 001 says what to do when checks 1-3 fail (F3); the venv check is read-only (F5); install.sh
 names the existing empty Telegram lines (F6); the sender's limits for .csv.gz and PNG text are the cloud reader's;
 the runbook's newest changelog entry names the prompt's version.
+
+Since round 5 (trading/results/kit_round5_fix.md, prompt v9, runbook v0.18) also: section 3 of deploy/inbox/README.md
+forbids running anything of the range before the check and defines one's own commits by the full id seen after one's
+own `git commit`, not by the reflog (recheck4_attack_r2 B1-r2); no document calls the shared signing key unknown
+(B2-r2); the public repository is named in README, OWNER_GUIDE, SECRETS_POLICY, the prompt and the runbook, D12
+exists, and the sync refuses a public repository (exit 9); the first id of a NEW server is only the baseline (README
+point 1, prompt, runbook 0.2, OWNER_GUIDE section 2); compiled code, more rule files and skipped outbox files are
+handled by the code and named in the documents (N1-N4); the operator items R2-R13 and T1 of recheck4_operator_r2; the
+STATUS.md paragraph (if ../STATUS.md exists) names points 0-4, the baseline and the public repository.
 """
 from __future__ import print_function
 
@@ -218,7 +227,7 @@ SHALLOW = "--is-shallow-repository"
 HAS_LAST = "cat-file -e <last id>^{commit}"
 CMD1_EXIT = "Command 1 must exit 0 and list at least the new id"
 NO_RECREATE = "Never re-create a commit you did not make"
-LONGER_LIST = "point 3 applies to every commit in it"
+LONGER_LIST = "point 3 would apply to every one of them"   # round 5: was "point 3 applies to every commit in it"
 WAY_BACK = "rebuild from the last id BEFORE that commit"
 ADDITIONAL = "It is an additional check"
 OWNER_ADDITIONAL = "Отпечаток — дополнительная сверка"
@@ -257,11 +266,71 @@ G1_README = "installs again as a NEW user"
 G1_OLD_README = "the owner starts a fresh clone at the new id"
 G1_OLD_D9 = "новая папка по новому номеру"
 G1_OWNER = "под новым пользователем по новому номеру"
-G4_BASELINE = "agree on a baseline commit"
+G4_BASELINE = "the first id is ONLY the baseline"      # round 5: was "agree on a baseline commit" (G4 decided)
 G5_FIRST = "if you have made none yet"
 G6_PUSHED = "merge-base --is-ancestor <new id>"
 G7_WOULD_NOT = "WOULD NOT BE SENT"
 G8_REPEATS = "until then every sync repeats the warning"
+# round 5 (recheck4_attack_r2 B1-r2, B2-r2, N1-N7; recheck4_operator_r2 R1-R13, T1; the public repository; the baseline)
+TICK = "deploy/tick.py"
+STATUS = "../STATUS.md"
+R5_RUN_NOTHING = "Run nothing of the range before points 2 to 4 are done"
+R5_NEW_SESSION = "a NEW cloud session does points 0 to 4 in a fresh clone"
+R5_OWN = "whose FULL id you saw in this chat right after your own `git commit`"
+R5_OLD_OWN = ("shows as `commit:`", "`git reflog` of this clone shows as")
+R5_KEY_FACT = {"deploy/inbox/README.md": "the key IS shared by all Claude Code cloud sessions",
+               "deploy/OWNER_GUIDE.md": "Этот ключ общий для всех облачных сессий Claude Code",
+               "deploy/SECRETS_POLICY.md": "этот ключ общий для всех облачных сессий Claude Code (проверено 07.12.2026)",
+               "deploy/SERVER_PROMPT.md": "This key is shared by all Claude Code cloud sessions",
+               "deploy/SERVER_RUNBOOK.md": "That key is shared by all Claude Code cloud sessions",
+               "deploy/sync_reports.py": "(it is: checked 2026-12-07"}
+R5_KEY_UNKNOWN_RE = re.compile(r"(?i)not known \(|is not known, so|(?-i:is NOT known)|не известно|key may be shared|if it is "
+                               r"shared|если (?:он|ключ) общий|общий ли (?:этот )?ключ|With a signing key shared by all "
+                               r"cloud sessions \(not known\)|Whether this key is used by")
+R5_PUBLIC = {"deploy/inbox/README.md": "This repository is public",
+             "deploy/OWNER_GUIDE.md": "Репозиторий сейчас публичный",
+             "deploy/SECRETS_POLICY.md": "Репозиторий сейчас публичный",
+             "deploy/SERVER_PROMPT.md": "The repository is PUBLIC",
+             "deploy/SERVER_RUNBOOK.md": "The repository is public"}
+R5_VISIBILITY = "Change visibility"
+R5_OPT_IN = "ALLOW_PUBLIC_REPORTS=yes"
+R5_CODE_PUBLIC = ("EXIT_PUBLIC = 9", 'PUBLIC_PROBE_BASE = "https://github.com/"', '"GIT_CONFIG_GLOBAL": os.devnull',
+                  '"-c", "credential.helper="', "9   NOT SENT")
+R5_LOCAL_ONLY = {"deploy/SERVER_PROMPT.md": "are then kept on this server only",
+                 "deploy/SERVER_RUNBOOK.md": "keep the reports of phases 0 and 1 on this server"}
+R5_EXIT9 = "9 NOT SENT"
+R5_BASELINE = {"deploy/inbox/README.md": "the first id is ONLY the baseline",
+               "deploy/SERVER_PROMPT.md": "a new cloud session cannot give a first id",
+               "deploy/SERVER_RUNBOOK.md": "The first id of a NEW server is only the baseline",
+               "deploy/OWNER_GUIDE.md": "первый номер — только «базовая версия»"}
+R5_BASELINE_NO_SELF = "A new cloud session cannot produce a first id on its own"
+R5_BASELINE_AUDIT = "baseline_audit.md"
+R5_BASELINE_OLD = "проверить: the orchestrator decides the baseline"
+R5_POINT0 = "which already holds this point 0"
+R5_COMPILED = {"deploy/inbox/README.md": "every compiled file (`.pyc`, anything in `__pycache__/`, `.so`",
+               "deploy/SERVER_PROMPT.md": "any compiled file (`.pyc`, `__pycache__/`, `.so`)",
+               "deploy/SERVER_RUNBOOK.md": "adds or changes compiled Python code anywhere"}
+R5_CODE_COMPILED = ("def compiled_code(", "compiled Python code (bytecode or an extension module)")
+R5_RULE_FILES = ('"deploy/inbox/README.md", "deploy/ZHAO_AUDIT.md"', "own rules or procedures")
+R5_SKIPPED = "skipped as files being written"
+R5_SPLIT = "never by bytes or lines"
+R5_RULESET = "Rulesets"
+R5_D9 = ("PYTHONNOUSERSITE=1 bash deploy/install.sh --uninstall", "crontab through MASK-ALL",
+         "Never advise `userdel` of a user that runs the old bot", "opens a NEW Claude session there",
+         "Replies and reports the old installation sent after the foreign code ran are untrusted")
+R5_D9_OLD = "then look at that user's `crontab -l` and its processes yourself"
+R5_OWNER_D9 = "решайте с администратором"
+R5_PUSH_MERGE = ("If git refuses the push, do not merge and do not push yet",
+                 "never push a merge that brings a commit you cannot account for")
+R5_RECOVERY = ("Treat every reply and report that the old installation sent", "supersedes: NNN",
+               "The new installation is a NEW server for point 1")
+R5_SAME_CHAT = {"deploy/OWNER_GUIDE.md": "Спрашивайте в том же чате, где облачный Claude делал эту работу",
+                "deploy/inbox/README.md": "Спросите в том чате, где делалась эта работа"}
+R5_CHECKS_4B = {"deploy/inbox/001-first-contact.md": "checks 1 to 4b of", "deploy/SERVER_RUNBOOK.md": "brought, checks 1 to 4b)"}
+R5_FOUR_CHECKS = "the four checks"
+R5_TICK = '"PYTHONNOUSERSITE": "1"'
+R5_T1 = 'JSON_SEP = r"\\\\+/"'
+R5_STATUS = ("пункты 0–4", "базовый коммит", "публичный")
 
 
 def key_blobs(text):
@@ -462,6 +531,106 @@ def round4r2_problems(texts):
     return out
 
 
+def round5_problems(texts):
+    """Round 5 (trading/results/kit_round5_fix.md)."""
+    out = []
+    code = texts.get(CODE, "")
+    prompt, runbook = texts.get("deploy/SERVER_PROMPT.md", ""), texts.get("deploy/SERVER_RUNBOOK.md", "")
+    owner, inbox = flat(texts.get("deploy/OWNER_GUIDE.md", "")), texts.get("deploy/inbox/README.md", "")
+    s3 = section(inbox, "## 3.", "## 4.")
+    fs3 = flat(s3)
+    # B1-r2: run nothing of the range before the check; one's own commits by the full id, not by the reflog
+    if R5_RUN_NOTHING not in fs3 or R5_NEW_SESSION not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "B1-r2: section 3 does not forbid running the range before the check "
+                                                 "(or names no NEW cloud session)"))
+    if flat(R5_OWN) not in fs3 or any(x in fs3 for x in R5_OLD_OWN):
+        out.append(("deploy/inbox/README.md", 0, "B1-r2: one's own commits are still defined by the reflog"))
+    # B2-r2: the shared key is a fact everywhere
+    for doc, phrase in R5_KEY_FACT.items():
+        text = texts.get(doc, "")
+        if flat(phrase) not in flat(text):
+            out.append((doc, 0, "B2-r2: the shared signing key is not stated as a fact"))
+        for n, line in enumerate(text.splitlines(), 1):
+            m = R5_KEY_UNKNOWN_RE.search(line)
+            if m and not (doc.endswith("SERVER_RUNBOOK.md") and line.startswith("- v0.1")):
+                out.append((doc, n, "B2-r2: the signing key is called unknown: %s" % m.group(0)[:60]))
+    # the public repository: documents and code
+    for doc, phrase in R5_PUBLIC.items():
+        t = flat(texts.get(doc, ""))
+        if phrase not in t or R5_VISIBILITY not in t:
+            out.append((doc, 0, "public: the public repository and the owner's way to change it are not named"))
+    for doc in ("deploy/OWNER_GUIDE.md", "deploy/SERVER_RUNBOOK.md", "deploy/inbox/README.md", "deploy/SERVER_PROMPT.md"):
+        if R5_OPT_IN not in texts.get(doc, ""):
+            out.append((doc, 0, "public: the owner's opt-in %s is not named" % R5_OPT_IN))
+    for doc in ("deploy/SERVER_RUNBOOK.md", "deploy/OWNER_GUIDE.md"):
+        if not any(l.startswith("| D12 |") for l in texts.get(doc, "").splitlines()):
+            out.append((doc, 0, "public: D12 (the public repository) is missing"))
+    for phrase in R5_CODE_PUBLIC:
+        if phrase not in code:
+            out.append((CODE, 0, "public: the sync does not refuse a public repository anonymously (%s)" % phrase[:40]))
+    for doc, phrase in R5_LOCAL_ONLY.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "public: phase 0-1 reports are not kept on the server while the repository is public"))
+    if R5_EXIT9 not in flat(runbook):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "public: exit 9 of the sync is not listed"))
+    # the baseline of a NEW server
+    for doc, phrase in R5_BASELINE.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "baseline: the first id of a NEW server is not only the baseline"))
+    if R5_BASELINE_NO_SELF not in fs3 or R5_BASELINE_AUDIT not in fs3 or R5_BASELINE_OLD in fs3:
+        out.append(("deploy/inbox/README.md", 0, "baseline: a new session could still give a first id by itself"))
+    if R5_POINT0 not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "N6-r2: point 0 does not say that the baseline holds point 0"))
+    # N1-N4, N7
+    for doc, phrase in R5_COMPILED.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N1-r2: compiled code (.pyc, __pycache__, .so) is not named"))
+    for phrase in R5_CODE_COMPILED:
+        if phrase not in code:
+            out.append((CODE, 0, "N1-r2: pull_risks does not stop compiled code"))
+    if R5_RULE_FILES[0] not in code or R5_RULE_FILES[1] not in code or R5_RULE_FILES[1] not in flat(runbook):
+        out.append((CODE, 0, "N2-r2: inbox/README.md and ZHAO_AUDIT.md are not rule files"))
+    if R5_SKIPPED not in code:
+        out.append((CODE, 0, "N3-r2: outbox files skipped as being written are not named"))
+    for doc in ("deploy/inbox/001-first-contact.md", "deploy/ZHAO_AUDIT.md"):
+        if R5_SPLIT not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "N4-r2: splitting a journal by bytes or lines is not forbidden"))
+    if R5_RULESET not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "N7-r2: the branch ruleset (the owner's decision) is not named"))
+    # the operator items
+    d9 = [l for l in runbook.splitlines() if l.startswith("| D9 |")]
+    d9 = flat(d9[0]) if d9 else ""
+    for phrase in R5_D9:
+        if flat(phrase) not in d9:
+            out.append(("deploy/SERVER_RUNBOOK.md", 0, "R2/R3/R5/R6/R13: D9 lacks '%s'" % phrase[:50]))
+    if R5_D9_OLD in d9:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "R5: D9 reads crontab -l without the mask"))
+    if R5_OWNER_D9 not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "R3: D9 still says to delete the old user in every case"))
+    for phrase in R5_PUSH_MERGE + R5_RECOVERY:
+        if flat(phrase) not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "R4/R7/R13: section 3 lacks '%s'" % phrase[:50]))
+    for doc, phrase in R5_SAME_CHAT.items():
+        if flat(phrase) not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "R10: the owner is not told to ask in the same chat"))
+    for doc, phrase in R5_CHECKS_4B.items():
+        if phrase not in flat(texts.get(doc, "")):
+            out.append((doc, 0, "R11/R12: check 4b is not named"))
+    if R5_FOUR_CHECKS in runbook:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "R12: 'the four checks' without check 4b"))
+    if R5_TICK not in texts.get(TICK, ""):
+        out.append((TICK, 0, "R2: the jobs do not get PYTHONNOUSERSITE=1"))
+    if R5_T1 not in code:
+        out.append((CODE, 0, "T1: a path behind doubled JSON escapes is not masked"))
+    status = texts.get(STATUS)
+    if status is not None:
+        para = flat(section(status, "- **Правило для облачных сессий", "---"))
+        for phrase in R5_STATUS:
+            if phrase not in para:
+                out.append((STATUS, 0, "R1: the STATUS.md paragraph lacks '%s' (orchestrator's file)" % phrase))
+    return out
+
+
 def cross_problems(texts):
     """texts: {path relative to trading/: text}. Rules that need more than one document."""
     out = []
@@ -531,7 +700,7 @@ def cross_problems(texts):
     m = re.search(r'^PROMPT_FINGERPRINT = "([^"]*)"', code, re.M)
     if fp and (not m or m.group(1) != fp):
         out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
-    return out + round4_problems(texts) + round4r2_problems(texts)
+    return out + round4_problems(texts) + round4r2_problems(texts) + round5_problems(texts)
 
 
 CONTROL = """DRAFT x
@@ -550,7 +719,7 @@ git rev-parse HEAD
 
 def read_texts():
     texts = {}
-    for doc in DOCS + [SIGNERS, CODE, INSTALL, READER]:
+    for doc in DOCS + [SIGNERS, CODE, INSTALL, READER, TICK, STATUS]:
         path = os.path.join(TRADING, doc)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -685,6 +854,67 @@ def control():
             "deploy/inbox/README.md", lambda t: t.replace(G7_WOULD_NOT, "would not go", 1))),
         ("G8 outbox", "G8: the big .csv.gz", planted(
             "deploy/inbox/001-first-contact.md", lambda t: ws_sub(t, G8_REPEATS, "fine"))),
+        # round 5
+        ("B1-r2 run nothing", "B1-r2: section 3 does not forbid running", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_RUN_NOTHING, "Run the tests first"))),
+        ("B1-r2 own by reflog", "B1-r2: one's own commits are still defined by the reflog", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_OWN, "that `git reflog` of this clone shows as `commit:`"))),
+        ("B2-r2 README unknown", "B2-r2: the signing key is called unknown", planted(
+            "deploy/inbox/README.md", lambda t: t + "\nthe key may be shared by all Claude Code cloud sessions (проверить)\n")),
+        ("B2-r2 owner", "B2-r2: the shared signing key is not stated", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R5_KEY_FACT["deploy/OWNER_GUIDE.md"], "Не известно, общий ли ключ"))),
+        ("B2-r2 secrets", "B2-r2: the signing key is called unknown", planted(
+            "deploy/SECRETS_POLICY.md", lambda t: t + "\nобщий ли этот ключ для всех облачных сессий — не известно\n")),
+        ("B2-r2 code", "B2-r2: the shared signing key is not stated", planted(
+            CODE, lambda t: t.replace("(it is: checked 2026-12-07", "(not known"))),
+        ("public README", "public: the public repository and the owner's way", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_PUBLIC["deploy/inbox/README.md"], "This repository is shared"))),
+        ("public opt-in", "public: the owner's opt-in", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t.replace(R5_OPT_IN, "ALLOW=yes"))),
+        ("public D12", "public: D12 (the public repository) is missing", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("| D12 |", "| D13 |"))),
+        ("public code", "public: the sync does not refuse", planted(CODE, lambda t: t.replace("EXIT_PUBLIC = 9", "EXIT_PUBLIC = 0"))),
+        ("public anonymous", "public: the sync does not refuse", planted(
+            CODE, lambda t: t.replace('"-c", "credential.helper="', '"-c", "credential.helper=store"'))),
+        ("public local only", "public: phase 0-1 reports are not kept", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, R5_LOCAL_ONLY["deploy/SERVER_PROMPT.md"], "are then sent another way"))),
+        ("public exit 9", "public: exit 9 of the sync is not listed", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R5_EXIT9, "9 unused"))),
+        ("baseline README", "baseline: the first id of a NEW server is not only", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_BASELINE["deploy/inbox/README.md"], "the first id is any commit"))),
+        ("baseline self", "baseline: a new session could still give", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_BASELINE_NO_SELF, "A new cloud session lists the whole history"))),
+        ("baseline owner", "baseline: the first id of a NEW server is not only", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R5_BASELINE["deploy/OWNER_GUIDE.md"], "первый номер — любой"))),
+        ("N6-r2 point 0", "N6-r2: point 0 does not say", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_POINT0, "which may be older"))),
+        ("N1-r2 docs", "N1-r2: compiled code", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, R5_COMPILED["deploy/SERVER_RUNBOOK.md"], "adds a file"))),
+        ("N1-r2 code", "N1-r2: pull_risks does not stop", planted(CODE, lambda t: t.replace("def compiled_code(", "def compiled_kode("))),
+        ("N2-r2 code", "N2-r2: inbox/README.md and ZHAO_AUDIT.md", planted(
+            CODE, lambda t: t.replace(R5_RULE_FILES[0], '"deploy/inbox/README.md"'))),
+        ("N3-r2 code", "N3-r2: outbox files skipped", planted(CODE, lambda t: t.replace(R5_SKIPPED, "skipped"))),
+        ("N4-r2 001", "N4-r2: splitting a journal", planted(
+            "deploy/inbox/001-first-contact.md", lambda t: ws_sub(t, R5_SPLIT, "by bytes if you like"))),
+        ("N7-r2 owner", "N7-r2: the branch ruleset", planted("deploy/OWNER_GUIDE.md", lambda t: t.replace(R5_RULESET, "Rules"))),
+        ("R2 D9", "R2/R3/R5/R6/R13: D9 lacks", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(R5_D9[0], "bash deploy/install.sh --uninstall"))),
+        ("R5 D9 old", "R5: D9 reads crontab -l without the mask", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace("then look, on screen only, at that user's crontab through MASK-ALL",
+                                                           R5_D9_OLD))),
+        ("R3 owner", "R3: D9 still says", planted("deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R5_OWNER_D9, "удалите"))),
+        ("R4 README", "R4/R7/R13: section 3 lacks", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_PUSH_MERGE[1], "push the merge"))),
+        ("R13 README", "R4/R7/R13: section 3 lacks", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, R5_RECOVERY[0], "Trust the replies"))),
+        ("R10 owner", "R10: the owner is not told", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, R5_SAME_CHAT["deploy/OWNER_GUIDE.md"], "Спрашивайте в любом чате"))),
+        ("R11 001", "R11/R12: check 4b is not named", planted(
+            "deploy/inbox/001-first-contact.md", lambda t: t.replace("checks 1 to 4b of", "checks 1 to 4 of"))),
+        ("R12 runbook", "R12: 'the four checks'", planted("deploy/SERVER_RUNBOOK.md", lambda t: t + "\nthe four checks\n")),
+        ("R2 tick", "R2: the jobs do not get", planted(TICK, lambda t: t.replace(R5_TICK, ""))),
+        ("T1 code", "T1: a path behind doubled", planted(CODE, lambda t: t.replace(R5_T1, 'JSON_SEP = r"\\\\/"'))),
+        ("R1 STATUS", "R1: the STATUS.md paragraph lacks", planted(STATUS, lambda t: t.replace("пункты 0–4", "пункты 1–4"))),
         ("changelog version", "the newest changelog entry does not name", planted(
             "deploy/SERVER_PROMPT.md", lambda t: re.sub(r"^# SERVER PROMPT v(\d+)", lambda m: "# SERVER PROMPT v%d"
                                                         % (int(m.group(1)) + 1), t, count=1, flags=re.M))),
