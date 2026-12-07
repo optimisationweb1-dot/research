@@ -1092,9 +1092,11 @@ class Wrapper(unittest.TestCase):
         calls = self.calls()
         self.assertEqual([c["arming"] for c in calls], [True, False], out)
         for c in calls:                                             # nothing of the caller's environment arrives
-            self.assertEqual(sorted(c["env"]), ["GIT_OPTIONAL_LOCKS", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "HOME", "LANG",
-                                                "LOGNAME", "PAGER", "PATH", "TERM", "TZ", "USER"], c["env"])
-            self.assertEqual((c["env"]["GIT_PAGER"], c["env"]["GIT_TERMINAL_PROMPT"]), ("cat", "0"))
+            self.assertEqual(sorted(c["env"]), ["GIT_NO_REPLACE_OBJECTS", "GIT_OPTIONAL_LOCKS", "GIT_PAGER",
+                                                "GIT_TERMINAL_PROMPT", "HOME", "LANG", "LOGNAME", "PAGER", "PATH", "TERM",
+                                                "TZ", "USER"], c["env"])
+            self.assertEqual((c["env"]["GIT_PAGER"], c["env"]["GIT_TERMINAL_PROMPT"], c["env"]["GIT_NO_REPLACE_OBJECTS"]),
+                             ("cat", "0", "1"))
             self.assertEqual(os.path.realpath(c["cwd"]), self.t)
             a = c["argv"]
             for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):
@@ -1210,6 +1212,24 @@ class Wrapper(unittest.TestCase):
         self.refused("shadows the branches of the remote 'origin'")
         self.git("-C", self.root, "tag", "-d", "origin/claude/serene-cori-jokmev")
         self.git("-C", self.root, "tag", "v1")                               # ordinary tags are fine
+        self.assertEqual(self.agent()[0], 0)
+
+    def test_a_replace_ref_or_a_ref_named_like_a_commit_id_is_refused(self):
+        # refs/replace/<id> shows another object's content under that id; a tag or branch named like an id is looked
+        # up before an abbreviated commit id (final check 07.12.2026, B1). A clone made with --no-tags has neither.
+        head = subprocess.run(["git", "-C", self.root, "rev-parse", "HEAD"], env=self.git_env, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout.decode().strip()
+        short = head[:10]
+        for make, undo, what in ((("tag", short), ("tag", "-d", short), "tag named like a short id"),
+                                 (("tag", head), ("tag", "-d", head), "tag named like the full id"),
+                                 (("branch", short), ("branch", "-D", short), "branch named like a short id"),
+                                 (("update-ref", "refs/replace/" + "1" * 40, head), ("update-ref", "-d", "refs/replace/" + "1" * 40),
+                                  "replace ref")):
+            with self.subTest(what=what):
+                self.git("-C", self.root, *make)
+                self.refused("a replace ref or a ref named like a commit id exists")
+                self.git("-C", self.root, *undo)
+        self.git("-C", self.root, "tag", "v1")                               # ordinary tags are still fine
         self.assertEqual(self.agent()[0], 0)
 
     def test_a_state_folder_that_is_a_link_is_refused_before_anything_is_changed(self):

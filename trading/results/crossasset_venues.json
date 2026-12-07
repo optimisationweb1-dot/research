@@ -1,0 +1,1858 @@
+{
+ "snapshot_utc": "2026-12-07T10:11:11Z",
+ "endpoints": {
+  "bingx": "https://open-api.bingx.com/openApi/swap/v2/quote/contracts, /v2/quote/depth, /v2/quote/fundingRate, /v3/quote/klines",
+  "bitunix": "https://fapi.bitunix.com/api/v1/futures/market/trading_pairs, /depth, /funding_rate, /kline"
+ },
+ "risk_usd": 2.5,
+ "markets": {
+  "GOLD": {
+   "long_series_for_stop": "GOLD",
+   "bingx": {
+    "symbol": "NCCOGOLD2USD-USDT",
+    "display": "GOLD(XAU)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.0006,
+    "qty_step": "0.0001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 3783.68,
+    "ask": 3783.7,
+    "spread_bps": 0.05,
+    "price": 3783.6899999999996,
+    "min_notional_usd": 2.27,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.055,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.136,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.227,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 9.28,
+     "share_positive": 0.732,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.162,
+     "median_range_pct_weekday": 2.036,
+     "median_range_pct_weekend": 0.506,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "XAUUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.002",
+    "max_leverage": 200,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 3783.68,
+    "ask": 3783.69,
+    "spread_bps": 0.03,
+    "price": 3783.685,
+    "min_notional_usd": 7.57,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.183,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.454,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.757,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.001389",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.146,
+     "median_range_pct_weekday": 2.074,
+     "median_range_pct_weekend": 0.502,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "SILVER": {
+   "long_series_for_stop": "SILVER",
+   "bingx": {
+    "symbol": "NCCOXAG2USD-USDT",
+    "display": "SILVER(XAG)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.0436,
+    "qty_step": "0.0001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 45.96,
+    "ask": 45.98,
+    "spread_bps": 4.35,
+    "price": 45.97,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 4.47,
+      "notional_for_2.50_risk": 56.0,
+      "min_risk_usd_at_min_order": 0.09,
+      "ok": true,
+      "leverage_on_1000": 0.056
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 18.64,
+     "share_positive": 0.966,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.211,
+     "median_range_pct_weekday": 3.71,
+     "median_range_pct_weekend": 1.215,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "XAGUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.1",
+    "max_leverage": 200,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 45.95,
+    "ask": 45.96,
+    "spread_bps": 2.18,
+    "price": 45.955,
+    "min_notional_usd": 4.6,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 4.47,
+      "notional_for_2.50_risk": 56.0,
+      "min_risk_usd_at_min_order": 0.205,
+      "ok": true,
+      "leverage_on_1000": 0.056
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.276,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.46,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.004668",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.2,
+     "median_range_pct_weekday": 3.688,
+     "median_range_pct_weekend": 1.206,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "PLATINUM": {
+   "long_series_for_stop": "PLATINUM",
+   "bingx": {
+    "symbol": "NCCOXPT2USD-USDT",
+    "display": "Platinum(XPT)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.001437,
+    "qty_step": "0.000001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 1391.96,
+    "ask": 1392.15,
+    "spread_bps": 1.36,
+    "price": 1392.055,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.55,
+      "notional_for_2.50_risk": 70.3,
+      "min_risk_usd_at_min_order": 0.071,
+      "ok": true,
+      "leverage_on_1000": 0.07
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 21.79,
+     "share_positive": 0.83,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.831,
+     "median_range_pct_weekday": 3.179,
+     "median_range_pct_weekend": 0.893,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "XPTUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.002",
+    "max_leverage": 100,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 1392.03,
+    "ask": 1392.04,
+    "spread_bps": 0.07,
+    "price": 1392.0349999999999,
+    "min_notional_usd": 2.78,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.55,
+      "notional_for_2.50_risk": 70.3,
+      "min_risk_usd_at_min_order": 0.099,
+      "ok": true,
+      "leverage_on_1000": 0.07
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.167,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.278,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "-0.00255",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.3,
+     "median_range_pct_weekday": 3.263,
+     "median_range_pct_weekend": 0.988,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "COPPER": {
+   "long_series_for_stop": "COPPER",
+   "bingx": {
+    "symbol": "NCCO724COPPER2USD-USDT",
+    "display": "Copper-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.356,
+    "qty_step": "0.001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 5.625,
+    "ask": 5.627,
+    "spread_bps": 3.55,
+    "price": 5.6259999999999994,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.2,
+      "notional_for_2.50_risk": 78.1,
+      "min_risk_usd_at_min_order": 0.064,
+      "ok": true,
+      "leverage_on_1000": 0.078
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 10.02,
+     "share_positive": 0.721,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.902,
+     "median_range_pct_weekday": 2.046,
+     "median_range_pct_weekend": 0.783,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "COPPERUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "1",
+    "max_leverage": 100,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 5.625,
+    "ask": 5.626,
+    "spread_bps": 1.78,
+    "price": 5.625500000000001,
+    "min_notional_usd": 5.63,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.2,
+      "notional_for_2.50_risk": 78.1,
+      "min_risk_usd_at_min_order": 0.18,
+      "ok": true,
+      "leverage_on_1000": 0.078
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.338,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.563,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.0001",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.273,
+     "median_range_pct_weekday": 1.994,
+     "median_range_pct_weekend": 0.801,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "WTI": {
+   "long_series_for_stop": "WTI",
+   "bingx": {
+    "symbol": "NCCO1OILWTI2USD-USDT",
+    "display": "Oil WTI-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.02386,
+    "qty_step": "0.00001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 83.91,
+    "ask": 83.93,
+    "spread_bps": 2.38,
+    "price": 83.92,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 5.1,
+      "notional_for_2.50_risk": 49.0,
+      "min_risk_usd_at_min_order": 0.102,
+      "ok": true,
+      "leverage_on_1000": 0.049
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": -13.65,
+     "share_positive": 0.559,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.256,
+     "median_range_pct_weekday": 3.845,
+     "median_range_pct_weekend": 1.333,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "CLUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.1",
+    "max_leverage": 100,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 83.93,
+    "ask": 83.94,
+    "spread_bps": 1.19,
+    "price": 83.935,
+    "min_notional_usd": 8.39,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 5.1,
+      "notional_for_2.50_risk": 49.0,
+      "min_risk_usd_at_min_order": 0.428,
+      "ok": true,
+      "leverage_on_1000": 0.049
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.504,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.839,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "-0.029251",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.166,
+     "median_range_pct_weekday": 3.865,
+     "median_range_pct_weekend": 1.39,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "BRENT": {
+   "long_series_for_stop": "BRENT",
+   "bingx": {
+    "symbol": "NCCO1OILBRENT2USD-USDT",
+    "display": "Oil Brent-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.0217,
+    "qty_step": "0.0001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 92.62,
+    "ask": 92.64,
+    "spread_bps": 2.16,
+    "price": 92.63,
+    "min_notional_usd": 2.01,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 5.06,
+      "notional_for_2.50_risk": 49.4,
+      "min_risk_usd_at_min_order": 0.102,
+      "ok": true,
+      "leverage_on_1000": 0.049
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.121,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.201,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": -24.29,
+     "share_positive": 0.453,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.307,
+     "median_range_pct_weekday": 3.613,
+     "median_range_pct_weekend": 1.225,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "BZUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.05",
+    "max_leverage": 100,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 92.62,
+    "ask": 92.63,
+    "spread_bps": 1.08,
+    "price": 92.625,
+    "min_notional_usd": 4.63,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 5.06,
+      "notional_for_2.50_risk": 49.4,
+      "min_risk_usd_at_min_order": 0.234,
+      "ok": true,
+      "leverage_on_1000": 0.049
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.278,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.463,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "-0.074924",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.191,
+     "median_range_pct_weekday": 3.599,
+     "median_range_pct_weekend": 1.252,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "NATGAS": {
+   "long_series_for_stop": "NATGAS",
+   "bingx": {
+    "symbol": "NCCO7241NATGAS2USD-USDT",
+    "display": "Natural Gas(NG)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.579,
+    "qty_step": "0.001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 3.46,
+    "ask": 3.462,
+    "spread_bps": 5.78,
+    "price": 3.4610000000000003,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 7.04,
+      "notional_for_2.50_risk": 35.5,
+      "min_risk_usd_at_min_order": 0.141,
+      "ok": true,
+      "leverage_on_1000": 0.035
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 65.08,
+     "share_positive": 0.771,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.697,
+     "median_range_pct_weekday": 3.622,
+     "median_range_pct_weekend": 1.304,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "NATGASUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.1",
+    "max_leverage": 100,
+    "funding_cap": [
+     "-0.5",
+     "0.5"
+    ],
+    "bid": 3.459,
+    "ask": 3.46,
+    "spread_bps": 2.89,
+    "price": 3.4595000000000002,
+    "min_notional_usd": 0.35,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 7.04,
+      "notional_for_2.50_risk": 35.5,
+      "min_risk_usd_at_min_order": 0.024,
+      "ok": true,
+      "leverage_on_1000": 0.035
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.021,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.035,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "-0.294525",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.221,
+     "median_range_pct_weekday": 3.706,
+     "median_range_pct_weekend": 1.545,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "EURUSD": {
+   "long_series_for_stop": "EURUSD",
+   "bingx": {
+    "symbol": "NCFXEUR2USD-USDT",
+    "display": "EURUSD-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 1.85,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 1.08559,
+    "ask": 1.08561,
+    "spread_bps": 0.18,
+    "price": 1.0856,
+    "min_notional_usd": 2.01,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.43,
+      "notional_for_2.50_risk": 174.8,
+      "min_risk_usd_at_min_order": 0.029,
+      "ok": true,
+      "leverage_on_1000": 0.175
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.121,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.201,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": 1.24,
+     "share_positive": 0.638,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.108,
+     "median_range_pct_weekday": 0.474,
+     "median_range_pct_weekend": 0.146,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "GBPUSD": {
+   "long_series_for_stop": "GBPUSD",
+   "bingx": {
+    "symbol": "NCFXGBP2USD-USDT",
+    "display": "GBPUSD-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 1.54,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 1.29999,
+    "ask": 1.30002,
+    "spread_bps": 0.23,
+    "price": 1.300005,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.29,
+      "notional_for_2.50_risk": 193.5,
+      "min_risk_usd_at_min_order": 0.026,
+      "ok": true,
+      "leverage_on_1000": 0.193
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -0.35,
+     "share_positive": 0.468,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.157,
+     "median_range_pct_weekday": 0.451,
+     "median_range_pct_weekend": 0.123,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "USDJPY": {
+   "long_series_for_stop": "USDJPY",
+   "bingx": {
+    "symbol": "NCFXUSD2JPY-USDT",
+    "display": "USDJPY-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 2.01,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 160.42,
+    "ask": 160.422,
+    "spread_bps": 0.12,
+    "price": 160.421,
+    "min_notional_usd": 322.45,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.52,
+      "notional_for_2.50_risk": 164.1,
+      "min_risk_usd_at_min_order": 4.913,
+      "ok": false,
+      "leverage_on_1000": 0.164
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 19.347,
+      "ok": false,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 32.245,
+      "ok": false,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -3.46,
+     "share_positive": 0.235,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.142,
+     "median_range_pct_weekday": 0.557,
+     "median_range_pct_weekend": 0.202,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "USDCHF": {
+   "long_series_for_stop": "USDCHF",
+   "bingx": {
+    "symbol": "NCFXUSD2CHF-USDT",
+    "display": "USDCHF-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 2,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 0.85145,
+    "ask": 0.85176,
+    "spread_bps": 3.64,
+    "price": 0.851605,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.59,
+      "notional_for_2.50_risk": 157.5,
+      "min_risk_usd_at_min_order": 0.032,
+      "ok": true,
+      "leverage_on_1000": 0.158
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -2.28,
+     "share_positive": 0.239,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.19,
+     "median_range_pct_weekday": 0.556,
+     "median_range_pct_weekend": 0.267,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "USDCAD": {
+   "long_series_for_stop": "USDCAD",
+   "bingx": {
+    "symbol": "NCFXUSD2CAD-USDT",
+    "display": "USDCAD-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 2,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 1.42114,
+    "ask": 1.42147,
+    "spread_bps": 2.32,
+    "price": 1.421305,
+    "min_notional_usd": 2.84,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 0.85,
+      "notional_for_2.50_risk": 293.5,
+      "min_risk_usd_at_min_order": 0.024,
+      "ok": true,
+      "leverage_on_1000": 0.293
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.171,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.284,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -1.04,
+     "share_positive": 0.382,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.175,
+     "median_range_pct_weekday": 0.401,
+     "median_range_pct_weekend": 0.14,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "AUDUSD": {
+   "long_series_for_stop": "AUDUSD",
+   "bingx": {
+    "symbol": "NCFXAUD2USD-USDT",
+    "display": "AUDUSD-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 3.03,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 0.66005,
+    "ask": 0.66036,
+    "spread_bps": 4.7,
+    "price": 0.6602049999999999,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.58,
+      "notional_for_2.50_risk": 158.0,
+      "min_risk_usd_at_min_order": 0.032,
+      "ok": true,
+      "leverage_on_1000": 0.158
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": 0.72,
+     "share_positive": 0.581,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.188,
+     "median_range_pct_weekday": 0.587,
+     "median_range_pct_weekend": 0.286,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "NZDUSD": {
+   "long_series_for_stop": "NZDUSD",
+   "bingx": {
+    "symbol": "NCFXNZD2USD-USDT",
+    "display": "NZDUSD-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 3.71,
+    "qty_step": "0.01",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 0.54019,
+    "ask": 0.54022,
+    "spread_bps": 0.56,
+    "price": 0.540205,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 1.66,
+      "notional_for_2.50_risk": 151.0,
+      "min_risk_usd_at_min_order": 0.033,
+      "ok": true,
+      "leverage_on_1000": 0.151
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": 1.4,
+     "share_positive": 0.658,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 103,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 17,
+     "median_volume_weekend_over_weekday": 0.188,
+     "median_range_pct_weekday": 0.7,
+     "median_range_pct_weekend": 0.289,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "SP500": {
+   "long_series_for_stop": "SP500",
+   "bingx": {
+    "symbol": "NCSISP5002USD-USDT",
+    "display": "SP500-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.0003,
+    "qty_step": "0.0001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 7294.7,
+    "ask": 7294.9,
+    "spread_bps": 0.27,
+    "price": 7294.799999999999,
+    "min_notional_usd": 2.19,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.6,
+      "notional_for_2.50_risk": 96.3,
+      "min_risk_usd_at_min_order": 0.057,
+      "ok": true,
+      "leverage_on_1000": 0.096
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.131,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.219,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -7.76,
+     "share_positive": 0.165,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.392,
+     "median_range_pct_weekday": 0.947,
+     "median_range_pct_weekend": 0.423,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "SPYUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.01",
+    "max_leverage": 75,
+    "funding_cap": [
+     "-2",
+     "2"
+    ],
+    "bid": 729.19,
+    "ask": 729.2,
+    "spread_bps": 0.14,
+    "price": 729.195,
+    "min_notional_usd": 7.29,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.6,
+      "notional_for_2.50_risk": 96.3,
+      "min_risk_usd_at_min_order": 0.189,
+      "ok": true,
+      "leverage_on_1000": 0.096
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.438,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.729,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.024365",
+     "fundingInterval": 8,
+     "nextFundingTime": "1796659200000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.252,
+     "median_range_pct_weekday": 0.941,
+     "median_range_pct_weekend": 0.434,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "NASDAQ100": {
+   "long_series_for_stop": "NASDAQ100",
+   "bingx": {
+    "symbol": "NCSINASDAQ1002USD-USDT",
+    "display": "NASDAQ100-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 8e-05,
+    "qty_step": "0.00001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 26795.7,
+    "ask": 26795.72,
+    "spread_bps": 0.01,
+    "price": 26795.71,
+    "min_notional_usd": 2.14,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.2,
+      "notional_for_2.50_risk": 78.0,
+      "min_risk_usd_at_min_order": 0.069,
+      "ok": true,
+      "leverage_on_1000": 0.078
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.129,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.214,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -2.91,
+     "share_positive": 0.412,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.207,
+     "median_range_pct_weekday": 1.682,
+     "median_range_pct_weekend": 0.627,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "QQQUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.01",
+    "max_leverage": 75,
+    "funding_cap": [
+     "-2",
+     "2"
+    ],
+    "bid": 652.99,
+    "ask": 653.0,
+    "spread_bps": 0.15,
+    "price": 652.995,
+    "min_notional_usd": 6.53,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 3.2,
+      "notional_for_2.50_risk": 78.0,
+      "min_risk_usd_at_min_order": 0.209,
+      "ok": true,
+      "leverage_on_1000": 0.078
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.392,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.653,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.003663",
+     "fundingInterval": 8,
+     "nextFundingTime": "1796659200000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.198,
+     "median_range_pct_weekday": 1.623,
+     "median_range_pct_weekend": 0.603,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "NIKKEI225": {
+   "long_series_for_stop": "NIKKEI225",
+   "bingx": {
+    "symbol": "NCSINIKKEI2252USD-USDT",
+    "display": "Nikkei 225-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 3.4e-05,
+    "qty_step": "0.000001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 59682.8,
+    "ask": 59700.9,
+    "spread_bps": 3.03,
+    "price": 59691.850000000006,
+    "min_notional_usd": 2.03,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.59,
+      "notional_for_2.50_risk": 96.5,
+      "min_risk_usd_at_min_order": 0.053,
+      "ok": true,
+      "leverage_on_1000": 0.097
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.122,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.203,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-01-08 08:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 8.0,
+     "annualised_pct": -1.34,
+     "share_positive": 0.248,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 106,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 20,
+     "median_volume_weekend_over_weekday": 0.065,
+     "median_range_pct_weekday": 2.539,
+     "median_range_pct_weekend": 0.805,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "EWJUSDT",
+    "status": "OPEN",
+    "api_supported": false,
+    "min_qty": "0.01",
+    "max_leverage": 50,
+    "funding_cap": [
+     "-2",
+     "2"
+    ],
+    "bid": 90.31,
+    "ask": 90.35,
+    "spread_bps": 4.43,
+    "price": 90.33,
+    "min_notional_usd": 0.9,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.59,
+      "notional_for_2.50_risk": 96.5,
+      "min_risk_usd_at_min_order": 0.023,
+      "ok": true,
+      "leverage_on_1000": 0.097
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.054,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.09,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.002013",
+     "fundingInterval": 8,
+     "nextFundingTime": "1796659200000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.83,
+     "median_range_pct_weekday": 1.778,
+     "median_range_pct_weekend": 0.631,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "DAX": {
+   "long_series_for_stop": "EUROSTOXX50",
+   "bingx": {
+    "symbol": "NCSIGER2USD-USDT",
+    "display": "GER40-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 7.72e-05,
+    "qty_step": "0.0000001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 25894.02,
+    "ask": 25919.95,
+    "spread_bps": 10.01,
+    "price": 25906.985,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.48,
+      "notional_for_2.50_risk": 100.9,
+      "min_risk_usd_at_min_order": 0.05,
+      "ok": true,
+      "leverage_on_1000": 0.101
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-10-26 19:00:00+00:00",
+     "to": "2026-12-07 10:00:00+00:00",
+     "interval_h_median": 1.0,
+     "annualised_pct": -4.38,
+     "share_positive": 0.0,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 86,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 0,
+     "median_volume_weekend_over_weekday": null,
+     "median_range_pct_weekday": 1.145,
+     "median_range_pct_weekend": null,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "PAXG": {
+   "long_series_for_stop": "GOLD",
+   "bingx": {
+    "symbol": "PAXG-USDT",
+    "display": "PAXG(GOLD)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.000534,
+    "qty_step": "0.000001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 3751.08,
+    "ask": 3751.2,
+    "spread_bps": 0.32,
+    "price": 3751.14,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.049,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 9.84,
+     "share_positive": 0.973,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.953,
+     "median_range_pct_weekday": 1.958,
+     "median_range_pct_weekend": 0.457,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "PAXGUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.001",
+    "max_leverage": 200,
+    "funding_cap": [
+     "-2",
+     "2"
+    ],
+    "bid": 3750.52,
+    "ask": 3750.53,
+    "spread_bps": 0.03,
+    "price": 3750.525,
+    "min_notional_usd": 3.75,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.091,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.225,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.375,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.00043",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.274,
+     "median_range_pct_weekday": 1.997,
+     "median_range_pct_weekend": 0.493,
+     "weekend_days_zero_range": 0
+    }
+   }
+  },
+  "XAUT": {
+   "long_series_for_stop": "GOLD",
+   "bingx": {
+    "symbol": "XAUT-USDT",
+    "display": "XAUT(GOLD)-USDT",
+    "status": 1,
+    "min_usdt": 2,
+    "min_qty": 0.000534,
+    "qty_step": "0.000001",
+    "api_taker": 0.0005,
+    "api_maker": 0.0002,
+    "bid": 3748.87,
+    "ask": 3749.0,
+    "spread_bps": 0.35,
+    "price": 3748.935,
+    "min_notional_usd": 2.0,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.049,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 0.12,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 0.2,
+      "ok": true,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding": {
+     "n": 1000,
+     "from": "2026-06-23 20:00:00+00:00",
+     "to": "2026-12-07 08:00:00+00:00",
+     "interval_h_median": 4.0,
+     "annualised_pct": 8.87,
+     "share_positive": 0.961,
+     "share_on_weekend": 0.288
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-10",
+     "last": "2026-12-07",
+     "weekend_days": 34,
+     "median_volume_weekend_over_weekday": 0.486,
+     "median_range_pct_weekday": 1.93,
+     "median_range_pct_weekend": 0.508,
+     "weekend_days_zero_range": 0
+    }
+   },
+   "bitunix": {
+    "symbol": "XAUTUSDT",
+    "status": "OPEN",
+    "api_supported": true,
+    "min_qty": "0.01",
+    "max_leverage": 75,
+    "funding_cap": [
+     "-2",
+     "2"
+    ],
+    "bid": 3748.46,
+    "ask": 3748.47,
+    "spread_bps": 0.03,
+    "price": 3748.465,
+    "min_notional_usd": 37.48,
+    "feasibility": {
+     "typical_P1_stop_long_series": {
+      "stop_pct": 2.42,
+      "notional_for_2.50_risk": 103.1,
+      "min_risk_usd_at_min_order": 0.909,
+      "ok": true,
+      "leverage_on_1000": 0.103
+     },
+     "stop_6pct": {
+      "stop_pct": 6.0,
+      "notional_for_2.50_risk": 41.7,
+      "min_risk_usd_at_min_order": 2.249,
+      "ok": true,
+      "leverage_on_1000": 0.042
+     },
+     "stop_10pct": {
+      "stop_pct": 10.0,
+      "notional_for_2.50_risk": 25.0,
+      "min_risk_usd_at_min_order": 3.748,
+      "ok": false,
+      "leverage_on_1000": 0.025
+     }
+    },
+    "funding_now": {
+     "fundingRate": "0.002558",
+     "fundingInterval": 4,
+     "nextFundingTime": "1796644800000"
+    },
+    "daily_candles": {
+     "days": 120,
+     "first": "2026-08-09",
+     "last": "2026-12-06",
+     "weekend_days": 35,
+     "median_volume_weekend_over_weekday": 0.458,
+     "median_range_pct_weekday": 1.962,
+     "median_range_pct_weekend": 0.533,
+     "weekend_days_zero_range": 0
+    }
+   }
+  }
+ }
+}

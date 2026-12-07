@@ -1472,6 +1472,9 @@ class TlsTest(Base):
         self.assertFalse(z._cert_failure(OSError("connection reset by peer")))
         self.assertFalse(z._cert_failure(ssl.SSLError("decryption failed or bad record mac")), "after the handshake: a network error")
         self.assert_clean(z.TLS_HELP, "the fixed help text")
+        # the runbook forbids pip by hand on the server: the help text must not offer it (final check N7)
+        self.assertNotIn("pip", z.TLS_HELP)
+        self.assertIn("report it to the owner", z.TLS_HELP)
 
     @unittest.skipUnless(HAVE_CCXT, "ccxt is not installed")
     def test_ccxt_certificate_failure_is_not_retried_and_stops_the_run(self):

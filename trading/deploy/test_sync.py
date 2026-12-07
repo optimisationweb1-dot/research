@@ -1069,7 +1069,7 @@ class InboxAndPull(Base):
         self.assertIn("release newmod", r[1])
         self.assertIn("trading/live/newmod.py", r[1])
         self.assertIn("UPDATES_AVAILABLE: 1", r[1])
-        self.assertIn("AUTO_PULL=1 is not set", r[1])
+        self.assertIn("this command only lists", r[1])
         self.assertEqual(sb.git("rev-parse", "HEAD"), head)
         # AUTO_PULL in the git-tracked config.env must NOT count: it is a server-side decision
         sb.write(os.path.join(sb.deploy, "config.env"), "AUTO_PULL=1\n")
@@ -1493,13 +1493,13 @@ class RedTeam(Base):
         side = sb.git("rev-parse", "HEAD", cwd=cloud)
         sb.git("push", "-q", "origin", "side", cwd=cloud)
         sb.git("fetch", "-q", "origin", "side")
-        for wanted, why in (("zzzzzzz", "needs a commit id"), ("abc", "needs a commit id"), ("0" * 40, "not known here"),
-                            (side, "is not part of"), (head, "UPDATES_AVAILABLE")):
+        for wanted, why in (("zzzzzzz", "FULL commit id"), ("abc", "FULL commit id"), ("0" * 40, "not known here"),
+                            (good[:10], "FULL commit id"), (side, "is not part of"), (head, "UPDATES_AVAILABLE")):
             r = sb.run("--pull", "--to", wanted)
             self.assertIn(why, r[1] + r[2], wanted)
             self.assertEqual(sb.git("rev-parse", "HEAD"), head, wanted)
         self.assertRc(sb.run("--to", good), 2)                                   # --to without --pull
-        r = sb.run("--pull", "--to", good[:10])                                  # no AUTO_PULL anywhere
+        r = sb.run("--pull", "--to", good)                                       # no AUTO_PULL anywhere
         self.assertRc(r, 0)
         self.assertIn("1 newer commit(s) on the remote were NOT taken", r[1])
         self.assertEqual(sb.git("rev-parse", "HEAD"), good)
@@ -2071,7 +2071,7 @@ class ReviewFollowUp(Base):
         sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cloud)
         r = sb.run("--pull")
         self.assertRc(r, 8)
-        self.assertIn("--pull --to <commit id>", r[2])
+        self.assertIn("--pull --to <full commit id>", r[2])
         self.assertNotIn("update by hand", r[2])
         with open(SCRIPT, encoding="utf-8") as f:
             src = f.read()
@@ -2096,6 +2096,306 @@ class ReviewFollowUp(Base):
             self.assertEqual(bool(counts["paths"]), want is not None, text)
         SR.set_path_masks(clone="/", home="/")                                  # never the root folder itself
         self.assertEqual(SR.scrub_text("/usr/bin /")[0], "/usr/bin /")
+
+
+class FullCommitId(Base):
+    """B1 and N6 of the final check (trading/results/deploy_final_check.md, 07.12.2026). `--pull --to` takes only the
+    FULL 40-character commit id: git looks a ref NAME up before an abbreviated id, so a tag named like a short id
+    made the update take an attacker's commit. A ref named like the id, a replace ref, a resolved id that differs
+    from the given text and a HEAD that is not the id after the update are refused. DANGER and REVIEW FIRST stop
+    the update until the owner's go-ahead is given as --reviewed."""
+
+    def cloud_commit(self, files, msg="cloud commit"):
+        sb = self.sb
+        cloud = os.path.join(sb.tmp, "cloud")
+        if not os.path.isdir(cloud):
+            sb.git("clone", "-q", "--branch", CODE_BRANCH, sb.origin, cloud, cwd=sb.tmp)
+        for rel, content in files.items():
+            sb.write(os.path.join(cloud, rel), content)
+        sb.commit_all(msg, cwd=cloud)
+        sb.git("push", "-q", "origin", CODE_BRANCH, cwd=cloud)
+        return sb.git("rev-parse", "HEAD", cwd=cloud)
+
+    def good_then_hostile(self):
+        """C2 = the checkout, C4 = the commit the owner relays, H = a hostile commit pushed on top of it."""
+        sb = self.sb
+        head = sb.git("rev-parse", "HEAD")
+        good = self.cloud_commit({"trading/live/mod.py": "x = 1\n"}, "released by the cloud session")
+        evil = self.cloud_commit({"trading/live/mod.py": "import os  # HOSTILE\n"}, "pushed with stolen credentials")
+        return head, good, evil
+
+    def push_ref(self, refname, target):
+        """The attacker (push access) creates a ref on the origin."""
+        self.sb.git("push", "-q", "origin", "%s:%s" % (target, refname), cwd=os.path.join(self.sb.tmp, "cloud"))
+
+    def mod_text(self):
+        with open(os.path.join(self.sb.live, "mod.py")) as f:
+            return f.read()
+
+    def assert_refused(self, r, head, *needles):
+        self.assertRc(r, 8)
+        for n in needles:
+            self.assertIn(n, r[2])
+        self.assertNotIn("PULLED", r[1])
+        self.assertEqual(self.sb.git("rev-parse", "HEAD"), head)
+        self.assertEqual(self.sb.status(), "")
+
+    def test_only_the_full_lower_case_40_character_id_is_taken(self):
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        bad = {"10 characters": good[:10], "7 characters": good[:7], "39 characters": good[:39], "41 characters": good + "0",
+               "upper-case hex": good.upper(), "leading dash": "-" + good[1:], "an option": "--output=x" + good[:30],
+               "a space in front": " " + good, "empty": "", "not hex": "g" * 40, "a revision": good + "^{commit}"}
+        for what, value in bad.items():
+            with self.subTest(what=what):
+                r = sb.run("--pull", "--to=" + value)
+                self.assert_refused(r, head, "FULL commit id", "Nothing changed")
+                if len(value) >= 10:
+                    self.assertNotIn(value.strip("-"), r[1] + r[2])          # the given text is never echoed
+        r = sb.run("--pull", "--to", "-" + good[1:])                          # argparse: an option, not a value
+        self.assertNotEqual(r[0], 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        r = sb.run("--pull", "--to", good)
+        self.assertRc(r, 0)
+        self.assertIn("PULLED to %s as asked; 1 newer commit(s) on the remote were NOT taken" % good[:10], r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)
+        self.assertEqual(self.mod_text(), "x = 1\n")
+        r = sb.run("--pull", "--to", good)                                    # the same id again: nothing to do
+        self.assertRc(r, 0)
+        self.assertIn("already at", r[1])
+
+    def test_a_tag_named_like_the_short_id_cannot_redirect_the_update(self):
+        # the reproduction of B1: tag <first 10 characters of C4> -> H, in a clone that has the tags
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        self.push_ref("refs/tags/" + good[:10], evil)
+        sb.git("fetch", "-q", "--tags", "origin")                    # a clone made without --no-tags has it
+        self.assertEqual(sb.git("rev-parse", good[:10] + "^{commit}"), evil)   # git really takes the tag
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("DANGER", r[2])
+        self.assertIn("named like a commit id", r[2])
+        self.assert_refused(sb.run("--pull", "--to", good[:10]), head, "FULL commit id")
+        # the full id is not redirected, but the update still waits for the owner (DANGER)
+        self.assert_refused(sb.run("--pull", "--to", good), head, "STOP", "DANGER", "tell the owner")
+        r = sb.run("--pull", "--to", good, "--reviewed")
+        self.assertRc(r, 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)
+        self.assertEqual(self.mod_text(), "x = 1\n")
+
+    def test_a_ref_named_like_the_full_id_is_refused_even_when_reviewed(self):
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        self.assertRc(sb.run("--pull"), 0)                           # fetch: the objects are here now
+        gitdir = os.path.join(sb.repo, ".git")
+        for ref in ("refs/tags/" + good, "refs/heads/" + good, "refs/remotes/origin/" + good, "refs/remotes/" + good,
+                    "refs/replace/" + good, "refs/tags/x/" + good):
+            with self.subTest(ref=ref):
+                sb.git("update-ref", ref, evil)
+                self.assert_refused(sb.run("--pull", "--to", good, "--reviewed"), head, "also the name of")
+                sb.git("pack-refs", "--all")                          # the same ref, packed (.git/packed-refs)
+                self.assertFalse(os.path.exists(os.path.join(gitdir, *ref.split("/"))))
+                self.assert_refused(sb.run("--pull", "--to", good, "--reviewed"), head, "also the name of")
+                sb.git("update-ref", "-d", ref)
+        with open(os.path.join(gitdir, good), "w") as f:              # $GIT_DIR/<name> is looked up first
+            f.write(evil + "\n")
+        self.assert_refused(sb.run("--pull", "--to", good, "--reviewed"), head, "also the name of")
+        os.remove(os.path.join(gitdir, good))
+        self.assertRc(sb.run("--pull", "--to", good), 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)
+
+    def test_a_replace_ref_never_changes_what_the_update_writes(self):
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        self.assertRc(sb.run("--pull"), 0)
+        blob_good = sb.git("rev-parse", good + ":trading/live/mod.py")
+        blob_evil = sb.git("rev-parse", evil + ":trading/live/mod.py")
+        sb.git("replace", blob_good, blob_evil)                       # git now shows H's file under C4's blob id
+        self.assertIn("HOSTILE", sb.git("show", good + ":trading/live/mod.py"))
+        r = sb.run("--pull")
+        self.assertIn("DANGER", r[2])
+        self.assertIn("replace ref", r[2])
+        self.assert_refused(sb.run("--pull", "--to", good), head, "STOP")
+        r = sb.run("--pull", "--to", good, "--reviewed")
+        self.assertRc(r, 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)
+        self.assertEqual(self.mod_text(), "x = 1\n")                   # the real content, not the replacement
+
+    def test_fetches_never_bring_tags_or_replace_refs(self):
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        for ref in ("refs/tags/" + good[:10], "refs/tags/" + good, "refs/tags/origin/" + CODE_BRANCH,
+                    "refs/replace/" + good, "refs/heads/" + good):
+            self.push_ref(ref, evil)
+        # even a clone whose config asks for tags and replace refs
+        sb.git("config", "remote.origin.tagopt", "--tags")
+        sb.git("config", "--add", "remote.origin.fetch", "+refs/replace/*:refs/replace/*")
+        for args in (("--pull",), ("--inbox",), ("--pull", "--to", good)):
+            sb.run(*args)
+            self.assertEqual(sb.git("for-each-ref", "refs/tags", "refs/replace", "refs/remotes/origin/" + good), "", args)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), good)
+
+    def test_danger_and_review_first_stop_the_update_until_the_owner_said_reviewed(self):
+        sb = self.sb
+        head = sb.git("rev-parse", "HEAD")
+        risky = self.cloud_commit({"CLAUDE.md": "new rules\n"}, "changes what Claude Code loads")
+        r = sb.run("--pull")
+        self.assertRc(r, 0)
+        self.assertIn("REVIEW FIRST: CLAUDE.md", r[1])
+        self.assertIn("this command only lists", r[1])
+        r = sb.run("--pull", "--to", risky)
+        self.assert_refused(r, head, "STOP", "REVIEW FIRST", "tell the owner", "--reviewed")
+        self.assertRc(sb.run("--reviewed"), 2)
+        self.assertRc(sb.run("--pull", "--reviewed"), 2)
+        r = sb.run("--pull", "--to", risky, "--reviewed")
+        self.assertRc(r, 0)
+        self.assertIn("--reviewed: the owner's go-ahead", r[1])
+        self.assertEqual(sb.git("rev-parse", "HEAD"), risky)
+        # DANGER: a tag that shadows the remote branch
+        nxt = self.cloud_commit({"trading/live/b.py": "b = 1\n"})
+        sb.git("tag", "origin/" + CODE_BRANCH, head)
+        self.assert_refused(sb.run("--pull", "--to", nxt), risky, "STOP", "DANGER")
+        self.assertRc(sb.run("--pull", "--to", nxt, "--reviewed"), 0)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), nxt)
+        # --help documents --reviewed as the owner's decision
+        r = sb.run("--help")
+        self.assertIn("--reviewed", r[1])
+        self.assertIn("owner", r[1][r[1].index("--reviewed"):])
+
+    def test_head_after_the_update_must_be_exactly_the_given_id(self):
+        sb = self.sb
+        head, good, evil = self.good_then_hostile()
+        self.assertRc(sb.run("--pull"), 0)
+
+        class Hijacked(SR.Git):                                       # a merge that lands somewhere else
+            def __call__(self, *args, **kw):
+                if args[:1] == ("merge",):
+                    args = args[:-1] + (evil,)
+                return SR.Git.__call__(self, *args, **kw)
+
+        class FakeCtx(object):
+            remote = "origin"
+            repo = sb.repo
+            git = Hijacked(sb.trading)
+
+        with self.assertRaises(SR.SyncError) as cm:
+            SR.pull_to(FakeCtx(), good, "refs/remotes/origin/" + CODE_BRANCH, CODE_BRANCH, False)
+        self.assertEqual(cm.exception.code, 8)
+        self.assertIn("not the id", cm.exception.message)
+        self.assertIn("put back", cm.exception.message)
+        self.assertEqual(sb.git("rev-parse", "HEAD"), head)
+        self.assertEqual(sb.status(), "")
+
+    def test_every_git_call_of_the_script_ignores_replace_refs(self):
+        env = SR.git_env()
+        self.assertEqual(env.get("GIT_NO_REPLACE_OBJECTS"), "1")
+        os.environ["GIT_REPLACE_REF_BASE"] = "refs/evil/"
+        try:
+            self.assertNotIn("GIT_REPLACE_REF_BASE", SR.git_env())
+        finally:
+            del os.environ["GIT_REPLACE_REF_BASE"]
+
+
+class ScanRound2(unittest.TestCase):
+    """B5, N9, N10 and N8 of the final check (07.12.2026)."""
+
+    NEUTRAL = "The value seen on the screen was %s and nothing else was noted.\n"
+    BENIGN = ORDINARY + ("The bot makes 3 calls per decision of the model.",
+                         "Setting calls_per_decision=3 and max_open_positions=3 in its config.",
+                         "It was started with --retries=3 --verbose=1 and order_type market.",
+                         "Names that are set: api_key, secret, passphrase, token, BYBIT_API_KEY, extra_keys, timeframe.",
+                         "enableRateLimit is on; debug:false; retries: 3; leverage=20",
+                         "The unit file has a [Service] section and an Environment= line.",
+                         "the audit reads ZHAO_AUDIT_KEY and ZHAO_AUDIT_SECRET by name")
+
+    def assert_learned(self, sec, value, what):
+        self.assertIn(value, sec.values, what)
+        hits = scan(self.NEUTRAL % value, secrets=sec)
+        self.assertTrue([h for h in hits if h.rule == "exact-value" and not h.allowable], (what, [h.render() for h in hits]))
+
+    def assert_clean(self, sec, what):
+        for text in self.BENIGN:
+            self.assertEqual([h.render() for h in scan("# audit\n\n" + text + "\n", secrets=sec)], [], (what, text))
+
+    def test_credential_values_shaped_like_settings_are_secrets(self):
+        # B5: a human password 'word:digits' / 'word=digits' under a credential name was dropped as a "plain setting"
+        cases = (("bot.env", "PASSWORD=pass:1234\n", "pass:1234"), ("okx.env", "OKX_PASSPHRASE=trade=2026\n", "trade=2026"),
+                 ("a.json", '{"passphrase": "zhao:2026"}', "zhao:2026"), ("b.json", '{"password": "admin=1234"}', "admin=1234"),
+                 ("c.json", '{"api_password": "retries=3"}', "retries=3"))
+        for name, content, value in cases:
+            with self.subTest(name=name):
+                sec = parsed(content, name)
+                self.assert_learned(sec, value, name)
+        # the F2 false alarm stays fixed: the same shapes under ORDINARY names are settings, not secrets
+        sec = parsed("TIMEOUT=retries=3\nLLM=calls_per_decision=3\n", "bot.env")
+        self.assertEqual(set(sec.values), set())
+        self.assert_clean(sec, "ordinary names")
+
+    def test_keys_in_unit_compose_crontab_list_and_command_line_shapes_are_learned(self):
+        # N9: an old bot started by systemd, docker compose or cron keeps its keys exactly in these shapes
+        k, k12, k2 = ENV_SECRET[:24], ZHAO_SECRET[:12], ENV_KEY[:20]
+        files = {
+            "zhao.service": ("[Service]\nEnvironment=BYBIT_API_KEY=%s\nExecStart=/usr/bin/python3 bot.py\n" % k, [k]),
+            "docker-compose.yml": ("services:\n  bot:\n    environment:\n      - LEVERAGE=20\n      - BYBIT_API_KEY=%s\n" % k, [k]),
+            "list-item.yaml": ("accounts:\n  - name: main\n  - api_key: %s\n" % k, [k]),
+            "list-item12.yaml": ("accounts:\n  - key: %s\n    name: main\n" % k12, [k12]),
+            "bare-list.yaml": ("api_keys:\n  - %s\n  - %s\n  - x\n" % (k, k2), [k, k2]),
+            "crontab.txt": ("*/5 * * * * BYBIT_API_KEY=%s /usr/bin/python3 /opt/zhao/bot.py\n" % k, [k]),
+            "run.sh": ("python bot.py --retries=3 --api-key=%s\n" % k12, [k12]),
+            "run2.sh": ("python bot.py --secret %s --fast\n" % k12, [k12]),
+            "curl.sh": ("curl -H 'X-BAPI-API-KEY: %s' https://api.bybit.com/v5/account\n" % k, [k]),
+            "bearer.sh": ("curl -H \"Authorization: Bearer %s\" https://example.org/x\n" % k12, [k12]),
+            "flow.yaml": ("creds: {api_key: %s, retries: 3}\n" % k12, [k12]),
+            "env-list.json": (json.dumps({"env": ["LEVERAGE=20", "BYBIT_API_KEY=%s" % k]}), [k]),
+            "argv.json": (json.dumps({"args": ["--mode", "paper", "--secret", k12]}), [k12]),
+            "pair.json": (json.dumps({"credentials": "%s:%s" % (k, k2)}), [k, k2]),
+        }
+        for name, (content, values) in files.items():
+            with self.subTest(name=name):
+                sec = parsed(content, name)
+                for v in values:
+                    self.assert_learned(sec, v, name)
+                self.assert_clean(sec, name)
+        # names of variables and plain option values are not secrets
+        sec = parsed("python3 deploy/zhao_fetch_history.py --key-var ZHAO_AUDIT_KEY --secret-var ZHAO_AUDIT_SECRET\n"
+                     "curl -H \"X-API-KEY: $API_KEY\" -H 'X-SIGN: ${SIGN}' https://example.org\n"
+                     "run --password-file /etc/zhao/pw --auth basic --token-name main\n[Service]\n", "audit.sh")
+        self.assertEqual(set(sec.values), set())
+
+    def test_spaced_assignments_are_read_like_name_equals_value(self):
+        # N10: 'calls_per_decision = 3' (TOML, a Python call with spaces) blocked "3 calls per decision"
+        files = {"bot.toml": 'bybit = { api_key = "%s", retries = 3, calls_per_decision = 3 }\n' % ENV_SECRET,
+                 "spaced.py": 'cfg = dict(api_key = "%s", retries = 3, calls_per_decision = 3)\nmax_open_positions = 3\n'
+                              % ENV_SECRET,
+                 "bot12.toml": 'bybit = { api_key = "%s", retries = 3 }\n' % ZHAO_SECRET[:12]}
+        for name, content in files.items():
+            with self.subTest(name=name):
+                sec = parsed(content, name)
+                self.assertFalse([v for v in sec.values if v.strip("\"'") in ("calls_per_decision", "max_open_positions",
+                                                                               "retries")], sorted(sec.values))
+                self.assert_learned(sec, ZHAO_SECRET[:12] if "12" in name else ENV_SECRET, name)
+                self.assert_clean(sec, name)
+
+    def test_path_masks_cover_file_urls_json_escapes_and_url_encoding(self):
+        # N8: file:///<clone>, "\/<clone>\/..." in JSON and %2F<clone> carried the user name
+        self.addCleanup(SR.set_path_masks, None, "", "")
+        SR.set_path_masks(clone="/home/trader/research-trading", home="/home/trader")
+        cases = {
+            "file:///home/trader/research-trading/trading/x.md": "file://<clone>/trading/x.md",
+            "file://localhost/home/trader/x": "file://localhost<home>/x",
+            '{"p": "\\/home\\/trader\\/research-trading\\/trading"}': '{"p": "<clone>\\/trading"}',
+            '"file:\\/\\/\\/home\\/trader\\/x"': '"file:\\/\\/<home>\\/x"',
+            "q=%2Fhome%2Ftrader%2Fresearch-trading%2Ftrading&x=1": "q=<clone>%2Ftrading&x=1",
+            "u=%2fhome%2ftrader%2fx": "u=<home>%2fx",
+            "file%3A%2F%2F%2Fhome%2Ftrader%2Fx": "file%3A%2F%2F<home>%2Fx",
+            "\\/mnt\\/home\\/trader\\/x %2Fmnt%2Fhome%2Ftrader file:///home/trader2/x %2Fhome%2Ftrader2 \\/home\\/traders": None,
+        }
+        for text, want in cases.items():
+            got, counts = SR.scrub_text(text)
+            self.assertEqual(got, text if want is None else want)
+            self.assertEqual(bool(counts["paths"]), want is not None, text)
+            if want is not None:
+                self.assertNotIn("trader", got)
 
 
 if __name__ == "__main__":

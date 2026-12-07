@@ -1,0 +1,3827 @@
+{
+ "access_date": "2026-12-07",
+ "source": "https://data.binance.vision/data/futures/um/{monthly,daily}/klines/<SYM>/1d/ and .../monthly/fundingRate/<SYM>/",
+ "symbols": {
+  "XAUUSDT": {
+   "class": "gold",
+   "group": "prereg",
+   "long_series": "GOLD",
+   "first_bar": "2025-12-11",
+   "last_bar": "2026-12-06",
+   "bars": 361,
+   "kline_files": 18,
+   "funding_files": 12,
+   "weekend": {
+    "bars": 361,
+    "weekend_bars": 104,
+    "weekend_share_of_quote_volume": 0.063,
+    "median_abs_logret_weekday_pct": 1.08,
+    "median_abs_logret_weekend_pct": 0.234,
+    "median_abs_monday_open_gap_pct": 0.0
+   },
+   "funding": {
+    "n": 2127,
+    "first": "2025-12-11 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00549,
+    "annualised_sum_pct": 12.02,
+    "share_positive": 0.477,
+    "share_negative": 0.061,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 10,
+     "avg_R": -0.306,
+     "sum_R": -3.06,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 8,
+     "avg_R": -0.436,
+     "sum_R": -3.49,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 10,
+     "avg_R": -0.276,
+     "sum_R": -2.76,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     4,
+     6
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.256,
+     "mean_R": 0.0256
+    },
+    "vs_long_series": {
+     "long_series": "GOLD",
+     "common_weekdays_after_warmup": 195,
+     "from": "2026-03-09",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.569,
+     "share_days_opposite_side": 0.041,
+     "days_long_short_flat_perp": [
+      26,
+      111,
+      58
+     ],
+     "days_long_short_flat_longseries": [
+      39,
+      88,
+      68
+     ],
+     "corr_z": 0.639,
+     "entries_perp": [
+      "2026-04-06",
+      "2026-04-10",
+      "2026-04-24",
+      "2026-06-10",
+      "2026-06-16",
+      "2026-08-21",
+      "2026-09-04",
+      "2026-10-20"
+     ],
+     "entries_longseries": [
+      "2026-03-23",
+      "2026-05-07",
+      "2026-07-31",
+      "2026-08-07",
+      "2026-08-11",
+      "2026-09-23",
+      "2026-11-04",
+      "2026-11-17"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-02-22",
+      "t_exit": "2026-03-19",
+      "R": -1.013,
+      "reason": "stop",
+      "stop_pct": 8.29
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-06",
+      "t_exit": "2026-04-07",
+      "R": -1.024,
+      "reason": "stop",
+      "stop_pct": 4.63
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-10",
+      "t_exit": "2026-04-15",
+      "R": -0.323,
+      "reason": "exit_signal",
+      "stop_pct": 5.04
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-24",
+      "t_exit": "2026-06-01",
+      "R": 0.747,
+      "reason": "exit_signal",
+      "stop_pct": 4.24
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-10",
+      "t_exit": "2026-06-15",
+      "R": -1.037,
+      "reason": "stop",
+      "stop_pct": 3.06
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-16",
+      "t_exit": "2026-08-15",
+      "R": -0.431,
+      "reason": "exit_signal",
+      "stop_pct": 4.08
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-21",
+      "t_exit": "2026-09-01",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.04
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-14",
+      "R": -1.024,
+      "reason": "stop",
+      "stop_pct": 4.5
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-19",
+      "t_exit": "2026-09-28",
+      "R": -1.033,
+      "reason": "stop",
+      "stop_pct": 3.24
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-20",
+      "t_exit": "2026-12-06",
+      "R": 3.106,
+      "reason": "end",
+      "stop_pct": 2.48
+     }
+    ]
+   }
+  },
+  "PAXGUSDT": {
+   "class": "gold",
+   "group": "prereg",
+   "long_series": "GOLD",
+   "first_bar": "2025-03-27",
+   "last_bar": "2026-12-06",
+   "bars": 620,
+   "kline_files": 27,
+   "funding_files": 21,
+   "weekend": {
+    "bars": 620,
+    "weekend_bars": 178,
+    "weekend_share_of_quote_volume": 0.119,
+    "median_abs_logret_weekday_pct": 0.837,
+    "median_abs_logret_weekend_pct": 0.239,
+    "median_abs_monday_open_gap_pct": 0.0
+   },
+   "funding": {
+    "n": 3681,
+    "first": "2025-03-27 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00229,
+    "annualised_sum_pct": 5.02,
+    "share_positive": 0.791,
+    "share_negative": 0.209,
+    "max_abs_rate_pct": 0.0625
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 25,
+     "avg_R": -0.007,
+     "sum_R": -0.17,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 21,
+     "avg_R": 0.002,
+     "sum_R": 0.04,
+     "win_pct": 23.8,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 25,
+     "avg_R": 0.041,
+     "sum_R": 1.02,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     17,
+     8
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.627,
+     "mean_R": -0.0251
+    },
+    "vs_long_series": {
+     "long_series": "GOLD",
+     "common_weekdays_after_warmup": 380,
+     "from": "2025-06-23",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.645,
+     "share_days_opposite_side": 0.032,
+     "days_long_short_flat_perp": [
+      183,
+      117,
+      80
+     ],
+     "days_long_short_flat_longseries": [
+      207,
+      90,
+      83
+     ],
+     "corr_z": 0.832,
+     "entries_perp": [
+      "2025-07-03",
+      "2025-07-23",
+      "2025-07-25",
+      "2025-07-29",
+      "2025-08-25",
+      "2025-09-02",
+      "2025-10-29",
+      "2025-12-29",
+      "2026-01-02",
+      "2026-03-04",
+      "2026-03-19",
+      "2026-04-06",
+      "2026-04-10",
+      "2026-04-24",
+      "2026-06-10",
+      "2026-06-16",
+      "2026-08-21",
+      "2026-09-04",
+      "2026-09-18",
+      "2026-09-30",
+      "2026-10-19"
+     ],
+     "entries_longseries": [
+      "2025-07-10",
+      "2025-08-04",
+      "2025-08-13",
+      "2025-08-26",
+      "2025-11-19",
+      "2026-02-12",
+      "2026-03-23",
+      "2026-05-07",
+      "2026-07-31",
+      "2026-08-07",
+      "2026-08-11",
+      "2026-09-23",
+      "2026-11-04",
+      "2026-11-17"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2025-06-08",
+      "t_exit": "2025-06-28",
+      "R": -0.41,
+      "reason": "exit_signal",
+      "stop_pct": 2.87
+     },
+     {
+      "dir": -1,
+      "t_entry": "2025-07-03",
+      "t_exit": "2025-07-05",
+      "R": 0.09,
+      "reason": "exit_signal",
+      "stop_pct": 1.98
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-07-13",
+      "t_exit": "2025-07-18",
+      "R": -0.23,
+      "reason": "exit_signal",
+      "stop_pct": 1.76
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-07-23",
+      "t_exit": "2025-07-24",
+      "R": -1.069,
+      "reason": "stop",
+      "stop_pct": 1.59
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-07-25",
+      "t_exit": "2025-07-28",
+      "R": -1.069,
+      "reason": "stop",
+      "stop_pct": 1.57
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-07-29",
+      "t_exit": "2025-08-01",
+      "R": -0.583,
+      "reason": "exit_signal",
+      "stop_pct": 1.54
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-08-09",
+      "t_exit": "2025-08-14",
+      "R": -0.619,
+      "reason": "exit_signal",
+      "stop_pct": 1.74
+     },
+     {
+      "dir": -1,
+      "t_entry": "2025-08-25",
+      "t_exit": "2025-08-28",
+      "R": -1.067,
+      "reason": "stop",
+      "stop_pct": 1.66
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-09-02",
+      "t_exit": "2025-10-10",
+      "R": -1.071,
+      "reason": "stop",
+      "stop_pct": 1.53
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-10-11",
+      "t_exit": "2025-10-28",
+      "R": -1.057,
+      "reason": "stop",
+      "stop_pct": 1.89
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-10-29",
+      "t_exit": "2025-12-28",
+      "R": 2.852,
+      "reason": "exit_signal",
+      "stop_pct": 5.27
+     },
+     {
+      "dir": 1,
+      "t_entry": "2025-12-29",
+      "t_exit": "2025-12-29",
+      "R": -1.064,
+      "reason": "stop",
+      "stop_pct": 1.69
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-01-02",
+      "t_exit": "2026-03-03",
+      "R": 8.403,
+      "reason": "exit_signal",
+      "stop_pct": 2.71
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-03-04",
+      "t_exit": "2026-03-18",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 6.03
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-03-19",
+      "t_exit": "2026-03-19",
+      "R": -1.025,
+      "reason": "stop",
+      "stop_pct": 4.3
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-06",
+      "t_exit": "2026-04-07",
+      "R": -1.025,
+      "reason": "stop",
+      "stop_pct": 4.44
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-10",
+      "t_exit": "2026-04-15",
+      "R": -0.367,
+      "reason": "exit_signal",
+      "stop_pct": 4.87
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-24",
+      "t_exit": "2026-06-01",
+      "R": 0.737,
+      "reason": "exit_signal",
+      "stop_pct": 4.18
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-10",
+      "t_exit": "2026-06-15",
+      "R": -1.038,
+      "reason": "stop",
+      "stop_pct": 2.93
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-16",
+      "t_exit": "2026-08-15",
+      "R": -0.456,
+      "reason": "exit_signal",
+      "stop_pct": 3.93
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-21",
+      "t_exit": "2026-09-01",
+      "R": -1.028,
+      "reason": "stop",
+      "stop_pct": 3.87
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-14",
+      "R": -1.025,
+      "reason": "stop",
+      "stop_pct": 4.32
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-18",
+      "t_exit": "2026-09-28",
+      "R": -1.03,
+      "reason": "stop",
+      "stop_pct": 3.58
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-30",
+      "t_exit": "2026-10-17",
+      "R": -0.273,
+      "reason": "exit_signal",
+      "stop_pct": 3.0
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-19",
+      "t_exit": "2026-12-06",
+      "R": 4.27,
+      "reason": "end",
+      "stop_pct": 2.2
+     }
+    ]
+   }
+  },
+  "XAUTUSDT": {
+   "class": "gold",
+   "group": "prereg",
+   "long_series": "GOLD",
+   "first_bar": "2026-03-26",
+   "last_bar": "2026-12-06",
+   "bars": 256,
+   "kline_files": 15,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 256,
+    "weekend_bars": 74,
+    "weekend_share_of_quote_volume": 0.181,
+    "median_abs_logret_weekday_pct": 0.983,
+    "median_abs_logret_weekend_pct": 0.207,
+    "median_abs_monday_open_gap_pct": 0.0
+   },
+   "funding": {
+    "n": 1495,
+    "first": "2026-03-26 16:00:00+00:00",
+    "last": "2026-11-30 20:00:00+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00242,
+    "annualised_sum_pct": 5.31,
+    "share_positive": 0.858,
+    "share_negative": 0.142,
+    "max_abs_rate_pct": 0.0177
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 6,
+     "avg_R": -0.167,
+     "sum_R": -1.0,
+     "win_pct": 16.7,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": -0.319,
+     "sum_R": -1.6,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 6,
+     "avg_R": -0.132,
+     "sum_R": -0.79,
+     "win_pct": 16.7,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.367,
+     "mean_R": 0.0611
+    },
+    "vs_long_series": {
+     "long_series": "GOLD",
+     "common_weekdays_after_warmup": 120,
+     "from": "2026-06-22",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.642,
+     "share_days_opposite_side": 0.0,
+     "days_long_short_flat_perp": [
+      19,
+      74,
+      27
+     ],
+     "days_long_short_flat_longseries": [
+      2,
+      56,
+      62
+     ],
+     "corr_z": 0.622,
+     "entries_perp": [
+      "2026-08-21",
+      "2026-09-04",
+      "2026-09-18",
+      "2026-10-20"
+     ],
+     "entries_longseries": [
+      "2026-07-31",
+      "2026-08-07",
+      "2026-08-11",
+      "2026-09-23",
+      "2026-11-04",
+      "2026-11-17"
+     ]
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-06-10",
+      "t_exit": "2026-06-15",
+      "R": -1.039,
+      "reason": "stop",
+      "stop_pct": 2.9
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-16",
+      "t_exit": "2026-08-15",
+      "R": -0.434,
+      "reason": "exit_signal",
+      "stop_pct": 3.87
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-21",
+      "t_exit": "2026-09-01",
+      "R": -1.028,
+      "reason": "stop",
+      "stop_pct": 3.82
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-14",
+      "R": -1.025,
+      "reason": "stop",
+      "stop_pct": 4.26
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-18",
+      "t_exit": "2026-09-28",
+      "R": -1.03,
+      "reason": "stop",
+      "stop_pct": 3.57
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-20",
+      "t_exit": "2026-12-06",
+      "R": 3.552,
+      "reason": "end",
+      "stop_pct": 2.38
+     }
+    ]
+   }
+  },
+  "XAGUSDT": {
+   "class": "metal_other",
+   "group": "prereg",
+   "long_series": "SILVER",
+   "first_bar": "2026-01-07",
+   "last_bar": "2026-12-06",
+   "bars": 334,
+   "kline_files": 17,
+   "funding_files": 11,
+   "weekend": {
+    "bars": 334,
+    "weekend_bars": 96,
+    "weekend_share_of_quote_volume": 0.052,
+    "median_abs_logret_weekday_pct": 1.969,
+    "median_abs_logret_weekend_pct": 0.394,
+    "median_abs_monday_open_gap_pct": 0.012
+   },
+   "funding": {
+    "n": 1965,
+    "first": "2026-01-07 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.0085,
+    "annualised_sum_pct": 18.61,
+    "share_positive": 0.481,
+    "share_negative": 0.052,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 13,
+     "avg_R": -0.4,
+     "sum_R": -5.2,
+     "win_pct": 15.4,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 9,
+     "avg_R": -0.339,
+     "sum_R": -3.05,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 13,
+     "avg_R": -0.377,
+     "sum_R": -4.91,
+     "win_pct": 15.4,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     5,
+     8
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.263,
+     "mean_R": 0.0203
+    },
+    "vs_long_series": {
+     "long_series": "SILVER",
+     "common_weekdays_after_warmup": 175,
+     "from": "2026-04-06",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.537,
+     "share_days_opposite_side": 0.069,
+     "days_long_short_flat_perp": [
+      24,
+      92,
+      59
+     ],
+     "days_long_short_flat_longseries": [
+      0,
+      117,
+      58
+     ],
+     "corr_z": 0.506,
+     "entries_perp": [
+      "2026-04-09",
+      "2026-05-04",
+      "2026-05-11",
+      "2026-05-22",
+      "2026-06-19",
+      "2026-09-30",
+      "2026-10-19"
+     ],
+     "entries_longseries": [
+      "2026-04-30",
+      "2026-05-11",
+      "2026-06-05",
+      "2026-08-31",
+      "2026-09-28",
+      "2026-11-02"
+     ]
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-03-23",
+      "t_exit": "2026-03-25",
+      "R": -1.016,
+      "reason": "stop",
+      "stop_pct": 8.78
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-03-26",
+      "t_exit": "2026-04-08",
+      "R": -1.015,
+      "reason": "stop",
+      "stop_pct": 9.16
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-09",
+      "t_exit": "2026-04-15",
+      "R": -1.017,
+      "reason": "stop",
+      "stop_pct": 8.22
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-04-19",
+      "t_exit": "2026-04-22",
+      "R": -0.554,
+      "reason": "exit_signal",
+      "stop_pct": 7.8
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-04",
+      "t_exit": "2026-05-07",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 6.01
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-11",
+      "t_exit": "2026-05-11",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 6.01
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-22",
+      "t_exit": "2026-05-31",
+      "R": 0.175,
+      "reason": "exit_signal",
+      "stop_pct": 8.86
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-19",
+      "t_exit": "2026-08-18",
+      "R": -0.156,
+      "reason": "exit_signal",
+      "stop_pct": 7.79
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-22",
+      "t_exit": "2026-08-26",
+      "R": -0.113,
+      "reason": "exit_signal",
+      "stop_pct": 6.14
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-05",
+      "t_exit": "2026-09-14",
+      "R": -1.021,
+      "reason": "stop",
+      "stop_pct": 5.85
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-19",
+      "t_exit": "2026-09-28",
+      "R": -1.024,
+      "reason": "stop",
+      "stop_pct": 5.15
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-30",
+      "t_exit": "2026-10-14",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 5.67
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-19",
+      "t_exit": "2026-12-06",
+      "R": 3.612,
+      "reason": "end",
+      "stop_pct": 5.04
+     }
+    ]
+   }
+  },
+  "XPTUSDT": {
+   "class": "metal_other",
+   "group": "prereg",
+   "long_series": "PLATINUM",
+   "first_bar": "2026-01-30",
+   "last_bar": "2026-12-06",
+   "bars": 311,
+   "kline_files": 17,
+   "funding_files": 11,
+   "weekend": {
+    "bars": 311,
+    "weekend_bars": 90,
+    "weekend_share_of_quote_volume": 0.091,
+    "median_abs_logret_weekday_pct": 1.592,
+    "median_abs_logret_weekend_pct": 0.42,
+    "median_abs_monday_open_gap_pct": 0.007
+   },
+   "funding": {
+    "n": 1826,
+    "first": "2026-01-30 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00767,
+    "annualised_sum_pct": 16.79,
+    "share_positive": 0.344,
+    "share_negative": 0.039,
+    "max_abs_rate_pct": 0.4317
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 11,
+     "avg_R": -0.371,
+     "sum_R": -4.09,
+     "win_pct": 18.2,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 9,
+     "avg_R": -0.443,
+     "sum_R": -3.99,
+     "win_pct": 44.4,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 11,
+     "avg_R": -0.343,
+     "sum_R": -3.77,
+     "win_pct": 18.2,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     8
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.83,
+     "mean_R": 0.0755
+    },
+    "vs_long_series": {
+     "long_series": "PLATINUM",
+     "common_weekdays_after_warmup": 160,
+     "from": "2026-04-27",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.65,
+     "share_days_opposite_side": 0.087,
+     "days_long_short_flat_perp": [
+      21,
+      92,
+      47
+     ],
+     "days_long_short_flat_longseries": [
+      1,
+      128,
+      31
+     ],
+     "corr_z": 0.648,
+     "entries_perp": [
+      "2026-04-30",
+      "2026-05-05",
+      "2026-05-21",
+      "2026-06-11",
+      "2026-06-12",
+      "2026-08-12",
+      "2026-09-04",
+      "2026-10-20"
+     ],
+     "entries_longseries": [
+      "2026-04-27",
+      "2026-05-19",
+      "2026-08-12",
+      "2026-08-25",
+      "2026-10-07",
+      "2026-10-28"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-04-19",
+      "t_exit": "2026-04-20",
+      "R": -0.249,
+      "reason": "exit_signal",
+      "stop_pct": 5.05
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-30",
+      "t_exit": "2026-04-30",
+      "R": -1.029,
+      "reason": "stop",
+      "stop_pct": 4.56
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-05",
+      "t_exit": "2026-05-06",
+      "R": -1.026,
+      "reason": "stop",
+      "stop_pct": 5.08
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-09",
+      "t_exit": "2026-05-13",
+      "R": -1.024,
+      "reason": "stop",
+      "stop_pct": 5.53
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-05-21",
+      "t_exit": "2026-06-01",
+      "R": 0.131,
+      "reason": "exit_signal",
+      "stop_pct": 6.39
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-11",
+      "t_exit": "2026-06-11",
+      "R": -1.026,
+      "reason": "stop",
+      "stop_pct": 5.25
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-12",
+      "t_exit": "2026-08-11",
+      "R": -0.354,
+      "reason": "exit_signal",
+      "stop_pct": 5.89
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-08-12",
+      "t_exit": "2026-08-20",
+      "R": -0.918,
+      "reason": "exit_signal",
+      "stop_pct": 4.63
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-22",
+      "t_exit": "2026-08-31",
+      "R": -1.023,
+      "reason": "stop",
+      "stop_pct": 5.42
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-28",
+      "R": -1.025,
+      "reason": "stop",
+      "stop_pct": 5.03
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-20",
+      "t_exit": "2026-12-06",
+      "R": 3.459,
+      "reason": "end",
+      "stop_pct": 4.45
+     }
+    ]
+   }
+  },
+  "XPDUSDT": {
+   "class": "metal_other",
+   "group": "prereg",
+   "long_series": null,
+   "first_bar": "2026-01-30",
+   "last_bar": "2026-12-06",
+   "bars": 311,
+   "kline_files": 17,
+   "funding_files": 11,
+   "weekend": {
+    "bars": 311,
+    "weekend_bars": 90,
+    "weekend_share_of_quote_volume": 0.087,
+    "median_abs_logret_weekday_pct": 1.382,
+    "median_abs_logret_weekend_pct": 0.493,
+    "median_abs_monday_open_gap_pct": 0.014
+   },
+   "funding": {
+    "n": 1826,
+    "first": "2026-01-30 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00855,
+    "annualised_sum_pct": 18.72,
+    "share_positive": 0.347,
+    "share_negative": 0.034,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 8,
+     "avg_R": 0.344,
+     "sum_R": 2.76,
+     "win_pct": 37.5,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 7,
+     "avg_R": 2.208,
+     "sum_R": 15.46,
+     "win_pct": 42.9,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 8,
+     "avg_R": 0.372,
+     "sum_R": 2.98,
+     "win_pct": 37.5,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     5
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 1.01,
+     "mean_R": 0.1262
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-04-13",
+      "t_exit": "2026-04-14",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 6.07
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-04-16",
+      "t_exit": "2026-06-15",
+      "R": 2.562,
+      "reason": "exit_signal",
+      "stop_pct": 6.16
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-06-16",
+      "t_exit": "2026-08-09",
+      "R": -0.647,
+      "reason": "exit_signal",
+      "stop_pct": 5.93
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-17",
+      "t_exit": "2026-08-27",
+      "R": 0.052,
+      "reason": "exit_signal",
+      "stop_pct": 5.24
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-30",
+      "t_exit": "2026-09-01",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 5.81
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-10",
+      "R": -1.02,
+      "reason": "stop",
+      "stop_pct": 6.33
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-03",
+      "t_exit": "2026-12-02",
+      "R": 4.247,
+      "reason": "exit_signal",
+      "stop_pct": 5.41
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-12-03",
+      "t_exit": "2026-12-06",
+      "R": -0.394,
+      "reason": "end",
+      "stop_pct": 6.86
+     }
+    ]
+   }
+  },
+  "COPPERUSDT": {
+   "class": "metal_other",
+   "group": "prereg",
+   "long_series": "COPPER",
+   "first_bar": "2026-03-06",
+   "last_bar": "2026-12-06",
+   "bars": 276,
+   "kline_files": 15,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 276,
+    "weekend_bars": 80,
+    "weekend_share_of_quote_volume": 0.099,
+    "median_abs_logret_weekday_pct": 0.983,
+    "median_abs_logret_weekend_pct": 0.248,
+    "median_abs_monday_open_gap_pct": 0.0
+   },
+   "funding": {
+    "n": 1623,
+    "first": "2026-03-05 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.00515,
+    "annualised_sum_pct": 11.28,
+    "share_positive": 0.313,
+    "share_negative": 0.049,
+    "max_abs_rate_pct": 0.2985
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 5,
+     "avg_R": 0.686,
+     "sum_R": 3.43,
+     "win_pct": 60.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": 0.034,
+     "sum_R": 0.17,
+     "win_pct": 60.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 5,
+     "avg_R": 0.745,
+     "sum_R": 3.73,
+     "win_pct": 60.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     2
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.509,
+     "mean_R": -0.1018
+    },
+    "vs_long_series": {
+     "long_series": "COPPER",
+     "common_weekdays_after_warmup": 134,
+     "from": "2026-06-01",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.612,
+     "share_days_opposite_side": 0.037,
+     "days_long_short_flat_perp": [
+      66,
+      23,
+      45
+     ],
+     "days_long_short_flat_longseries": [
+      112,
+      14,
+      8
+     ],
+     "corr_z": 0.666,
+     "entries_perp": [
+      "2026-07-31",
+      "2026-10-23",
+      "2026-11-05"
+     ],
+     "entries_longseries": [
+      "2026-08-04",
+      "2026-10-29",
+      "2026-11-05",
+      "2026-11-16"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-05-18",
+      "t_exit": "2026-06-24",
+      "R": -1.031,
+      "reason": "stop",
+      "stop_pct": 4.03
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-07-11",
+      "t_exit": "2026-07-23",
+      "R": 0.887,
+      "reason": "exit_signal",
+      "stop_pct": 3.47
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-07-31",
+      "t_exit": "2026-09-29",
+      "R": 0.574,
+      "reason": "exit_signal",
+      "stop_pct": 2.93
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-23",
+      "t_exit": "2026-10-26",
+      "R": -1.056,
+      "reason": "stop",
+      "stop_pct": 2.37
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-05",
+      "t_exit": "2026-12-06",
+      "R": 4.057,
+      "reason": "end",
+      "stop_pct": 2.75
+     }
+    ]
+   }
+  },
+  "CLUSDT": {
+   "class": "energy",
+   "group": "prereg",
+   "long_series": "WTI",
+   "first_bar": "2026-04-01",
+   "last_bar": "2026-12-06",
+   "bars": 250,
+   "kline_files": 14,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 250,
+    "weekend_bars": 72,
+    "weekend_share_of_quote_volume": 0.089,
+    "median_abs_logret_weekday_pct": 1.911,
+    "median_abs_logret_weekend_pct": 0.632,
+    "median_abs_monday_open_gap_pct": 0.0
+   },
+   "funding": {
+    "n": 1467,
+    "first": "2026-03-31 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": -0.01151,
+    "annualised_sum_pct": -25.21,
+    "share_positive": 0.117,
+    "share_negative": 0.424,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 7,
+     "avg_R": -0.577,
+     "sum_R": -4.04,
+     "win_pct": 28.6,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 6,
+     "avg_R": -0.561,
+     "sum_R": -3.36,
+     "win_pct": 16.7,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 7,
+     "avg_R": -0.555,
+     "sum_R": -3.89,
+     "win_pct": 28.6,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     4
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.678,
+     "mean_R": 0.0969
+    },
+    "vs_long_series": {
+     "long_series": "WTI",
+     "common_weekdays_after_warmup": 109,
+     "from": "2026-06-29",
+     "to": "2026-12-01",
+     "share_days_same_state": 0.495,
+     "share_days_opposite_side": 0.055,
+     "days_long_short_flat_perp": [
+      38,
+      44,
+      27
+     ],
+     "days_long_short_flat_longseries": [
+      29,
+      46,
+      34
+     ],
+     "corr_z": 0.685,
+     "entries_perp": [
+      "2026-09-02",
+      "2026-10-14",
+      "2026-11-06",
+      "2026-11-19"
+     ],
+     "entries_longseries": [
+      "2026-07-22",
+      "2026-08-05",
+      "2026-08-18",
+      "2026-10-02",
+      "2026-11-16"
+     ]
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-06-13",
+      "t_exit": "2026-07-22",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 7.71
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-07-26",
+      "t_exit": "2026-08-23",
+      "R": 0.027,
+      "reason": "exit_signal",
+      "stop_pct": 6.83
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-02",
+      "t_exit": "2026-10-04",
+      "R": 0.054,
+      "reason": "exit_signal",
+      "stop_pct": 6.24
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-14",
+      "t_exit": "2026-11-04",
+      "R": -1.024,
+      "reason": "stop",
+      "stop_pct": 5.26
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 6.74
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-19",
+      "t_exit": "2026-12-02",
+      "R": -1.019,
+      "reason": "stop",
+      "stop_pct": 6.99
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-12-05",
+      "t_exit": "2026-12-06",
+      "R": -0.041,
+      "reason": "end",
+      "stop_pct": 5.59
+     }
+    ]
+   }
+  },
+  "BZUSDT": {
+   "class": "energy",
+   "group": "prereg",
+   "long_series": "BRENT",
+   "first_bar": "2026-04-01",
+   "last_bar": "2026-12-06",
+   "bars": 250,
+   "kline_files": 14,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 250,
+    "weekend_bars": 72,
+    "weekend_share_of_quote_volume": 0.085,
+    "median_abs_logret_weekday_pct": 1.757,
+    "median_abs_logret_weekend_pct": 0.642,
+    "median_abs_monday_open_gap_pct": 0.01
+   },
+   "funding": {
+    "n": 1467,
+    "first": "2026-03-31 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": -0.01214,
+    "annualised_sum_pct": -26.59,
+    "share_positive": 0.124,
+    "share_negative": 0.407,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 7,
+     "avg_R": -0.15,
+     "sum_R": -1.05,
+     "win_pct": 14.3,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 7,
+     "avg_R": -0.636,
+     "sum_R": -4.45,
+     "win_pct": 28.6,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 7,
+     "avg_R": -0.123,
+     "sum_R": -0.86,
+     "win_pct": 14.3,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     4,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.706,
+     "mean_R": 0.1009
+    },
+    "vs_long_series": {
+     "long_series": "BRENT",
+     "common_weekdays_after_warmup": 111,
+     "from": "2026-06-29",
+     "to": "2026-12-01",
+     "share_days_same_state": 0.766,
+     "share_days_opposite_side": 0.045,
+     "days_long_short_flat_perp": [
+      46,
+      46,
+      19
+     ],
+     "days_long_short_flat_longseries": [
+      39,
+      46,
+      26
+     ],
+     "corr_z": 0.809,
+     "entries_perp": [
+      "2026-07-23",
+      "2026-09-01",
+      "2026-11-03",
+      "2026-11-06"
+     ],
+     "entries_longseries": [
+      "2026-07-15",
+      "2026-07-22",
+      "2026-07-27",
+      "2026-09-10"
+     ]
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-06-13",
+      "t_exit": "2026-07-22",
+      "R": -1.019,
+      "reason": "stop",
+      "stop_pct": 7.22
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-07-23",
+      "t_exit": "2026-08-23",
+      "R": -0.237,
+      "reason": "exit_signal",
+      "stop_pct": 6.34
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-01",
+      "t_exit": "2026-10-31",
+      "R": 3.462,
+      "reason": "exit_signal",
+      "stop_pct": 6.92
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-01",
+      "t_exit": "2026-11-02",
+      "R": -1.039,
+      "reason": "stop",
+      "stop_pct": 3.29
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-03",
+      "t_exit": "2026-11-04",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.72
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 6.89
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-22",
+      "t_exit": "2026-12-06",
+      "R": -0.171,
+      "reason": "end",
+      "stop_pct": 7.36
+     }
+    ]
+   }
+  },
+  "NATGASUSDT": {
+   "class": "energy",
+   "group": "prereg",
+   "long_series": "NATGAS",
+   "first_bar": "2026-04-01",
+   "last_bar": "2026-12-06",
+   "bars": 250,
+   "kline_files": 14,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 250,
+    "weekend_bars": 72,
+    "weekend_share_of_quote_volume": 0.061,
+    "median_abs_logret_weekday_pct": 1.615,
+    "median_abs_logret_weekend_pct": 0.754,
+    "median_abs_monday_open_gap_pct": 0.029
+   },
+   "funding": {
+    "n": 1467,
+    "first": "2026-03-31 08:00:00.001000+00:00",
+    "last": "2026-11-30 20:00:00.001000+00:00",
+    "interval_hours_mode": 4.0,
+    "mean_rate_per_settlement_pct": 0.02972,
+    "annualised_sum_pct": 65.08,
+    "share_positive": 0.284,
+    "share_negative": 0.025,
+    "max_abs_rate_pct": 0.5
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 8,
+     "avg_R": -0.684,
+     "sum_R": -5.47,
+     "win_pct": 12.5,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 7,
+     "avg_R": -0.81,
+     "sum_R": -5.67,
+     "win_pct": 0.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 8,
+     "avg_R": -0.656,
+     "sum_R": -5.25,
+     "win_pct": 12.5,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     5,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -1.171,
+     "mean_R": -0.1464
+    },
+    "vs_long_series": {
+     "long_series": "NATGAS",
+     "common_weekdays_after_warmup": 0
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-06-13",
+      "t_exit": "2026-07-10",
+      "R": -1.019,
+      "reason": "stop",
+      "stop_pct": 6.63
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-07-11",
+      "t_exit": "2026-07-20",
+      "R": -0.455,
+      "reason": "exit_signal",
+      "stop_pct": 5.84
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-07-27",
+      "t_exit": "2026-08-27",
+      "R": -1.028,
+      "reason": "stop",
+      "stop_pct": 4.72
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-08-28",
+      "t_exit": "2026-09-02",
+      "R": -1.035,
+      "reason": "stop",
+      "stop_pct": 3.81
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-09-03",
+      "t_exit": "2026-09-20",
+      "R": -0.442,
+      "reason": "exit_signal",
+      "stop_pct": 3.97
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-23",
+      "t_exit": "2026-09-29",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.61
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-07",
+      "t_exit": "2026-10-29",
+      "R": -1.023,
+      "reason": "stop",
+      "stop_pct": 5.42
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-10",
+      "t_exit": "2026-12-06",
+      "R": 0.561,
+      "reason": "end",
+      "stop_pct": 6.85
+     }
+    ]
+   }
+  },
+  "SPYUSDT": {
+   "class": "index",
+   "group": "prereg",
+   "long_series": "SP500",
+   "first_bar": "2026-04-06",
+   "last_bar": "2026-12-06",
+   "bars": 245,
+   "kline_files": 14,
+   "funding_files": 8,
+   "weekend": {
+    "bars": 245,
+    "weekend_bars": 70,
+    "weekend_share_of_quote_volume": 0.12,
+    "median_abs_logret_weekday_pct": 0.495,
+    "median_abs_logret_weekend_pct": 0.164,
+    "median_abs_monday_open_gap_pct": 0.001
+   },
+   "funding": {
+    "n": 739,
+    "first": "2026-04-03 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.00237,
+    "annualised_sum_pct": -2.65,
+    "share_positive": 0.185,
+    "share_negative": 0.073,
+    "max_abs_rate_pct": 0.3941
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 8,
+     "avg_R": -0.546,
+     "sum_R": -4.37,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": -0.803,
+     "sum_R": -4.01,
+     "win_pct": 0.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 8,
+     "avg_R": -0.492,
+     "sum_R": -3.93,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     5,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.113,
+     "mean_R": -0.0141
+    },
+    "vs_long_series": {
+     "long_series": "SP500",
+     "common_weekdays_after_warmup": 108,
+     "from": "2026-07-02",
+     "to": "2026-12-03",
+     "share_days_same_state": 0.694,
+     "share_days_opposite_side": 0.0,
+     "days_long_short_flat_perp": [
+      56,
+      8,
+      44
+     ],
+     "days_long_short_flat_longseries": [
+      84,
+      9,
+      15
+     ],
+     "corr_z": 0.65,
+     "entries_perp": [
+      "2026-09-02",
+      "2026-09-18",
+      "2026-11-06",
+      "2026-11-20"
+     ],
+     "entries_longseries": [
+      "2026-08-03",
+      "2026-09-21",
+      "2026-11-19"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-06-18",
+      "t_exit": "2026-06-26",
+      "R": -1.046,
+      "reason": "stop",
+      "stop_pct": 2.38
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-06-27",
+      "t_exit": "2026-07-25",
+      "R": 0.406,
+      "reason": "exit_signal",
+      "stop_pct": 2.26
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-15",
+      "t_exit": "2026-09-01",
+      "R": -1.056,
+      "reason": "stop",
+      "stop_pct": 1.93
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-02",
+      "t_exit": "2026-09-16",
+      "R": -1.07,
+      "reason": "stop",
+      "stop_pct": 1.55
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-18",
+      "t_exit": "2026-10-16",
+      "R": 0.771,
+      "reason": "exit_signal",
+      "stop_pct": 1.3
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.039,
+      "reason": "stop",
+      "stop_pct": 2.83
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-20",
+      "t_exit": "2026-12-02",
+      "R": -1.032,
+      "reason": "stop",
+      "stop_pct": 3.45
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-12-06",
+      "t_exit": "2026-12-06",
+      "R": -0.299,
+      "reason": "end",
+      "stop_pct": 3.14
+     }
+    ]
+   }
+  },
+  "QQQUSDT": {
+   "class": "index",
+   "group": "prereg",
+   "long_series": "NASDAQ100",
+   "first_bar": "2026-04-06",
+   "last_bar": "2026-12-06",
+   "bars": 245,
+   "kline_files": 14,
+   "funding_files": 8,
+   "weekend": {
+    "bars": 245,
+    "weekend_bars": 70,
+    "weekend_share_of_quote_volume": 0.087,
+    "median_abs_logret_weekday_pct": 0.859,
+    "median_abs_logret_weekend_pct": 0.194,
+    "median_abs_monday_open_gap_pct": 0.001
+   },
+   "funding": {
+    "n": 739,
+    "first": "2026-04-03 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00205,
+    "annualised_sum_pct": 2.29,
+    "share_positive": 0.311,
+    "share_negative": 0.046,
+    "max_abs_rate_pct": 0.5068
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 7,
+     "avg_R": -0.754,
+     "sum_R": -5.28,
+     "win_pct": 14.3,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": -0.517,
+     "sum_R": -2.58,
+     "win_pct": 40.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 7,
+     "avg_R": -0.719,
+     "sum_R": -5.03,
+     "win_pct": 14.3,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     4
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.12,
+     "mean_R": -0.0171
+    },
+    "vs_long_series": {
+     "long_series": "NASDAQ100",
+     "common_weekdays_after_warmup": 109,
+     "from": "2026-07-02",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.633,
+     "share_days_opposite_side": 0.0,
+     "days_long_short_flat_perp": [
+      24,
+      15,
+      70
+     ],
+     "days_long_short_flat_longseries": [
+      46,
+      15,
+      48
+     ],
+     "corr_z": 0.528,
+     "entries_perp": [
+      "2026-07-09",
+      "2026-07-30",
+      "2026-09-11",
+      "2026-09-24",
+      "2026-11-06",
+      "2026-11-17"
+     ],
+     "entries_longseries": [
+      "2026-07-24",
+      "2026-09-15",
+      "2026-09-23",
+      "2026-10-06",
+      "2026-11-18"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-06-18",
+      "t_exit": "2026-07-08",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.0
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-07-09",
+      "t_exit": "2026-07-19",
+      "R": -0.701,
+      "reason": "exit_signal",
+      "stop_pct": 3.87
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-07-30",
+      "t_exit": "2026-07-30",
+      "R": -1.035,
+      "reason": "stop",
+      "stop_pct": 3.18
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-09-11",
+      "t_exit": "2026-09-13",
+      "R": -0.552,
+      "reason": "exit_signal",
+      "stop_pct": 2.04
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-24",
+      "t_exit": "2026-10-14",
+      "R": -1.049,
+      "reason": "stop",
+      "stop_pct": 2.21
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.026,
+      "reason": "stop",
+      "stop_pct": 4.29
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-17",
+      "t_exit": "2026-12-06",
+      "R": 0.112,
+      "reason": "end",
+      "stop_pct": 5.11
+     }
+    ]
+   }
+  },
+  "EWJUSDT": {
+   "class": "index",
+   "group": "prereg",
+   "long_series": "NIKKEI225",
+   "first_bar": "2026-03-19",
+   "last_bar": "2026-12-06",
+   "bars": 263,
+   "kline_files": 15,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 263,
+    "weekend_bars": 76,
+    "weekend_share_of_quote_volume": 0.133,
+    "median_abs_logret_weekday_pct": 0.822,
+    "median_abs_logret_weekend_pct": 0.288,
+    "median_abs_monday_open_gap_pct": 0.021
+   },
+   "funding": {
+    "n": 776,
+    "first": "2026-03-17 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.00489,
+    "annualised_sum_pct": -5.36,
+    "share_positive": 0.126,
+    "share_negative": 0.09,
+    "max_abs_rate_pct": 0.8989
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 9,
+     "avg_R": -0.442,
+     "sum_R": -3.98,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 6,
+     "avg_R": -0.399,
+     "sum_R": -2.39,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 9,
+     "avg_R": -0.401,
+     "sum_R": -3.61,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     8,
+     1
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.209,
+     "mean_R": -0.0233
+    },
+    "vs_long_series": {
+     "long_series": "NIKKEI225",
+     "common_weekdays_after_warmup": 117,
+     "from": "2026-06-15",
+     "to": "2026-12-04",
+     "share_days_same_state": 0.581,
+     "share_days_opposite_side": 0.026,
+     "days_long_short_flat_perp": [
+      55,
+      28,
+      34
+     ],
+     "days_long_short_flat_longseries": [
+      53,
+      38,
+      26
+     ],
+     "corr_z": 0.515,
+     "entries_perp": [
+      "2026-08-13",
+      "2026-09-04",
+      "2026-09-18"
+     ],
+     "entries_longseries": [
+      "2026-07-09",
+      "2026-08-03",
+      "2026-09-16",
+      "2026-10-14"
+     ]
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-05-31",
+      "t_exit": "2026-06-06",
+      "R": -1.033,
+      "reason": "stop",
+      "stop_pct": 3.27
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-06-07",
+      "t_exit": "2026-07-18",
+      "R": 0.769,
+      "reason": "exit_signal",
+      "stop_pct": 3.44
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-13",
+      "t_exit": "2026-08-19",
+      "R": -1.034,
+      "reason": "stop",
+      "stop_pct": 3.15
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-08-22",
+      "t_exit": "2026-08-30",
+      "R": 0.246,
+      "reason": "exit_signal",
+      "stop_pct": 3.01
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-04",
+      "t_exit": "2026-09-11",
+      "R": -1.041,
+      "reason": "stop",
+      "stop_pct": 2.63
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-12",
+      "t_exit": "2026-09-17",
+      "R": -1.042,
+      "reason": "stop",
+      "stop_pct": 2.6
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-18",
+      "t_exit": "2026-09-24",
+      "R": -1.049,
+      "reason": "stop",
+      "stop_pct": 2.22
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-26",
+      "t_exit": "2026-10-15",
+      "R": -1.039,
+      "reason": "stop",
+      "stop_pct": 2.79
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-25",
+      "t_exit": "2026-12-06",
+      "R": 1.243,
+      "reason": "end",
+      "stop_pct": 2.42
+     }
+    ]
+   }
+  },
+  "IWMUSDT": {
+   "class": "index",
+   "group": "added_index_etf",
+   "long_series": null,
+   "first_bar": "2026-06-08",
+   "last_bar": "2026-12-06",
+   "bars": 182,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 182,
+    "weekend_bars": 52,
+    "weekend_share_of_quote_volume": 0.149,
+    "median_abs_logret_weekday_pct": 0.647,
+    "median_abs_logret_weekend_pct": 0.178,
+    "median_abs_monday_open_gap_pct": 0.017
+   },
+   "funding": {
+    "n": 527,
+    "first": "2026-06-08 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00021,
+    "annualised_sum_pct": 0.23,
+    "share_positive": 0.03,
+    "share_negative": 0.009,
+    "max_abs_rate_pct": 0.0334
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 3,
+     "avg_R": -0.105,
+     "sum_R": -0.31,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 3,
+     "avg_R": 0.243,
+     "sum_R": 0.73,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 3,
+     "avg_R": -0.059,
+     "sum_R": -0.18,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     1,
+     2
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.08,
+     "mean_R": 0.0268
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-08-20",
+      "t_exit": "2026-08-31",
+      "R": -1.044,
+      "reason": "stop",
+      "stop_pct": 2.45
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-09-11",
+      "t_exit": "2026-11-10",
+      "R": 0.772,
+      "reason": "exit_signal",
+      "stop_pct": 1.97
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-14",
+      "t_exit": "2026-12-06",
+      "R": -0.041,
+      "reason": "end",
+      "stop_pct": 3.8
+     }
+    ]
+   }
+  },
+  "EWTUSDT": {
+   "class": "index",
+   "group": "added_index_etf",
+   "long_series": null,
+   "first_bar": "2026-06-01",
+   "last_bar": "2026-12-06",
+   "bars": 189,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 189,
+    "weekend_bars": 54,
+    "weekend_share_of_quote_volume": 0.098,
+    "median_abs_logret_weekday_pct": 1.657,
+    "median_abs_logret_weekend_pct": 0.481,
+    "median_abs_monday_open_gap_pct": 0.029
+   },
+   "funding": {
+    "n": 548,
+    "first": "2026-06-01 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00017,
+    "annualised_sum_pct": 0.18,
+    "share_positive": 0.089,
+    "share_negative": 0.086,
+    "max_abs_rate_pct": 0.6923
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 5,
+     "avg_R": -0.517,
+     "sum_R": -2.59,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": -1.016,
+     "sum_R": -5.08,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 5,
+     "avg_R": -0.496,
+     "sum_R": -2.48,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     3,
+     2
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.035,
+     "mean_R": 0.0071
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-08-17",
+      "t_exit": "2026-08-26",
+      "R": -0.434,
+      "reason": "exit_signal",
+      "stop_pct": 5.82
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-07",
+      "t_exit": "2026-09-14",
+      "R": -1.028,
+      "reason": "stop",
+      "stop_pct": 3.88
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-18",
+      "t_exit": "2026-10-16",
+      "R": -1.03,
+      "reason": "stop",
+      "stop_pct": 3.59
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.016,
+      "reason": "stop",
+      "stop_pct": 7.18
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-16",
+      "t_exit": "2026-12-06",
+      "R": 0.92,
+      "reason": "end",
+      "stop_pct": 8.48
+     }
+    ]
+   }
+  },
+  "EWYUSDT": {
+   "class": "index",
+   "group": "added_index_etf",
+   "long_series": null,
+   "first_bar": "2026-03-16",
+   "last_bar": "2026-12-06",
+   "bars": 266,
+   "kline_files": 15,
+   "funding_files": 9,
+   "weekend": {
+    "bars": 266,
+    "weekend_bars": 76,
+    "weekend_share_of_quote_volume": 0.061,
+    "median_abs_logret_weekday_pct": 2.358,
+    "median_abs_logret_weekend_pct": 0.408,
+    "median_abs_monday_open_gap_pct": 0.005
+   },
+   "funding": {
+    "n": 788,
+    "first": "2026-03-13 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.0006,
+    "annualised_sum_pct": 0.66,
+    "share_positive": 0.286,
+    "share_negative": 0.113,
+    "max_abs_rate_pct": 1.1545
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 9,
+     "avg_R": -0.717,
+     "sum_R": -6.45,
+     "win_pct": 11.1,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 7,
+     "avg_R": -0.85,
+     "sum_R": -5.95,
+     "win_pct": 14.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 9,
+     "avg_R": -0.702,
+     "sum_R": -6.32,
+     "win_pct": 11.1,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     4,
+     5
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.096,
+     "mean_R": 0.0107
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-05-28",
+      "t_exit": "2026-06-05",
+      "R": -1.01,
+      "reason": "stop",
+      "stop_pct": 10.0
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-06-06",
+      "t_exit": "2026-07-17",
+      "R": -0.715,
+      "reason": "exit_signal",
+      "stop_pct": 11.5
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-07-20",
+      "t_exit": "2026-08-13",
+      "R": -1.011,
+      "reason": "stop",
+      "stop_pct": 10.26
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-08-29",
+      "t_exit": "2026-09-12",
+      "R": -0.572,
+      "reason": "exit_signal",
+      "stop_pct": 9.15
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-24",
+      "t_exit": "2026-10-08",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 5.98
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-09",
+      "t_exit": "2026-10-13",
+      "R": -1.019,
+      "reason": "stop",
+      "stop_pct": 5.7
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-17",
+      "t_exit": "2026-10-19",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 6.23
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-23",
+      "t_exit": "2026-10-27",
+      "R": -1.018,
+      "reason": "stop",
+      "stop_pct": 6.26
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-28",
+      "t_exit": "2026-12-06",
+      "R": 0.929,
+      "reason": "end",
+      "stop_pct": 6.35
+     }
+    ]
+   }
+  },
+  "EWZUSDT": {
+   "class": "index",
+   "group": "added_index_etf",
+   "long_series": null,
+   "first_bar": "2026-06-10",
+   "last_bar": "2026-12-06",
+   "bars": 180,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 180,
+    "weekend_bars": 52,
+    "weekend_share_of_quote_volume": 0.23,
+    "median_abs_logret_weekday_pct": 1.092,
+    "median_abs_logret_weekend_pct": 0.565,
+    "median_abs_monday_open_gap_pct": 0.03
+   },
+   "funding": {
+    "n": 521,
+    "first": "2026-06-10 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00115,
+    "annualised_sum_pct": 1.27,
+    "share_positive": 0.111,
+    "share_negative": 0.029,
+    "max_abs_rate_pct": 1.5219
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 2,
+     "avg_R": -0.446,
+     "sum_R": -0.89,
+     "win_pct": 50.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 2,
+     "avg_R": -0.591,
+     "sum_R": -1.18,
+     "win_pct": 50.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 2,
+     "avg_R": -0.423,
+     "sum_R": -0.85,
+     "win_pct": 50.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     1,
+     1
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.568,
+     "mean_R": -0.2838
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-08-30",
+      "t_exit": "2026-10-26",
+      "R": -1.036,
+      "reason": "stop",
+      "stop_pct": 3.03
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-15",
+      "t_exit": "2026-12-06",
+      "R": 0.143,
+      "reason": "end",
+      "stop_pct": 11.15
+     }
+    ]
+   }
+  },
+  "EWZSUSDT": {
+   "class": "index",
+   "group": "added_index_etf",
+   "long_series": null,
+   "first_bar": "2026-10-29",
+   "last_bar": "2026-12-06",
+   "bars": 39,
+   "kline_files": 8,
+   "funding_files": 2,
+   "weekend": {
+    "bars": 39,
+    "weekend_bars": 12,
+    "weekend_share_of_quote_volume": 0.31,
+    "median_abs_logret_weekday_pct": 2.178,
+    "median_abs_logret_weekend_pct": 0.329,
+    "median_abs_monday_open_gap_pct": 0.04
+   },
+   "funding": {
+    "n": 97,
+    "first": "2026-10-29 16:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.06668,
+    "annualised_sum_pct": -73.78,
+    "share_positive": 0.113,
+    "share_negative": 0.289,
+    "max_abs_rate_pct": 1.072
+   },
+   "rule": {}
+  },
+  "USDBRLUSDT": {
+   "class": "fx",
+   "group": "added_fx",
+   "long_series": null,
+   "first_bar": "2026-09-21",
+   "last_bar": "2026-12-06",
+   "bars": 77,
+   "kline_files": 9,
+   "funding_files": 3,
+   "weekend": {
+    "bars": 77,
+    "weekend_bars": 22,
+    "weekend_share_of_quote_volume": 0.149,
+    "median_abs_logret_weekday_pct": 0.588,
+    "median_abs_logret_weekend_pct": 0.278,
+    "median_abs_monday_open_gap_pct": 0.001
+   },
+   "funding": {
+    "n": 220,
+    "first": "2026-09-18 16:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00898,
+    "annualised_sum_pct": 9.88,
+    "share_positive": 0.164,
+    "share_negative": 0.173,
+    "max_abs_rate_pct": 0.375
+   },
+   "rule": {}
+  },
+  "TBTUSDT": {
+   "class": "bond",
+   "group": "added_bond_etf_leveraged",
+   "long_series": null,
+   "first_bar": "2026-07-27",
+   "last_bar": "2026-12-06",
+   "bars": 133,
+   "kline_files": 11,
+   "funding_files": 5,
+   "weekend": {
+    "bars": 133,
+    "weekend_bars": 38,
+    "weekend_share_of_quote_volume": 0.131,
+    "median_abs_logret_weekday_pct": 0.84,
+    "median_abs_logret_weekend_pct": 0.241,
+    "median_abs_monday_open_gap_pct": 0.039
+   },
+   "funding": {
+    "n": 379,
+    "first": "2026-07-27 16:00:00+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.02418,
+    "annualised_sum_pct": -26.55,
+    "share_positive": 0.135,
+    "share_negative": 0.296,
+    "max_abs_rate_pct": 1.1067
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 5,
+     "avg_R": -1.036,
+     "sum_R": -5.18,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "close_only_realistic": {
+     "n": 4,
+     "avg_R": -1.279,
+     "sum_R": -5.11,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "ohlc_zero": {
+     "n": 5,
+     "avg_R": -1.0,
+     "sum_R": -5.0,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "long_short_n": [
+     4,
+     1
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.385,
+     "mean_R": -0.077
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-10-08",
+      "t_exit": "2026-10-09",
+      "R": -1.041,
+      "reason": "stop",
+      "stop_pct": 2.62
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-10",
+      "t_exit": "2026-10-15",
+      "R": -1.037,
+      "reason": "stop",
+      "stop_pct": 2.92
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-16",
+      "t_exit": "2026-10-22",
+      "R": -1.034,
+      "reason": "stop",
+      "stop_pct": 3.15
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-15",
+      "t_exit": "2026-11-20",
+      "R": -1.032,
+      "reason": "stop",
+      "stop_pct": 3.38
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-27",
+      "t_exit": "2026-11-27",
+      "R": -1.036,
+      "reason": "stop",
+      "stop_pct": 3.12
+     }
+    ]
+   }
+  },
+  "TMFUSDT": {
+   "class": "bond",
+   "group": "added_bond_etf_leveraged",
+   "long_series": null,
+   "first_bar": "2026-07-27",
+   "last_bar": "2026-12-06",
+   "bars": 133,
+   "kline_files": 11,
+   "funding_files": 5,
+   "weekend": {
+    "bars": 133,
+    "weekend_bars": 38,
+    "weekend_share_of_quote_volume": 0.071,
+    "median_abs_logret_weekday_pct": 1.06,
+    "median_abs_logret_weekend_pct": 0.255,
+    "median_abs_monday_open_gap_pct": 0.016
+   },
+   "funding": {
+    "n": 379,
+    "first": "2026-07-27 16:00:00+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.00031,
+    "annualised_sum_pct": -0.34,
+    "share_positive": 0.095,
+    "share_negative": 0.103,
+    "max_abs_rate_pct": 0.2669
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 4,
+     "avg_R": -0.885,
+     "sum_R": -3.54,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "close_only_realistic": {
+     "n": 4,
+     "avg_R": -1.346,
+     "sum_R": -5.38,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "ohlc_zero": {
+     "n": 4,
+     "avg_R": -0.86,
+     "sum_R": -3.44,
+     "win_pct": 0.0,
+     "open_at_end": 0
+    },
+    "long_short_n": [
+     0,
+     4
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": -0.146,
+     "mean_R": -0.0364
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-10-08",
+      "t_exit": "2026-10-11",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.2
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-12",
+      "t_exit": "2026-10-15",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.24
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-16",
+      "t_exit": "2026-10-22",
+      "R": -1.022,
+      "reason": "stop",
+      "stop_pct": 5.06
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-11",
+      "t_exit": "2026-11-24",
+      "R": -0.466,
+      "reason": "exit_signal",
+      "stop_pct": 4.46
+     }
+    ]
+   }
+  },
+  "GDXUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-08-17",
+   "last_bar": "2026-12-06",
+   "bars": 112,
+   "kline_files": 10,
+   "funding_files": 4,
+   "weekend": {
+    "bars": 112,
+    "weekend_bars": 32,
+    "weekend_share_of_quote_volume": 0.061,
+    "median_abs_logret_weekday_pct": 2.028,
+    "median_abs_logret_weekend_pct": 0.256,
+    "median_abs_monday_open_gap_pct": 0.022
+   },
+   "funding": {
+    "n": 317,
+    "first": "2026-08-17 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00178,
+    "annualised_sum_pct": 1.96,
+    "share_positive": 0.076,
+    "share_negative": 0.022,
+    "max_abs_rate_pct": 0.1789
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 3,
+     "avg_R": -0.515,
+     "sum_R": -1.55,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 2,
+     "avg_R": -0.754,
+     "sum_R": -1.51,
+     "win_pct": 50.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 3,
+     "avg_R": -0.497,
+     "sum_R": -1.49,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     0,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.008,
+     "mean_R": 0.0027
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-10-29",
+      "t_exit": "2026-11-05",
+      "R": -1.023,
+      "reason": "stop",
+      "stop_pct": 4.91
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.016,
+      "reason": "stop",
+      "stop_pct": 6.99
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-11",
+      "t_exit": "2026-12-06",
+      "R": 0.493,
+      "reason": "end",
+      "stop_pct": 7.56
+     }
+    ]
+   }
+  },
+  "SMHUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-07-29",
+   "last_bar": "2026-12-06",
+   "bars": 131,
+   "kline_files": 11,
+   "funding_files": 5,
+   "weekend": {
+    "bars": 131,
+    "weekend_bars": 38,
+    "weekend_share_of_quote_volume": 0.141,
+    "median_abs_logret_weekday_pct": 1.873,
+    "median_abs_logret_weekend_pct": 0.385,
+    "median_abs_monday_open_gap_pct": 0.011
+   },
+   "funding": {
+    "n": 374,
+    "first": "2026-07-29 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00179,
+    "annualised_sum_pct": 1.96,
+    "share_positive": 0.104,
+    "share_negative": 0.005,
+    "max_abs_rate_pct": 0.0636
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 5,
+     "avg_R": -0.666,
+     "sum_R": -3.33,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 4,
+     "avg_R": -0.958,
+     "sum_R": -3.83,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 5,
+     "avg_R": -0.645,
+     "sum_R": -3.22,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     2,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.058,
+     "mean_R": 0.0117
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-10-10",
+      "t_exit": "2026-10-13",
+      "R": -1.026,
+      "reason": "stop",
+      "stop_pct": 4.13
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-14",
+      "t_exit": "2026-10-14",
+      "R": -1.027,
+      "reason": "stop",
+      "stop_pct": 4.01
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-23",
+      "t_exit": "2026-10-27",
+      "R": -1.023,
+      "reason": "stop",
+      "stop_pct": 4.88
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.015,
+      "reason": "stop",
+      "stop_pct": 7.8
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-15",
+      "t_exit": "2026-12-06",
+      "R": 0.762,
+      "reason": "end",
+      "stop_pct": 8.99
+     }
+    ]
+   }
+  },
+  "SOXXUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-11-18",
+   "last_bar": "2026-12-06",
+   "bars": 19,
+   "kline_files": 7,
+   "funding_files": 1,
+   "weekend": {
+    "bars": 19,
+    "weekend_bars": 6,
+    "weekend_share_of_quote_volume": 0.114,
+    "median_abs_logret_weekday_pct": 3.794,
+    "median_abs_logret_weekend_pct": 1.374,
+    "median_abs_monday_open_gap_pct": 0.081
+   },
+   "funding": {
+    "n": 38,
+    "first": "2026-11-18 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.01007,
+    "annualised_sum_pct": 11.32,
+    "share_positive": 0.395,
+    "share_negative": 0.0,
+    "max_abs_rate_pct": 0.1471
+   },
+   "rule": {}
+  },
+  "SOXLUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-05-15",
+   "last_bar": "2026-12-06",
+   "bars": 206,
+   "kline_files": 13,
+   "funding_files": 7,
+   "weekend": {
+    "bars": 206,
+    "weekend_bars": 60,
+    "weekend_share_of_quote_volume": 0.041,
+    "median_abs_logret_weekday_pct": 7.325,
+    "median_abs_logret_weekend_pct": 1.759,
+    "median_abs_monday_open_gap_pct": 0.004
+   },
+   "funding": {
+    "n": 601,
+    "first": "2026-05-14 16:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.0138,
+    "annualised_sum_pct": 15.14,
+    "share_positive": 0.401,
+    "share_negative": 0.103,
+    "max_abs_rate_pct": 0.4666
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 6,
+     "avg_R": -0.269,
+     "sum_R": -1.62,
+     "win_pct": 16.7,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 3,
+     "avg_R": -0.608,
+     "sum_R": -1.82,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 6,
+     "avg_R": -0.264,
+     "sum_R": -1.58,
+     "win_pct": 16.7,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     2,
+     4
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.139,
+     "mean_R": 0.0231
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-07-30",
+      "t_exit": "2026-07-30",
+      "R": -1.005,
+      "reason": "stop",
+      "stop_pct": 27.93
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-08-04",
+      "t_exit": "2026-08-17",
+      "R": -1.004,
+      "reason": "stop",
+      "stop_pct": 29.44
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-08-20",
+      "t_exit": "2026-09-27",
+      "R": -0.81,
+      "reason": "exit_signal",
+      "stop_pct": 27.25
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-08",
+      "t_exit": "2026-10-08",
+      "R": -1.007,
+      "reason": "stop",
+      "stop_pct": 13.96
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-10-10",
+      "t_exit": "2026-10-13",
+      "R": -1.007,
+      "reason": "stop",
+      "stop_pct": 15.24
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-17",
+      "t_exit": "2026-12-06",
+      "R": 3.216,
+      "reason": "end",
+      "stop_pct": 18.01
+     }
+    ]
+   }
+  },
+  "TQQQUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-06-29",
+   "last_bar": "2026-12-06",
+   "bars": 161,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 161,
+    "weekend_bars": 46,
+    "weekend_share_of_quote_volume": 0.065,
+    "median_abs_logret_weekday_pct": 2.389,
+    "median_abs_logret_weekend_pct": 0.69,
+    "median_abs_monday_open_gap_pct": 0.012
+   },
+   "funding": {
+    "n": 478,
+    "first": "2026-06-24 16:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": 0.00448,
+    "annualised_sum_pct": 4.92,
+    "share_positive": 0.249,
+    "share_negative": 0.065,
+    "max_abs_rate_pct": 0.3625
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 4,
+     "avg_R": -0.187,
+     "sum_R": -0.75,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 3,
+     "avg_R": 0.223,
+     "sum_R": 0.67,
+     "win_pct": 33.3,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 4,
+     "avg_R": -0.171,
+     "sum_R": -0.68,
+     "win_pct": 25.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     1,
+     3
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.081,
+     "mean_R": 0.0203
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-09-11",
+      "t_exit": "2026-09-18",
+      "R": -1.019,
+      "reason": "stop",
+      "stop_pct": 6.01
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-27",
+      "t_exit": "2026-10-14",
+      "R": -1.016,
+      "reason": "stop",
+      "stop_pct": 6.46
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-25",
+      "t_exit": "2026-10-27",
+      "R": -1.015,
+      "reason": "stop",
+      "stop_pct": 7.72
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-31",
+      "t_exit": "2026-12-06",
+      "R": 2.303,
+      "reason": "end",
+      "stop_pct": 8.71
+     }
+    ]
+   }
+  },
+  "SQQQUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-06-29",
+   "last_bar": "2026-12-06",
+   "bars": 161,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 161,
+    "weekend_bars": 46,
+    "weekend_share_of_quote_volume": 0.084,
+    "median_abs_logret_weekday_pct": 2.494,
+    "median_abs_logret_weekend_pct": 0.795,
+    "median_abs_monday_open_gap_pct": 0.022
+   },
+   "funding": {
+    "n": 478,
+    "first": "2026-06-24 16:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.00095,
+    "annualised_sum_pct": -1.05,
+    "share_positive": 0.119,
+    "share_negative": 0.061,
+    "max_abs_rate_pct": 0.3665
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 5,
+     "avg_R": -0.753,
+     "sum_R": -3.76,
+     "win_pct": 0.0,
+     "open_at_end": 1
+    },
+    "close_only_realistic": {
+     "n": 5,
+     "avg_R": -0.652,
+     "sum_R": -3.26,
+     "win_pct": 20.0,
+     "open_at_end": 1
+    },
+    "ohlc_zero": {
+     "n": 5,
+     "avg_R": -0.741,
+     "sum_R": -3.71,
+     "win_pct": 0.0,
+     "open_at_end": 1
+    },
+    "long_short_n": [
+     4,
+     1
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.047,
+     "mean_R": 0.0093
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-09-11",
+      "t_exit": "2026-09-13",
+      "R": -0.507,
+      "reason": "exit_signal",
+      "stop_pct": 6.08
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-09-23",
+      "t_exit": "2026-10-14",
+      "R": -1.016,
+      "reason": "stop",
+      "stop_pct": 7.04
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-06",
+      "t_exit": "2026-11-09",
+      "R": -1.008,
+      "reason": "stop",
+      "stop_pct": 12.1
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-20",
+      "t_exit": "2026-12-01",
+      "R": -1.007,
+      "reason": "stop",
+      "stop_pct": 15.21
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-12-05",
+      "t_exit": "2026-12-06",
+      "R": -0.225,
+      "reason": "end",
+      "stop_pct": 18.08
+     }
+    ]
+   }
+  },
+  "XLEUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-06-10",
+   "last_bar": "2026-12-06",
+   "bars": 180,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 180,
+    "weekend_bars": 52,
+    "weekend_share_of_quote_volume": 0.224,
+    "median_abs_logret_weekday_pct": 0.9,
+    "median_abs_logret_weekend_pct": 0.556,
+    "median_abs_monday_open_gap_pct": 0.017
+   },
+   "funding": {
+    "n": 535,
+    "first": "2026-06-10 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.00037,
+    "annualised_sum_pct": -0.42,
+    "share_positive": 0.082,
+    "share_negative": 0.009,
+    "max_abs_rate_pct": 0.7239
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 3,
+     "avg_R": -0.637,
+     "sum_R": -1.91,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "close_only_realistic": {
+     "n": 3,
+     "avg_R": -0.957,
+     "sum_R": -2.87,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "ohlc_zero": {
+     "n": 3,
+     "avg_R": -0.607,
+     "sum_R": -1.82,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "long_short_n": [
+     2,
+     1
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.02,
+     "mean_R": 0.0066
+    },
+    "trades": [
+     {
+      "dir": 1,
+      "t_entry": "2026-08-22",
+      "t_exit": "2026-09-29",
+      "R": -1.031,
+      "reason": "stop",
+      "stop_pct": 3.48
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-09-30",
+      "t_exit": "2026-11-07",
+      "R": 0.144,
+      "reason": "exit_signal",
+      "stop_pct": 3.44
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-11-21",
+      "t_exit": "2026-12-01",
+      "R": -1.026,
+      "reason": "stop",
+      "stop_pct": 4.38
+     }
+    ]
+   }
+  },
+  "UVXYUSDT": {
+   "class": "index",
+   "group": "added_sector_or_leveraged",
+   "long_series": null,
+   "first_bar": "2026-06-11",
+   "last_bar": "2026-12-06",
+   "bars": 179,
+   "kline_files": 12,
+   "funding_files": 6,
+   "weekend": {
+    "bars": 179,
+    "weekend_bars": 52,
+    "weekend_share_of_quote_volume": 0.072,
+    "median_abs_logret_weekday_pct": 2.546,
+    "median_abs_logret_weekend_pct": 0.785,
+    "median_abs_monday_open_gap_pct": 0.042
+   },
+   "funding": {
+    "n": 518,
+    "first": "2026-06-11 08:00:00.001000+00:00",
+    "last": "2026-11-30 16:00:00+00:00",
+    "interval_hours_mode": 8.0,
+    "mean_rate_per_settlement_pct": -0.01173,
+    "annualised_sum_pct": -12.87,
+    "share_positive": 0.141,
+    "share_negative": 0.141,
+    "max_abs_rate_pct": 0.7592
+   },
+   "rule": {
+    "ohlc_realistic": {
+     "n": 3,
+     "avg_R": -0.203,
+     "sum_R": -0.61,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "close_only_realistic": {
+     "n": 3,
+     "avg_R": -1.519,
+     "sum_R": -4.56,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "ohlc_zero": {
+     "n": 3,
+     "avg_R": -0.192,
+     "sum_R": -0.58,
+     "win_pct": 33.3,
+     "open_at_end": 0
+    },
+    "long_short_n": [
+     1,
+     2
+    ],
+    "funding_R_paid_by_trades": {
+     "sum_R": 0.108,
+     "mean_R": 0.0359
+    },
+    "trades": [
+     {
+      "dir": -1,
+      "t_entry": "2026-08-23",
+      "t_exit": "2026-10-22",
+      "R": 1.407,
+      "reason": "exit_signal",
+      "stop_pct": 7.49
+     },
+     {
+      "dir": -1,
+      "t_entry": "2026-10-23",
+      "t_exit": "2026-10-30",
+      "R": -1.013,
+      "reason": "stop",
+      "stop_pct": 8.74
+     },
+     {
+      "dir": 1,
+      "t_entry": "2026-11-21",
+      "t_exit": "2026-11-30",
+      "R": -1.004,
+      "reason": "stop",
+      "stop_pct": 26.51
+     }
+    ]
+   }
+  }
+ },
+ "PAXG_spot": {
+  "first_bar": "2020-08-28",
+  "last_bar": "2026-12-06",
+  "bars": 2262,
+  "weekend": {
+   "bars": 2262,
+   "weekend_bars": 647,
+   "weekend_share_of_quote_volume": 0.152,
+   "median_abs_logret_weekday_pct": 0.563,
+   "median_abs_logret_weekend_pct": 0.199,
+   "median_abs_monday_open_gap_pct": 0.002
+  },
+  "ohlc_realistic": {
+   "n": 80,
+   "avg_R": 0.21,
+   "sum_R": 16.83,
+   "win_pct": 28.7,
+   "open_at_end": 1
+  },
+  "close_only_realistic": {
+   "n": 69,
+   "avg_R": 0.229,
+   "sum_R": 15.79,
+   "win_pct": 31.9,
+   "open_at_end": 1
+  },
+  "ohlc_zero": {
+   "n": 80,
+   "avg_R": 0.275,
+   "sum_R": 21.98,
+   "win_pct": 28.7,
+   "open_at_end": 1
+  },
+  "gold_long_series_same_period_realistic": {
+   "n": 41,
+   "avg_R": 0.85,
+   "sum_R": 34.84,
+   "win_pct": 41.5,
+   "open_at_end": 1
+  },
+  "vs_long_series": {
+   "long_series": "GOLD",
+   "common_weekdays_after_warmup": 1513,
+   "from": "2020-11-23",
+   "to": "2026-12-04",
+   "share_days_same_state": 0.681,
+   "share_days_opposite_side": 0.037,
+   "days_long_short_flat_perp": [
+    730,
+    417,
+    366
+   ],
+   "days_long_short_flat_longseries": [
+    829,
+    357,
+    327
+   ],
+   "corr_z": 0.79
+  }
+ },
+ "S3_perps": {
+  "rows": [
+   [
+    "XAUUSDT",
+    10,
+    -0.306,
+    8,
+    -0.436
+   ],
+   [
+    "PAXGUSDT",
+    25,
+    -0.007,
+    21,
+    0.002
+   ],
+   [
+    "XAUTUSDT",
+    6,
+    -0.167,
+    5,
+    -0.319
+   ],
+   [
+    "XAGUSDT",
+    13,
+    -0.4,
+    9,
+    -0.339
+   ],
+   [
+    "XPTUSDT",
+    11,
+    -0.371,
+    9,
+    -0.443
+   ],
+   [
+    "XPDUSDT",
+    8,
+    0.344,
+    7,
+    2.208
+   ],
+   [
+    "COPPERUSDT",
+    5,
+    0.686,
+    5,
+    0.034
+   ],
+   [
+    "CLUSDT",
+    7,
+    -0.577,
+    6,
+    -0.561
+   ],
+   [
+    "BZUSDT",
+    7,
+    -0.15,
+    7,
+    -0.636
+   ],
+   [
+    "NATGASUSDT",
+    8,
+    -0.684,
+    7,
+    -0.81
+   ],
+   [
+    "SPYUSDT",
+    8,
+    -0.546,
+    5,
+    -0.803
+   ],
+   [
+    "QQQUSDT",
+    7,
+    -0.754,
+    5,
+    -0.517
+   ],
+   [
+    "EWJUSDT",
+    9,
+    -0.442,
+    6,
+    -0.399
+   ],
+   [
+    "IWMUSDT",
+    3,
+    -0.105,
+    3,
+    0.243
+   ],
+   [
+    "EWTUSDT",
+    5,
+    -0.517,
+    5,
+    -1.016
+   ],
+   [
+    "EWYUSDT",
+    9,
+    -0.717,
+    7,
+    -0.85
+   ],
+   [
+    "EWZUSDT",
+    2,
+    -0.446,
+    2,
+    -0.591
+   ],
+   [
+    "TBTUSDT",
+    5,
+    -1.036,
+    4,
+    -1.279
+   ],
+   [
+    "TMFUSDT",
+    4,
+    -0.885,
+    4,
+    -1.346
+   ],
+   [
+    "GDXUSDT",
+    3,
+    -0.515,
+    2,
+    -0.754
+   ],
+   [
+    "SMHUSDT",
+    5,
+    -0.666,
+    4,
+    -0.958
+   ],
+   [
+    "SOXLUSDT",
+    6,
+    -0.269,
+    3,
+    -0.608
+   ],
+   [
+    "TQQQUSDT",
+    4,
+    -0.187,
+    3,
+    0.223
+   ],
+   [
+    "SQQQUSDT",
+    5,
+    -0.753,
+    5,
+    -0.652
+   ],
+   [
+    "XLEUSDT",
+    3,
+    -0.637,
+    3,
+    -0.957
+   ],
+   [
+    "UVXYUSDT",
+    3,
+    -0.203,
+    3,
+    -1.519
+   ],
+   [
+    "PAXG_spot",
+    80,
+    0.21,
+    69,
+    0.229
+   ]
+  ],
+  "pooled_ohlc_avg_R": -0.1809,
+  "pooled_close_only_avg_R": -0.1949,
+  "n_ohlc": 261,
+  "n_close_only": 217
+ },
+ "carry_at_observed_funding": {
+  "class_annual_rate_pct": {
+   "bond": -13.44,
+   "energy": 4.43,
+   "fx": 9.88,
+   "gold": 7.45,
+   "index": -3.51,
+   "metal_other": 16.35
+  },
+  "note": "symmetric (long pays, short receives) at the class-mean observed rate; fx has only USDBRLUSDT",
+  "by_class_mean_carry_R": {
+   "bond": -0.1753,
+   "energy": null,
+   "fx": -0.0507,
+   "gold": -0.1511,
+   "index": 0.0787,
+   "metal_other": -0.0682
+  },
+  "pooled_mean_carry_R": -0.0389
+ }
+}

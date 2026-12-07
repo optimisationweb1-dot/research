@@ -93,7 +93,7 @@ elif mode == "fork":          # start a grandchild, note its pid, hang
 class Box(unittest.TestCase):
     """A throw-away trading/ directory (with a space in its path) and a fake clock."""
 
-    SERVER_ENV = "ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\nTICK_KILL_GRACE_S=1\n"
+    SERVER_ENV = "TICK_MIN_FREE_MB=0\nTICK_KILL_GRACE_S=1\n"
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="tick test ")
@@ -297,7 +297,7 @@ class RedTeamTest(Box):
         # server-side, untracked: honoured
         self.write("deploy/jobs.local.conf", "local periodic every=5m -- {py} helper.py mark local.txt\n")
         c = self.ctx(self.T0)
-        self.assertTrue(c.allow_root)
+        self.assertFalse(c.allow_root)                                  # there is no root opt-in any more (rule 11)
         self.assertEqual([j.name for j in c.load_config().jobs], ["good", "local"])
         # a hostile commit force-adds the "git-ignored" files
         self.write("deploy/server.env", "ALLOW_ROOT=1\nAUTO_PULL=1\nTICK_PY=/tmp/evil\nTICK_MIN_FREE_MB=0\n")
@@ -655,7 +655,7 @@ class SchedulerTest(Box):
     def test_the_shipped_grace_period_is_30_seconds_and_every_time_budget_still_fits(self):
         # Box.setUp wrote a server.env with TICK_KILL_GRACE_S=1 for fast tests; here: the shipped config.env alone
         shutil.copy(os.path.join(HERE, "config.env"), os.path.join(self.root, "deploy", "config.env"))
-        self.write("deploy/server.env", "ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\n")
+        self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\n")
         self.conf("a periodic every=5m -- true\n")
         c = self.ctx(utc(2026, 12, 7, 10, 0, 30))
         self.assertEqual(c.env_problems, [])
@@ -686,7 +686,7 @@ class SchedulerTest(Box):
         t0 = utc(2026, 12, 7, 10, 0, 1)
         results = {}
         for label, server_env in (("grace 1 s", self.SERVER_ENV),                                  # TICK_KILL_GRACE_S=1
-                                  ("grace from the shipped config.env", "ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\n")):
+                                  ("grace from the shipped config.env", "TICK_MIN_FREE_MB=0\n")):
             if "shipped" in label:
                 shutil.copy(os.path.join(HERE, "config.env"), os.path.join(self.root, "deploy", "config.env"))
             self.write("deploy/server.env", server_env)
@@ -970,7 +970,10 @@ class SchedulerTest(Box):
         self.assertEqual(log.count("INTERNAL ERROR"), 1)
         self.assertIn("simulated bug", log)
 
-    def test_root_is_refused_unless_server_env_allows_it(self):
+    def test_root_is_always_refused_and_no_text_offers_a_root_option(self):
+        # server prompt v4, rule 11: no "run it as root" option at all. ALLOW_ROOT=1 (honoured in server.env until
+        # this round) is ignored with a warning wherever it is written; the refusal is one line that points to the
+        # runbook, section 0.1, and names neither ALLOW_ROOT nor sudo.
         self.conf("a periodic every=1m -- {py} helper.py mark a.txt\n")
         self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\n")
         ctx = self.ctx(utc(2026, 12, 7, 10, 0, 1))
@@ -980,31 +983,38 @@ class SchedulerTest(Box):
             self.assertEqual(self.run_tick(ctx, utc(2026, 12, 7, 10, i, 1)), [])
         log = self.ticklog()
         self.assertEqual(log.count("NOT STARTING JOBS"), 1)               # explained once, not every minute
-        for needle in ("REFUSING to start jobs as root", "adduser", "ALLOW_ROOT=1", "server.env"):
+        for needle in ("REFUSING to start jobs as root", "rule 11", "deploy/SERVER_RUNBOOK.md, section 0.1"):
             self.assertIn(needle, log)
+        help_text = ctx.root_help()
+        self.assertEqual(len(help_text.splitlines()), 1)
+        for bad in ("ALLOW_ROOT", "sudo", "server.env"):
+            self.assertNotIn(bad, help_text)
         rc, out = self.quiet(tick.cmd_run, ctx, "a")
         self.assertEqual(rc, tick.RC_REFUSED)
-        self.assertIn("adduser", out)
+        self.assertIn("section 0.1", out)
+        self.assertNotIn("ALLOW_ROOT", out)
         self.assertEqual(self.lines("a.txt"), [])
         self.assertIn("NOT STARTING JOBS", tick.render_list(ctx))
-        # the opt-in can not come through git (config.env) ...
-        self.write("deploy/config.env", "ALLOW_ROOT=1\n")
-        ctx.load_env_files()
-        self.assertTrue(ctx.root_refused())
-        self.assertTrue(any("ALLOW_ROOT" in m for _f, _l, m in ctx.env_problems))
-        # ... only from the server-side file
-        self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\nALLOW_ROOT=1\n")
-        ctx.load_env_files()
-        self.assertFalse(ctx.root_refused())
-        self.assertEqual(len(self.run_tick(ctx, utc(2026, 12, 7, 10, 5, 1))), 1)
-        self.wait_idle(ctx, "a")
-        self.assertIn("resolved: blocked", self.ticklog())
-        self.assertEqual(len(self.lines("a.txt")), 1)
+        # ALLOW_ROOT=1 opens nothing, neither through git (config.env) nor in the server-side file
+        for fname, other in (("deploy/config.env", "deploy/server.env"), ("deploy/server.env", "deploy/config.env")):
+            self.write(other, "TICK_MIN_FREE_MB=0\n")
+            self.write(fname, "TICK_MIN_FREE_MB=0\nALLOW_ROOT=1\n")
+            ctx.load_env_files()
+            self.assertTrue(ctx.root_refused(), fname)
+            self.assertFalse(ctx.allow_root, fname)
+            self.assertTrue(any("ALLOW_ROOT is not honoured" in m and "rule 11" in m for _f, _l, m in ctx.env_problems),
+                            fname)
+            self.assertEqual(self.run_tick(ctx, utc(2026, 12, 7, 10, 5, 1)), [], fname)
+        self.assertEqual(self.lines("a.txt"), [])
         # an ordinary user needs no opt-in
         self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\n")
+        self.write("deploy/config.env", "")
         ctx.load_env_files()
         ctx.geteuid = lambda: 1000
         self.assertIsNone(ctx.blocked())
+        self.assertEqual(len(self.run_tick(ctx, utc(2026, 12, 7, 10, 6, 1))), 1)
+        self.wait_idle(ctx, "a")
+        self.assertEqual(len(self.lines("a.txt")), 1)
 
     def test_disk_almost_full_starts_nothing(self):
         self.conf("a periodic every=1m -- {py} helper.py mark a.txt\n")
@@ -1382,7 +1392,7 @@ class InstallTest(unittest.TestCase):
             f.write("hello periodic every=1m -- {py} -c \"print('hello from cron')\"\n"
                     "keeper daemon -- {py} -c \"import time; print('keeper up', flush=True); time.sleep(600)\"\n")
         with open(os.path.join(self.trading, "deploy", "server.env"), "w") as f:
-            f.write("ALLOW_ROOT=1\nTICK_MIN_FREE_MB=0\nTICK_KILL_GRACE_S=1\n")
+            f.write("TICK_MIN_FREE_MB=0\nTICK_KILL_GRACE_S=1\n")
         with open(os.path.join(self.trading, "live", "__init__.py"), "w"):
             pass
         example = os.path.join(os.path.dirname(HERE), "live", ".env.example")
@@ -1457,6 +1467,29 @@ class InstallTest(unittest.TestCase):
     def cron_text(self):
         with open(self.crontab) as f:
             return f.read()
+
+    def test_root_is_refused_with_one_line_and_no_root_option(self):
+        # a fake `id` that says uid 0: set-up and --cron refuse before they change anything (server prompt, rule 11)
+        fake = os.path.join(self.tmp, "fake id")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "id"), "w") as f:
+            f.write("#!/bin/sh\ncase \"$1\" in -u) echo 0 ;; -un) echo root ;; *) echo 'uid=0(root) gid=0(root)' ;; esac\n")
+        os.chmod(os.path.join(fake, "id"), 0o755)
+        env = dict(self.env, PATH=fake + os.pathsep + self.env["PATH"])
+        self.fake_venv()
+        for args in ((), ("--cron",)):
+            rc, out = self.install(*args, env=env)
+            self.assertEqual(rc, 1, out)
+            errors = [l for l in out.splitlines() if l.startswith("ERROR")]
+            self.assertEqual(len(errors), 1, out)
+            self.assertIn("refusing to run as root", errors[0])
+            self.assertIn("deploy/SERVER_RUNBOOK.md, section 0.1", errors[0])
+            for bad in ("ALLOW_ROOT", "sudo -iu", "not advised", "adduser"):
+                self.assertNotIn(bad, out)
+        self.assertFalse(os.path.exists(self.crontab))
+        self.assertFalse(os.path.exists(os.path.join(self.trading, "live", ".env")))
+        with open(os.path.join(self.trading, "deploy", "install.sh")) as f:
+            self.assertNotIn("ALLOW_ROOT", f.read())
 
     def test_help_and_wrong_usage(self):
         rc, out = self.install("--help")
