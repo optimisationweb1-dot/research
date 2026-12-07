@@ -1,27 +1,93 @@
-DRAFT v0.9 (2026-12-07): do only phases 0 and 1 until this first line says READY.
+DRAFT v0.10 (2026-12-07): do only phases 0 and 1 until this first line says READY.
 
 # Server runbook: exact steps for the server operator
 
 This file is for the Claude that runs on the owner's server. Your role and your hard rules are in
 `trading/deploy/SERVER_PROMPT.md`; this runbook only adds the exact commands. If the two ever
-disagree, the hard rules in section 3 of the prompt win.
+disagree, the hard rules in section 3 of the prompt win. Every command here was run in a clean-install
+rehearsal on 2026-12-07 (log: `trading/results/deploy_rehearsal.md`) unless it is marked "not rehearsed".
+What the owner will be asked, in plain Russian: `trading/deploy/OWNER_GUIDE.md`.
 
 ## 0. Conventions
 
-- Your clone: `~/research-trading`, branch `claude/serene-cori-jokmev`. Run every command below from
-  `~/research-trading/trading` unless a line says otherwise.
-- Two interpreters: the SYSTEM `python3` runs the kit's own scripts (`deploy/tick.py`,
-  `deploy/sync_reports.py`, `deploy/journal_audit.py`: standard library only). The VENV interpreter
-  `.venv/bin/python` runs the project modules (`-m live....`). `install.sh` creates the venv.
+- THE KIT CLONE: `~/research-trading` of the user who runs the jobs, branch `claude/serene-cori-jokmev`.
+  Run every command below from its `trading/` folder unless a line says otherwise. The kit scripts also
+  work from another directory, but the relative paths in this runbook (`deploy/...`, `live/...`) do not.
+- Two interpreters. The SYSTEM `python3` runs the kit's own scripts (`deploy/tick.py`,
+  `deploy/sync_reports.py`, `deploy/journal_audit.py`, `deploy/zhao_fetch_history.py`, `deploy/test_*.py`:
+  standard library only). The VENV interpreter `.venv/bin/python` runs the project modules
+  (`-m live....`, `-m bt....`). `install.sh` creates the venv. Never `pip install` into the system Python.
+  Lines such as `python3 -m live.status` or `pip install ccxt` in the README files are for a developer
+  machine: on the server read them as `.venv/bin/python -m ...` and do not run pip by hand.
 - ONE scheduler only. All jobs are started by `deploy/tick.py` from one crontab line installed by
-  `deploy/install.sh --cron`. The per-job cron lines and systemd units shown in
-  `live/README.md`, `live/analysis/README.md` and `live/whales/README.md` are the stand-alone
-  alternative: do NOT install them as well, or every job runs twice.
+  `deploy/install.sh --cron`. Do not add per-job cron lines or systemd units, or every job runs twice.
 - Server-only files (git-ignored, never committed): `live/.env`, `deploy/server.env`,
   `deploy/jobs.local.conf`, `deploy/secret_files.local`, `deploy/scan_allow.local`,
   `deploy/inbox_agent.local`, everything under `live/state/`.
-- What leaves the server: only what `deploy/sync_reports.py` publishes to branch `server-sync`
-  after its secret scan. To send something yourself, put it into `live/state/outbox/` and run the sync.
+- What leaves the server: only what `deploy/sync_reports.py` publishes to branch `server-sync` after its
+  secret scan. To send something yourself, put it into `live/state/outbox/` and run the sync.
+- Do not pipe a kit command into `head` (the closed pipe makes `sync_reports.py` stop with "INTERNAL
+  ERROR BrokenPipeError"). Use `| tail -n 30` or read the whole output.
+- A local edit of a tracked file blocks later updates (`--pull` exits 8). If you had to fix a file under
+  `deploy/`, report the fix, and when the cloud session has committed it, restore yours with
+  `git checkout <file>` before you update.
+
+### 0.1 Which user runs the kit (decide this before phase 2; best before the first sync)
+
+Run `id -un`.
+
+A. You are NOT root. This user runs everything: one clone, nothing else to decide. If this user can read
+   the old bot's key files, automation level 2 (section 6) stays off.
+
+B. You ARE root. The scheduler refuses to start jobs as root. Ask the owner (wording in section 11, D2):
+   - B1, recommended: a dedicated unprivileged user `trader`. The Python packages of the kit then cannot
+     read the exchange keys of the old bot. Create it only with his yes:
+     `adduser --disabled-password --gecos "" trader` (root needs no sudo for it).
+     From then on there are TWO places with fixed roles:
+
+     | place | owner | what you do there |
+     |---|---|---|
+     | KIT `/home/trader/research-trading` | trader | install, scheduler, level 2, and the ONLY place that syncs once it is installed |
+     | WORKBENCH `~/research-trading` (your own clone as root) | root | inventory and the Zhao audit: `live/state/zhao_raw/`, `journal_audit.py`, `zhao_fetch_history.py`, `sync_reports.py --scan-only` and `--dry-run` |
+
+     Run a kit command as: `su - trader -c 'cd ~/research-trading/trading && <command>'`
+     (or `sudo -u trader -H bash -c '...'`). Not `sudo -iu trader` on its own: that opens an interactive
+     shell which your command tool cannot drive.
+     The old bot's key files are listed in the WORKBENCH's `deploy/secret_files.local` (root can read
+     them). In the KIT's `deploy/secret_files.local` list only files that `trader` can read (normally
+     none: `live/.env` is read automatically). A listed file that the syncing user cannot read stops every
+     sync with exit 4.
+     Before the kit is installed you may sync from the workbench (phases 0 and 1). Once the kit's
+     scheduler runs, NEVER run a plain `sync_reports.py` in the workbench: it replaces the kit's status,
+     journals and logs on the branch with the workbench's empty ones until the kit's next hourly sync
+     (seen in the rehearsal). Send a workbench file through the kit instead:
+
+     ```bash
+     # in the workbench (root): scan with the exact values of the old bot's keys
+     cd ~/research-trading/trading && python3 deploy/sync_reports.py --scan-only live/state/outbox
+     # exit 0: hand the files to the kit user (root reads, trader writes), then sync from the kit
+     tar -C live/state/outbox -cf - . | su - trader -c 'tar -C ~/research-trading/trading/live/state/outbox -xf -'
+     su - trader -c 'cd ~/research-trading/trading && python3 deploy/sync_reports.py'
+     # kit sync exit 0: move the workbench copies away so that they are not handed over twice
+     mkdir -p live/state/outbox_sent/handed-over && mv live/state/outbox/* live/state/outbox_sent/handed-over/
+     ```
+   - B2: run the jobs as root. Only on the owner's explicit decision: `echo "ALLOW_ROOT=1" >>
+     deploy/server.env`. One clone, the old bot's key files go into its `deploy/secret_files.local`.
+     Tell him the price first: third-party Python packages then run as root next to the exchange keys,
+     and level 2 is impossible (it refuses to run as root).
+
+GitHub access (not rehearsed: the rehearsal had no GitHub). The user that syncs needs write access:
+```bash
+mkdir -p -m 700 ~/.ssh && ssh-keygen -t ed25519 -N "" -C server-sync -f ~/.ssh/server_sync_ed25519
+cat ~/.ssh/server_sync_ed25519.pub        # show the owner ONLY this line; he adds it in GitHub:
+                                           # repository, Settings, Deploy keys, "Allow write access"
+GIT_SSH_COMMAND="ssh -i ~/.ssh/server_sync_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+  git clone git@github.com:optimisationweb1-dot/research.git ~/research-trading
+cd ~/research-trading && git checkout claude/serene-cori-jokmev
+git config core.sshCommand "ssh -i ~/.ssh/server_sync_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+```
+If an HTTPS clone already works, keep it: the first sync tells you whether the push is allowed, and when
+it is rejected (exit 6) it prints these same steps for the existing clone.
 
 ## 1. Phase 0: inventory (read-only)
 
@@ -30,131 +96,184 @@ check script. Order of work:
 
 1. `git log -1 --format=%H` (the code commit you report).
 2. Collect the facts of phase 0 from the prompt (system, Python, user, cron, disk, time zone,
-   trading-related processes, where secrets live: paths and variable names only).
+   trading-related processes, where secrets live: paths and variable names only). Variable names without
+   values: `sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' <file>`. Never `cat` a key file.
 3. BEFORE the first sync, write the path of every file on this server that holds a secret of a
    trading process (the old bot's `.env`, config and key files, `~/.git-credentials`) into
-   `deploy/secret_files.local`, one path or glob per line. The secret scan reads the values from
-   those files into memory in order to block them. Never open those values into the conversation.
-4. `python3 deploy/sync_reports.py --dry-run` (nothing is sent; shows what would be published).
+   `deploy/secret_files.local` of the clone you sync from, one path or glob per line (case B1: of the
+   workbench, see 0.1). The secret scan reads the values from those files into memory in order to block
+   them. Never open those values into the conversation.
+4. `python3 deploy/sync_reports.py --dry-run` (nothing is sent; shows what would be published; it creates
+   `live/state/` and the outbox folder if they do not exist yet).
 5. Write `live/state/outbox/000-inventory.md`, check it with
    `python3 deploy/sync_reports.py --scan-only live/state/outbox`, then send:
-   `python3 deploy/sync_reports.py`.
+   `python3 deploy/sync_reports.py`. The first sync creates the branch `server-sync` and sets a
+   repository-level git identity `server-bot` if git has none.
 
-Exit codes of the sync: 0 ok; 3 a secret was found (nothing is sent; the message names file and
-line, never the value: fix the file, do not add secrets to the allow-list); 4 the scan could not run
-(for example a path in `secret_files.local` does not exist); 5 network error (the commit is kept
-locally and sent next time); 6 push rejected (the script prints the deploy-key steps: do them with
-the owner); 7 another sync is running; 8 `--pull` refused.
+Exit codes of the sync: 0 ok; 1 internal error; 2 usage or setup error; 3 a secret was found (nothing is
+sent; the message names file and line and shows only the first 3 characters and the length: fix the
+file, do not add secrets to the allow-list); 4 the scan could not run (a path in `secret_files.local`
+does not exist or cannot be read); 5 network error (the commit is kept locally and sent next time);
+6 push rejected (the script prints the deploy-key steps: do them with the owner); 7 another sync is
+running (wait a minute); 8 `--pull` refused.
+
+What the scan does NOT catch, so you remove it by hand: account ids and UIDs, order ids, host names,
+user names, wallet addresses. IP and e-mail addresses are masked automatically. Do not paste raw lines
+of the old bot's logs or config into a report: describe them in your own words.
 
 ## 2. Phase 1: audit of the old bot "Zhao" (read-only)
 
-Follow `deploy/ZHAO_AUDIT.md`. Summary of the mechanics:
+Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw/`, results to
+`live/state/outbox/zhao/`). Case B1: all of this happens in the workbench. Summary of the mechanics:
 
-1. Urgent check first: is it running with real funds? If yes, tell the owner and wait for his
-   decision. You do not stop or change it yourself.
-2. Discovery from the code and the logs, then the money facts.
-3. Exchange history, the most trustworthy source. The owner has API access to Bybit, Bitunix and
-   BingX on this server. The safe way is a SEPARATE READ-ONLY key that the owner creates for the
-   audit (`deploy/READONLY_KEYS.md` explains it to him in Russian) and stores in a file only his
-   user can read, for example `~/.zhao_audit.env` (chmod 600). Add that path to
-   `deploy/secret_files.local`. Then, with his yes in this session:
-   - `python3 deploy/zhao_fetch_history.py --help` (read it first);
-   - `python3 deploy/zhao_fetch_history.py ... --dry-run` prints the exact read-only endpoints it
-     would call: show that list to the owner before the real run;
-   - `python3 deploy/zhao_fetch_history.py ... --check-key` verifies the key's permissions. The tool
-     refuses a key that can trade or withdraw unless the owner explicitly chooses otherwise. Do not
-     pass those override flags on your own.
-   - the real run writes `live/state/outbox/zhao/fills.csv`, `funding.csv`, `cashflows.csv`,
-     `positions_snapshot.json`, `fee_tier.json`, `fetch_report.md`.
-   If the owner prefers not to create a key, or the tool is not in the repository yet, export the
-   history from the exchange's web site (CSV) or work from the bot's own database and logs.
-4. Diagnosis: `python3 deploy/journal_audit.py live/state/outbox/zhao/fills.csv --out-dir live/state/outbox/zhao`
-   (see `--help`; `--show-mapping` shows how the columns were understood; for a web-site export use
-   `--exchange bingx|bitunix|generic` and `--map FIELD=HEADER` where needed). Never edit numbers by
-   hand. Missing data stays "no data".
-5. Write `live/state/outbox/zhao/audit.md` (the discovery answers and your reading of the journal
-   audit), scan the outbox, sync.
+1. Urgent check first: is it running with real funds? If yes, tell the owner (section 11, D1) and wait
+   for his decision. You do not stop or change it yourself. If he says stop: stop it by the mechanism
+   that starts it, tell him whether it would start again at the next reboot (a cron `@reboot` line, an
+   enabled service) and ask separately before you disable that. You cannot see what is left on the
+   exchange without a key: ask him to open the exchange and read the open positions and orders to you,
+   or use the read-only key of step 3.
+2. Discovery from the code and the logs (read logs only through the mask given in `ZHAO_AUDIT.md`),
+   then the money facts.
+3. Exchange history, the most trustworthy source. Safest first, each needs the owner's yes in this
+   session (section 11, D4): he exports CSV files from the exchange's web site himself; or he creates a
+   SEPARATE READ-ONLY key for the audit (`deploy/READONLY_KEYS.md` explains it to him in Russian) and
+   stores it in a file only he can read, for example `~/.zhao_audit.env` (chmod 600); add that path to
+   `deploy/secret_files.local`. Then (flags as of 2026-12-07, read `--help` first):
+   - `python3 deploy/zhao_fetch_history.py --exchange bybit --dry-run` (also `bingx`, `bitunix`) prints
+     the exact read-only calls, without network and without a key: show that list to the owner;
+   - `python3 deploy/zhao_fetch_history.py --exchange bybit --env-file ~/.zhao_audit.env --key-var NAME
+     --secret-var NAME --check-key` verifies what the key may do. `NAME` is the name of the variable in
+     the file, never the value. The tool refuses a key that can trade or withdraw; the `--allow-...`
+     flags are the owner's explicit decision, never yours;
+   - the same command without `--check-key` writes the files into `live/state/outbox/zhao/`.
+   If he wants neither, work from the bot's own database, journal and logs and say what is missing.
+4. Diagnosis. Give the RAW journal to the tool and let it write the sanitized copy; do not copy a raw
+   journal into the outbox by hand:
+   `python3 deploy/journal_audit.py <raw file> --show-mapping` (how the columns were understood), then
+   `python3 deploy/journal_audit.py <raw file> --export-dir live/state/outbox/zhao --out-dir live/state/outbox/zhao --quiet`.
+   It writes `trades.csv` (fixed columns, no order ids), `journal_audit.md` and `journal_audit.json`.
+   For a web-site export use `--exchange bingx|bitunix|generic` and `--map FIELD=HEADER` where needed.
+   Never edit numbers by hand. Missing data stays "no data".
+5. Write `live/state/outbox/zhao/audit.md` (template in `ZHAO_AUDIT.md`), scan the outbox, sync
+   (case B1 after the kit runs: hand over as in 0.1).
 6. Tell the owner the result in plain Russian: how many trades, net result, how much of it was fees
    and funding, and whether the result before costs was positive, about zero, or negative.
 
 ## 3. Phase 2: install (owner's OK needed for OS packages and later for the crontab line)
 
-1. If you are root, propose a dedicated unprivileged user for this project and create it only with
-   the owner's OK (`sudo adduser --disabled-password --gecos "" trader`), then work as that user
-   in its own clone. The scheduler refuses to start jobs as root unless `ALLOW_ROOT=1` is written
-   into `deploy/server.env`: do not write that without the owner's explicit decision.
-2. `bash deploy/install.sh` (from any directory). It checks Python >= 3.8, creates `.venv`, installs
+1. Settle section 0.1 first. Case B1: clone the kit as `trader` and run everything below as `trader`.
+2. `bash deploy/install.sh` (about half a minute). It checks Python >= 3.8, creates `.venv`, installs
    `deploy/requirements.txt`, creates `live/state/` and `live/.env` (chmod 600, `LIVE_CONFIRM=NO`;
-   an existing `.env` is never opened or changed), then runs self-tests and one keyless connectivity
-   probe. Exit 0 ok; 1 failed; 3 means the owner has to run the printed apt command first
+   an existing `.env` is never opened or changed), then runs four self-tests and one keyless
+   connectivity probe. Exit 0 ok; 1 failed; 3 means the owner has to run the printed apt command first
    (`sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip`).
-3. Telegram for alerts: the owner creates a bot in @BotFather and writes `TELEGRAM_BOT_TOKEN` and
-   `TELEGRAM_CHAT_ID` into `live/.env` himself (or tells you where he stored them). Do not ask him
-   to paste the token into the chat. Whale-monitor settings are documented in
-   `live/whales/env.example`; the defaults are fine.
-4. Do NOT create `live/.env` by copying `live/.env.example` by hand; let `install.sh` create it.
-5. Tests, all keyless: `python3 deploy/test_tick.py`, `python3 deploy/test_sync.py`,
-   `python3 deploy/headless/guard.py --self-test`, `.venv/bin/python -m live.whales.test_whales`,
-   `.venv/bin/python -m live.loggers.test_loggers`, `.venv/bin/python -m bt.test_engine`.
-   `.venv/bin/python -m live.analysis.test_analysis` takes about two minutes.
-6. Reachability from THIS server: `.venv/bin/python -m live.whales.monitor --check` and
-   `.venv/bin/python -m live.tsmom_bot --check`. Report the output. If the owner has set the
-   Telegram values: `.venv/bin/python -m live.whales.monitor --test-telegram`.
+3. Do NOT create `live/.env` by copying `live/.env.example` by hand; let `install.sh` create it.
+4. Telegram for alerts (section 11, D6): the owner creates a bot in @BotFather and writes
+   `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` into `live/.env` himself (`nano live/.env`), each as
+   `NAME=value` with nothing after the value. Do not ask him to paste the token into the chat. Check:
+   `.venv/bin/python -m live.whales.monitor --test-telegram` (sends one test message; "NOT sent (HTTP
+   401...)" means a wrong token). Values written after phase 3 take effect only after
+   `python3 deploy/tick.py --restart whale_monitor`. Whale-monitor settings are documented in
+   `live/whales/env.example`; the defaults are fine. Without Telegram everything still runs and is logged.
+5. Tests, all keyless (measured durations): `python3 deploy/test_tick.py` (40 s),
+   `python3 deploy/test_sync.py` (20 s), `python3 deploy/test_journal_audit.py` (2 s),
+   `python3 deploy/headless/guard.py --self-test` (prints "0 failures"),
+   `.venv/bin/python -m live.whales.test_whales` (12 s, ends with ALL TESTS PASSED),
+   `.venv/bin/python -m live.loggers.test_loggers`, `.venv/bin/python -m bt.test_engine`,
+   `.venv/bin/python -m live.analysis.test_analysis` (about two minutes). A failing test does not block
+   phase 3 unless it is `guard.py --self-test` (then level 2 stays off) or a scan test of `test_sync.py`
+   (then do not sync; report through the owner). `python3 -m live.test_crowd_bot` is not a server test:
+   it needs the backtest data, which is not in git.
+6. Reachability from THIS server: `.venv/bin/python -m live.whales.monitor --check` (one line per
+   source; `FAIL telegram ... not set` is expected until step 4 is done) and
+   `.venv/bin/python -m live.tsmom_bot --check` (ends with "no API keys - public checks only").
 7. Report the full installer output and every failing test through the outbox.
 
 ## 4. Phase 3: start the keyless services
 
-1. With the owner's OK: `bash deploy/install.sh --cron`. It shows the crontab diff and adds one
-   managed block that calls `deploy/tick.py` every minute. Nothing else in the crontab is touched.
-2. What starts (see `deploy/jobs.conf`; all times UTC, independent of the server's time zone):
+1. With the owner's OK (section 11, D7): `bash deploy/install.sh --cron`. It shows the crontab diff and
+   adds one managed block that calls `deploy/tick.py` every minute. Nothing else in the crontab is touched.
+2. What starts (see `deploy/jobs.conf`; all times UTC, independent of the server's time zone). At the
+   FIRST tick every job runs once, whatever its schedule, also the daily ones.
 
    | job | when | what it writes under `live/state/` |
    |---|---|---|
    | `tsmom_paper` | daily 00:07 | `state_paper.json`, `trades_paper.csv`, `bot.log` |
    | `crowd_paper` | every 4 h | `state_crowd_paper.json`, `trades_crowd_paper.csv` |
    | `gex` | every 15 min | `gex/` |
-   | `hl_whales` | every 15 min | `hl/` |
+   | `hl_whales` | every 15 min (a run takes 1 to 3 min) | `hl/` |
    | `liq_logger` | always running | `liq/` |
    | `whale_monitor` | always running | `whales/events_*.jsonl`, Telegram alerts |
-   | `whale_digest` | every 4 h, and a daily one | Telegram digest, `dashboard.html` |
+   | `whale_digest`, `whale_digest_daily` | every 4 h, and daily 06:21 | Telegram digest, `dashboard.html` |
    | `analysis` | daily 01:30 | `analysis_report.md` |
-   | `sync_reports` | hourly | pushes the sanitized status to branch `server-sync` |
+   | `sync_reports` | hourly at :20 | pushes the sanitized status to branch `server-sync` |
    | `inbox_agent` | off unless the owner enables level 2 | see section 6 |
 
    Scheduled jobs always get `LIVE_CONFIRM=NO` and empty exchange-key variables from the scheduler.
+   Paper positions appear at once (the TSMOM paper bot opened 12 in the rehearsal): they are simulated.
 3. After 10 minutes and again after one hour: `python3 deploy/tick.py --list` (every job `active`,
-   none `FAILING`), read `live/state/logs/tick.log` and each `live/state/logs/<job>.log`, confirm
-   that `gex/`, `hl/`, `liq/` and `whales/` received files, that the liquidation log shows rows
-   from all three exchanges (Bybit and Binance could not be verified from the cloud: say what you
-   see), and that a commit arrived on `server-sync`.
-4. Tell the owner what is running and where the Telegram messages come from. To mute the whale
-   alerts without stopping the collection: `touch live/state/whales/MUTE`.
+   none `FAILING`), `tail -n 30 live/state/logs/tick.log`, each `live/state/logs/<job>.log`, and
+   `.venv/bin/python -m live.status`. Exit code 0 is not enough, read the logs for the word "error":
+   - `crowd_paper.log` with `data error: HTTP Error 451` for every coin means Binance blocks this
+     server's location; the job still exits 0 and the crowd bot never trades. Report it.
+   - `gex.log` with `ibit HTTP Error 403` means the CBOE source refuses this server; Deribit still works.
+   - `live.status` shows liquidation rows per exchange (`{'binance': .., 'bybit': .., 'okx': ..}`): all
+     three should appear within minutes. Its line "heartbeat-файла нет (логгер v1)" is normal during the
+     first five minutes.
+   - the first digest is made in the same second as the monitor starts and says "нет данных" and
+     "сервис whale-monitor не запущен?": normal, the next one is complete.
+   Confirm that `gex/`, `hl/`, `liq/` and `whales/` received files and that a commit arrived on
+   `server-sync` (`tail -n 5 live/state/logs/sync_reports.log` ends with "pushed ...").
+4. Tell the owner what is running and where the Telegram messages come from (`OWNER_GUIDE.md`). To mute
+   the whale alerts without stopping the collection: `touch live/state/whales/MUTE`.
 5. Server-only changes go to `deploy/jobs.local.conf` (for example `hl_whales enabled=no` or
-   `gex every=30m`), never to `deploy/jobs.conf`.
+   `gex every=30m`, or a whole new job line), never to `deploy/jobs.conf`. Check with
+   `python3 deploy/tick.py --check-config`; the next tick applies them.
 
 ## 5. Phase 4: operate
 
 - Health check (every session): `python3 deploy/tick.py --list`, `.venv/bin/python -m live.status`,
-  `df -h .`, the last lines of `live/state/logs/sync_reports.log`.
-- More than a day without a new commit on `server-sync` means the sync is blocked: read its log.
-  A secret finding blocks ALL pushes until it is fixed (that is deliberate).
+  `df -h .`, `tail -n 5 live/state/logs/sync_reports.log`. `bash deploy/install.sh --status` shows the
+  installation in one screen.
+- Inbox: `python3 deploy/sync_reports.py --inbox` lists open tasks (it fetches the code branch; a task
+  marked "not in this checkout yet" needs the update below first). The protocol and the reply template
+  are in `deploy/inbox/README.md`. Replies go to `live/state/outbox/inbox/NNN-<slug>-reply.md`.
 - Updating the code: `python3 deploy/sync_reports.py --pull` shows the new commits and the changed
-  files. Read the list. Update with `git pull --ff-only` only if the changes are under `trading/`
-  and you have looked at what changed in `deploy/`. After an update:
+  files. Read the list. Update only if the changes are under `trading/` and you have looked at what
+  changed in `deploy/`: `git merge --ff-only origin/claude/serene-cori-jokmev`. After an update:
   `python3 deploy/tick.py --check-config`, then `bash deploy/install.sh --skip-tests` if
   `deploy/requirements.txt` changed, then `python3 deploy/tick.py --restart <daemon>` for a daemon
-  whose code changed in a sub-package. `AUTO_PULL=1` in `deploy/server.env` makes the scheduler
-  update by itself; it means every commit on the code branch runs here unreviewed. Leave it off
-  unless the owner explicitly wants it.
-- A job is FAILING: read its log. Operations problems (disk, permissions, a missing package, a
-  blocked endpoint) are yours to fix or to report to the owner. Code problems go to the cloud
-  session through the outbox with the traceback. Never patch strategy code.
+  whose code changed in a sub-package.
+- `AUTO_PULL=1` in `deploy/server.env` only changes what the command `sync_reports.py --pull` does: it
+  then fast-forwards by itself, whatever the commit touches, also files outside `trading/`. No job in
+  `deploy/jobs.conf` runs `--pull`, so nothing updates on its own unless a job line for it is added to
+  `deploy/jobs.local.conf`, for example
+  `code_pull  periodic  every=60m  offset=35m  timeout=5m  --  python3 deploy/sync_reports.py --pull`.
+  Both together mean that every commit on the code branch runs here unreviewed. Leave both off unless the
+  owner explicitly wants it (section 11, D8).
+- A job is FAILING, or its last exit is not 0: read its log. Operations problems (disk, permissions, a
+  missing package, a blocked endpoint) are yours to fix or to report to the owner. Code problems go to
+  the cloud session through the outbox with the traceback. Never patch strategy code.
+- More than a day without a new commit on `server-sync` means the sync is blocked: read
+  `live/state/logs/sync_reports.log`. `sync_reports` with exit 3 in `tick.py --list` is a secret
+  finding; it blocks ALL pushes until it is fixed (that is deliberate):
+  1. The log names the file and the line, never the value. Your own outbox file: remove the secret from
+     it and sync again.
+  2. A job log or a state file: a real key has been written where it should not be. Tell the owner
+     first; he revokes that key or token at its source (`deploy/SECRETS_POLICY.md`, section 3) and puts
+     the new one into `live/.env` himself.
+  3. Then take the old line out of the outgoing set: `python3 deploy/tick.py --stop <job>` if it is a
+     daemon, `mv live/state/logs/<job>.log live/state/logs/<job>.log.leaked` (a name that does not end in
+     `.log` is not collected), `python3 deploy/tick.py --start <job>`. Keep the renamed file for the
+     cloud session's bug report: a job must never log a key.
+  4. `python3 deploy/sync_reports.py --dry-run`, then `python3 deploy/sync_reports.py`.
+  Never put a live secret into `deploy/scan_allow.local`.
+- Stop one daemon: `python3 deploy/tick.py --stop NAME`; it stays held (shown as HELD) until
+  `python3 deploy/tick.py --start NAME`; the next tick starts it. `--restart NAME` stops it without hold.
 - Stop everything: `bash deploy/install.sh --uninstall` (removes the crontab block and stops the
-  daemons; data, `.env` and the venv stay). Stop one daemon: `python3 deploy/tick.py --stop NAME`;
-  it stays held until `python3 deploy/tick.py --start NAME`.
+  daemons; data, `.env` and the venv stay). Start again: `bash deploy/install.sh --cron`.
+  This does not touch the old bot.
 - Disk: the scheduler stops starting jobs below 500 MB free. Report when less than 5 GB is free.
-- Inbox: `python3 deploy/sync_reports.py --inbox` lists open tasks. The protocol and the reply
-  template are in `deploy/inbox/README.md`. Replies go to `live/state/outbox/inbox/NNN-<slug>-reply.md`.
 
 ## 6. Automation level 2 (optional): unattended inbox run
 
@@ -168,35 +287,48 @@ install, start or stop anything, change files outside the outbox, use the networ
 keys. At most 6 runs per UTC day.
 
 Enable it only if ALL of this is true, and say so to the owner in plain words before he decides:
-1. The jobs run as an unprivileged user that cannot read the exchange keys or the old bot's folder.
+1. The jobs run as an unprivileged user that cannot read the exchange keys or the old bot's folder
+   (case B1 of section 0.1). Check: `su - trader -c 'cat <path of the old bot's .env> >/dev/null'` must
+   fail with "Permission denied".
 2. Claude Code on this server is version 2.1.302 or newer (`claude --version`).
 3. That user is logged in to Claude Code with the owner's normal login (start `claude` once as
    that user and use `/login`). No `ANTHROPIC_API_KEY` is set anywhere for that user: with a key
    present, unattended runs bill the API key.
-4. `bash deploy/inbox_agent.sh --dry-run` prints the command without errors, and
+4. `bash deploy/inbox_agent.sh --dry-run` prints the claude command when a `needs_owner: no` task is
+   pending (otherwise it prints "no task that can run without the owner"), and
    `python3 deploy/headless/guard.py --self-test` reports 0 failures.
 5. The clone contains no `.claude/settings.json` and no `.mcp.json` (unattended runs load project
    hooks and MCP servers without a trust question; the script refuses if they exist).
 6. The owner understands that each run uses his Claude usage limits.
+7. Something brings new task files into the checkout: the unattended run cannot update the code. Either
+   you update in every interactive session, or the owner also accepts the automatic update of section 5
+   (`AUTO_PULL=1` plus the `code_pull` job). Without it a new task starts a run that cannot find its file.
 
 Switch on: `touch deploy/inbox_agent.local`. Switch off: `rm deploy/inbox_agent.local`.
-If `claude` is not on the scheduler's PATH, add `CLAUDE_BIN=/full/path/to/claude` to
-`deploy/server.env`. The result of the last run is in `live/state/inbox_agent/last_run.json`
-(turns, cost estimate, denied tool calls). If you cannot guarantee point 1, do not enable level 2.
+`claude` is normally not on the scheduler's PATH (`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`):
+add `CLAUDE_BIN=/full/path/to/claude` (from `command -v claude` as that user) to `deploy/server.env`.
+Try one run by hand: `python3 deploy/tick.py --run inbox_agent`. The result of the last run is in
+`live/state/inbox_agent/last_run.json` (turns, cost estimate, denied tool calls) and in
+`live/state/logs/inbox_agent.log`. If you cannot guarantee point 1, do not enable level 2.
 
 ## 7. How the owner reaches you from his phone or browser (Remote Control)
 
+Not rehearsed (it needs a real login); checked against `claude remote-control --help` of v2.1.337.
 On the server, inside `tmux` so that it survives the SSH disconnect:
-`tmux new -s trading`, then `cd ~/research-trading && claude remote-control --name trading-server`.
-The first start asks to trust the folder and to enable Remote Control: answer in the terminal.
-It needs the owner's claude.ai login on this server (`claude`, then `/login`); an API key does not
-work for Remote Control. The owner then opens the session by its name in the Claude app or at
-claude.ai/code. After a stop, `claude remote-control --continue` in the same folder restores it.
+`tmux new -s trading`, then `cd ~/research-trading && claude remote-control --name trading-server`
+(in case B1 this is your workbench clone; you reach the kit with `su - trader -c ...` from there).
+Before the first start run plain `claude` once in that folder: answer the trust question and log in
+with `/login`. It needs the owner's claude.ai login with a subscription; an API key does not work for
+Remote Control. The owner then opens the session by its name in the Claude app or at claude.ai/code.
+The command must keep running: detach from tmux with Ctrl-b d, do not close it. After a stop,
+`claude remote-control --continue` in the same folder reattaches the last session if it was recorded
+within about the last 4 hours; otherwise start a new one with `--name` again.
 
 ## 8. Phase 5: real-money trading is locked
 
 Unchanged from the prompt: only when `deploy/LIVE_READY.md` exists on the code branch AND the owner
-asks in an interactive session. Until then, refuse and offer the paper mode.
+asks in an interactive session. Until then, refuse and offer the paper mode. The commands with
+`--mode live` in `live/README.md` are not for you.
 
 ## 9. Report template (every file you send)
 
@@ -213,5 +345,20 @@ asks in an interactive session. Until then, refuse and offer the paper mode.
 
 ## 10. Changelog
 
-- v0.9 DRAFT (2026-12-07): first version; waiting for the security review and the clean-install
-  rehearsal by the cloud session. Phases 0 and 1 may be done now.
+- v0.10 DRAFT (2026-12-07): after the clean-install rehearsal. New: section 0.1 (root or dedicated user,
+  workbench and kit, hand-over), exact audit commands, what the first tick does, log checks that exit
+  codes do not show, the secret-finding playbook, what `AUTO_PULL` really does, section 11.
+- v0.9 DRAFT (2026-12-07): first version. Phases 0 and 1 may be done now.
+
+## 11. Decision points: what to ask the owner (say it in Russian, one decision at a time, then wait)
+
+| # | when | say |
+|---|---|---|
+| D1 | the old bot runs with real funds | «Бот „Чжао“ сейчас запущен на реальном счёте: работает с `<дата, UTC>`, результат `<сумма и источник / по логам не виден>`. Остановить его на время аудита? Советую поставить на паузу. Я ничего не трогаю, пока вы не ответите.» If he says stop: «Остановил в `<время UTC>`. При перезагрузке сервера он запустится снова (`<механизм>`): отключить автозапуск? Открытые позиции я не вижу без ключа: откройте биржу и продиктуйте, что осталось.» |
+| D2 | you are root, before phase 2 | «Я работаю под root. Советую завести отдельного пользователя `trader` без прав администратора: тогда программы этого проекта не смогут прочитать ключи бирж старого бота. Одна команда: `adduser --disabled-password --gecos "" trader`. Создать? Второй вариант — запускать всё под root: проще, но сторонние библиотеки будут работать с полными правами рядом с ключами.» |
+| D3 | no push access | «Чтобы отправлять отчёты, серверу нужен доступ на запись в репозиторий. Вот публичный ключ (одна строка, это не секрет): `<строка .pub>`. Добавьте его в GitHub: репозиторий → Settings → Deploy keys → Add deploy key, галочка „Allow write access“. Токены в чат присылать не нужно.» |
+| D4 | phase 1, money facts | «Точные цифры по „Чжао“ есть только в истории биржи. Варианты: (А) вы сами выгружаете CSV на сайте биржи и кладёте файлы на сервер; (Б) создаёте отдельный ключ „только чтение“ для аудита — инструкция в `READONLY_KEYS.md`; (В) ничего не даёте, считаю по журналу и логам бота, без комиссий и фандинга. Что выбираете?» |
+| D5 | phase 2 | «Можно установить библиотеки Python в отдельную папку внутри проекта? Система не меняется, sudo не нужен.» If exit 3: «На сервере нет модуля venv. Нужна одна команда от администратора: `sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip`. Выполнить?» |
+| D6 | phase 2 | «Чтобы получать сообщения о китах в Telegram: создайте бота в @BotFather, затем сами впишите в файл `live/.env` две строки — `TELEGRAM_BOT_TOKEN=` и `TELEGRAM_CHAT_ID=`. В чат токен не присылайте. Можно сделать позже: без Telegram всё работает и пишется в журнал.» |
+| D7 | phase 3 | «Готово к запуску. Добавлю одну строку в crontab: раз в минуту она запускает планировщик, он ведёт бумажных ботов, сбор данных и раз в час отправку отчёта. Ключи бирж не используются, реальных сделок нет. Остановить всё: `bash deploy/install.sh --uninstall`. Запускать?» |
+| D8 | later, optional | «Три необязательные вещи, по умолчанию все выключены: (1) автообновление кода — сервер сам берёт каждое изменение из репозитория, без моей проверки; (2) автоответы — раз в час Claude сам, без вас, отвечает на простые вопросы облачной сессии, только чтение, расходует ваш лимит Claude; (3) Remote Control — вы открываете эту сессию с телефона. Включить что-нибудь?» |
