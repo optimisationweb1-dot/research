@@ -125,8 +125,8 @@ SECRET SCAN
     never printed, logged or stored, not even hashed.
     Not covered: text inside the pixels of an image, a secret that was split, re-worded or
     encoded in another way, and files in a format the scan does not read (.netrc, XML, 'name value'
-    lines, .pgpass: --dry-run and --scan-only print how many values each file gave, and a listed file
-    that gave none is a WARNING). Never put one into a report in any form.
+    lines; .pgpass only in part): --dry-run and --scan-only print how many values each file gave, and a
+    listed file that gave none is a WARNING. Never put one into a report in any form.
 
 FALSE POSITIVES
     Pattern hits (2) only. Open the reported file at the reported line, find the string that

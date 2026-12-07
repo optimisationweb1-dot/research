@@ -8,6 +8,7 @@ earlier bars that had the same 15-min move, the same bar move and volatility but
 """
 import csv
 import json
+import math
 import os
 import re
 
@@ -547,7 +548,9 @@ def cascade_table(bars, covered, px, coins, z_thr=Z_CASCADE, matcher=None):
 
 
 def _perm_p_sets(sets, obs, seed=C.SEED, n=C.N_PLACEBO):
-    """Within each matched set (event first, then its placebo bars) the 'event' label is assigned at random."""
+    """PRE-A9 placebo (within each matched set the 'event' label is assigned at random). Kept ONLY for comparison in
+    the null studies: it treats the sets as independent although controls are shared and events cluster in time, so it
+    is anticonservative (verifier 2026-12-07). Not a decision input since amendment A9."""
     sets = [np.array(s, float) for s in sets if len(s) >= 2 and np.isfinite(s).all()]
     if len(sets) < 5 or not np.isfinite(obs):
         return float("nan")
@@ -561,9 +564,214 @@ def _perm_p_sets(sets, obs, seed=C.SEED, n=C.N_PLACEBO):
     return C.placebo_p(obs, draws)
 
 
-def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=True):
+# ------------------------------------------------------------------ amendment A9: liquidation-shuffle placebo (L1/L2)
+# Null: the USD liquidated in a bar carries no information about later returns beyond the bar's own move and the week
+# it happened in. Placebo world: within each coin, the (long USD, short USD) pair of every covered bar is swapped at
+# random with another covered bar of the SAME ISO week and the SAME bin of its own move x = ln(C[k]/C[k-1]) / sigma
+# (sigma = std of the 288 previous 5m log returns). Everything downstream - z-scores, cascade events, the cascade-free
+# control pool, past-only controls (A4), outcomes, the CONF split - is recomputed exactly as for the real data. The
+# placebo statistic is the day-clustered t of delta on CONF; p is equal-tailed, so a bias of the placebo world in
+# either direction is part of the null (amendment A9 replaces the asymmetric reading of A8).
+SHUFFLE_EDGES = np.array([-6.0, -4.0, -3.0, -2.0, -1.0, 1.0, 2.0, 3.0, 4.0, 6.0])
+N_SHUFFLE = 1000
+
+
+def move_strata(c, grid, covered):
+    """A9: stratum id per bar = ISO week x bin of the bar's own move in trailing-sigma units; -1 = never moved
+    (uncovered bar or no sigma yet)."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        r = np.diff(np.log(c), prepend=np.nan)
+        s = pd.Series(r).shift(1).rolling(288, min_periods=144).std().to_numpy()
+        x = r / s
+    ok = np.asarray(covered, bool) & np.isfinite(x) & (s > 0)
+    st = C._week_id(grid).astype(np.int64) * 16 + np.digitize(np.where(ok, x, 0.0), SHUFFLE_EDGES)
+    return np.where(ok, st, -1)
+
+
+class _ShuffleCoin:
+    """Fixed (price-only) parts of the L pipeline for one coin, so that a placebo draw only redoes what depends on
+    the liquidations: z-scores (only where USD >= the floor can make a cascade bar), cascade events, the cascade-free
+    control pool and the choice among the price-matched candidates (cached per event bar and direction). With the
+    identity permutation it reproduces cascade_table + cascade_test exactly (test_analysis.test_a9)."""
+
+    def __init__(self, base, bars, covered, frame, z_thrs, conf_start):
+        idx, _o, _h, _l, c = C.price_arrays(frame)
+        n = len(c)
+        self.base, self.n, self.z_thrs = base, n, tuple(z_thrs)
+        self.cov = np.asarray(covered, bool)
+        self.covf = self.cov.astype(float)
+        self.long = np.asarray(bars.get((base, "long"), np.zeros(n)), float)
+        self.short = np.asarray(bars.get((base, "short"), np.zeros(n)), float)
+        r5 = np.diff(np.log(c), prepend=np.nan)
+        self.sig24 = pd.Series(r5).rolling(288, min_periods=144).std().to_numpy()
+        w = EVENT_GAP + 1
+        with np.errstate(invalid="ignore", divide="ignore"):
+            self.pre3 = np.log(c / np.concatenate([[np.nan] * 3, c[:-3]]))
+            self.pre1 = np.log(c / np.concatenate([[np.nan], c[:-1]]))
+            self.fwd = {h: np.log(np.concatenate([c[h:], [np.nan] * h]) / c) for h in sorted(set(HORIZONS.values()))}
+        past_cov = pd.Series(self.covf).rolling(w, min_periods=w).min().to_numpy() > 0
+        ok = past_cov & np.isfinite(self.pre3) & np.isfinite(self.pre1) & np.isfinite(self.sig24) & (self.sig24 > 0)
+        self.base_pool = np.flatnonzero(ok)
+        k = np.arange(n)
+        self.lo = np.maximum(k - Z_WIN, 0)                    # z window: bars k-2016 .. k-1 (zscore() uses shift(1))
+        pc = np.concatenate([[0.0], np.cumsum(self.covf)])
+        self.cnt = pc[k] - pc[self.lo]
+        self.zok = self.cov & (self.cnt >= Z_MIN)
+        self.day = C.ns(pd.DatetimeIndex(idx + C.BAR).floor("1D"))
+        self.conf = np.asarray(idx + C.BAR >= conf_start)
+        self.strata = move_strata(c, idx, self.cov)
+        valid = np.flatnonzero(self.strata >= 0)
+        o = np.argsort(self.strata[valid], kind="stable")
+        self.order0 = valid[o]
+        _u, rank = np.unique(self.strata[self.order0], return_inverse=True)
+        self.skey = rank.astype(float)                       # non-decreasing group number along order0
+        self.cache = {}
+
+    def candidates(self, k, d):
+        """Price-matched past controls of event (k, d) in match_controls order, before the cascade-free filter."""
+        key = (k, d)
+        got = self.cache.get(key)
+        if got is not None:
+            return got
+        m3, m1, s_ev = d * self.pre3[k], d * self.pre1[k], self.sig24[k]
+        out = np.array([], np.int64)
+        if np.isfinite(m3) and np.isfinite(m1) and abs(m3) >= 1e-6 and abs(m1) >= 1e-6 and np.isfinite(s_ev) and s_ev > 0:
+            cand = self.base_pool[:np.searchsorted(self.base_pool, k - MATCH_GAP, side="right")]
+            if len(cand):
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    r3 = d * self.pre3[cand] / m3
+                    r1 = d * self.pre1[cand] / m1
+                ok = (r3 >= MATCH_MOVE[0]) & (r3 <= MATCH_MOVE[1]) & (r1 >= MATCH_MOVE[0]) & (r1 <= MATCH_MOVE[1]) & \
+                    (self.sig24[cand] >= s_ev / MATCH_VOL) & (self.sig24[cand] <= s_ev * MATCH_VOL)
+                cc = cand[ok]
+                out = cc[np.lexsort((-cc, np.abs(d * self.pre3[cc] - m3)))].astype(np.int64)
+        self.cache[key] = out
+        return out
+
+    def permutation(self, rng):
+        """Bar index permutation: covered bars swapped at random within their stratum, the rest fixed."""
+        perm = np.arange(self.n)
+        perm[self.order0] = self.order0[np.argsort(self.skey + rng.random(len(self.skey)))]
+        return perm
+
+    def _cascade_bars(self, u):
+        """{z_thr: sorted cascade-bar indices} for one side's USD series (zscore() + floor, computed only where
+        USD >= USD_FLOOR)."""
+        v = u * self.covf
+        p1 = np.concatenate([[0.0], np.cumsum(v)])
+        p2 = np.concatenate([[0.0], np.cumsum(v * v)])
+        big = np.flatnonzero(self.zok & (u >= USD_FLOOR))
+        if not len(big):
+            return {thr: big for thr in self.z_thrs}
+        lo, cnt = self.lo[big], self.cnt[big]
+        s1, s2 = p1[big] - p1[lo], p2[big] - p2[lo]
+        mu = s1 / cnt
+        sd = np.maximum(np.sqrt(np.maximum((s2 - cnt * mu * mu) / (cnt - 1), 0.0)), 1.0)
+        z = (u[big] - mu) / sd
+        return {thr: big[z >= thr] for thr in self.z_thrs}
+
+    def deltas(self, perm):
+        """For one permutation: {(z_thr, h): (delta array, day ids)} of the CONF events with a pair."""
+        L_, S_ = (self.long, self.short) if perm is None else (self.long[perm], self.short[perm])
+        cl, cs_ = self._cascade_bars(L_), self._cascade_bars(S_)
+        out = {}
+        for thr in self.z_thrs:
+            either = np.zeros(self.n + 1, np.int64)
+            either[cl[thr] + 1] = 1
+            either[cs_[thr] + 1] = 1
+            cum = np.cumsum(either)                                  # cum[j + 1] = cascade bars in 0..j
+            ks_all, ds_all = [], []
+            for mine, other, d in ((cl[thr], cs_[thr], 1), (cs_[thr], cl[thr], -1)):
+                if len(mine):
+                    first = np.diff(np.concatenate([[-10 ** 9], mine])) > EVENT_GAP
+                    ev = mine[first & ~np.isin(mine, other)]
+                    ev = ev[self.conf[ev]]
+                    ks_all.append(ev)
+                    ds_all.append(np.full(len(ev), d))
+            ks = np.concatenate(ks_all) if ks_all else np.array([], np.int64)
+            ds = np.concatenate(ds_all) if ds_all else np.array([], np.int64)
+            lists = [self.candidates(int(k), int(d)) for k, d in zip(ks, ds)]
+            lens = np.array([len(x) for x in lists], np.int64)
+            if not len(ks) or not lens.sum():
+                for h in self.fwd:
+                    out[(thr, h)] = (np.array([]), np.array([], np.int64))
+                continue
+            allc = np.concatenate(lists)
+            seg = np.repeat(np.arange(len(ks)), lens)
+            free = (cum[allc + 1] - cum[np.maximum(allc - EVENT_GAP, 0)]) == 0      # no cascade bar in j-12 .. j
+            cf = np.cumsum(free)
+            start = np.concatenate([[0], np.cumsum(lens)[:-1]])
+            before = np.where(start > 0, cf[np.maximum(start - 1, 0)], 0)
+            rank = cf - before[seg]
+            keep = free & (rank <= MATCH_N)
+            nsel = np.bincount(seg[keep], minlength=len(ks))
+            pair = nsel >= MATCH_MIN
+            for h, f in self.fwd.items():
+                vals = f[allc[keep]]
+                fin = np.isfinite(vals)
+                sm = np.bincount(seg[keep], weights=np.where(fin, vals, 0.0), minlength=len(ks))
+                nf = np.bincount(seg[keep], weights=fin.astype(float), minlength=len(ks))
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    dl = ds * (f[ks] - sm / nf)
+                dl = np.where(pair & (nf > 0), dl, np.nan)
+                out[(thr, h)] = (dl[pair], self.day[ks[pair]])
+        return out
+
+
+def _t_day(x, day):
+    """Day-clustered t of the mean (same formula as common.mean_stats); NaN when < 3 values or < 2 days."""
+    ok = np.isfinite(x)
+    x, day = x[ok], day[ok]
+    n = len(x)
+    if n < 3:
+        return float("nan")
+    m = x.mean()
+    _u, inv = np.unique(day, return_inverse=True)
+    g = int(inv.max()) + 1
+    if g < 2:
+        return float("nan")
+    e = np.bincount(inv, weights=x - m, minlength=g)
+    se = math.sqrt((e ** 2).sum() * g / (g - 1)) / n
+    return float(m / se) if se > 0 else float("nan")
+
+
+def shuffle_placebo(bars, covered, px, coins, conf_start, z_thrs=(Z_CASCADE,), n_draws=N_SHUFFLE, seed=C.SEED,
+                    identity=False):
+    """A9 placebo distribution: {(z_thr, horizon_bars): array of day-clustered t of delta on CONF, one per draw}.
+    identity=True runs one draw without shuffling (tests: must reproduce cascade_table + cascade_test)."""
+    coins = [b for b in coins if b in px and ((b, "long") in bars or (b, "short") in bars)]
+    eng = [_ShuffleCoin(b, bars, covered, px[b], z_thrs, conf_start) for b in coins]
+    keys = [(thr, h) for thr in z_thrs for h in sorted(set(HORIZONS.values()))]
+    out = {k: [] for k in keys}
+    if not eng:
+        return {k: np.array([]) for k in keys}
+    rng = np.random.default_rng(seed)
+    for _i in range(1 if identity else n_draws):
+        acc = {k: ([], []) for k in keys}
+        for e in eng:
+            for k, (dl, dy) in e.deltas(None if identity else e.permutation(rng)).items():
+                acc[k][0].append(dl)
+                acc[k][1].append(dy)
+        for k in keys:
+            out[k].append(_t_day(np.concatenate(acc[k][0]), np.concatenate(acc[k][1])))
+    return {k: np.array(v, float) for k, v in out.items()}
+
+
+def shuffle_p(obs, draws):
+    """Equal-tailed placebo p: 2 x the smaller tail share, (1 + count) / (1 + draws), capped at 1."""
+    draws = np.asarray(draws, float)
+    draws = draws[np.isfinite(draws)]
+    if not np.isfinite(obs) or len(draws) < 50:
+        return float("nan")
+    hi, lo = (draws >= obs).sum(), (draws <= obs).sum()
+    return float(min(1.0, 2 * (1 + min(hi, lo)) / (1 + len(draws))))
+
+
+def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=True, placebo=None):
     """L1/L2 (and secondary variants): delta = event outcome - mean outcome of its past-only controls (A4).
-    The minimum counts only events WITH a pair (>= MATCH_MIN controls) and a complete outcome."""
+    The minimum counts only events WITH a pair (>= MATCH_MIN controls) and a complete outcome.
+    placebo: draws of the A9 liquidation-shuffle placebo (day-clustered t of delta on CONF, see shuffle_placebo) or
+    None (exploratory pass: not computed, p = NaN, no verdict can pass)."""
     res = {"id": tid, "label": label, "primary": primary, "unit": "ret", "family": "liq"}
     if tab is None or len(tab) == 0:
         res.update(verdict="INSUFFICIENT", n=0, full={}, exp={}, conf={},
@@ -577,7 +785,11 @@ def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=Tru
     stats = {}
     for name, m in (("full", np.ones(len(tab), bool)), ("exp", part == "EXP"), ("conf", part == "CONF")):
         st = C.mean_stats(delta[m], tab["t"][m])
-        st["p"] = _perm_p_sets(list(tab.loc[m & paired, col + "_set"]), st["est"])
+        st["p"], st["p_floor"] = float("nan"), float("nan")
+        if name == "conf" and placebo is not None:                   # A9: replaces the within-set permutation
+            st["p"] = shuffle_p(st["t_day"], placebo)
+            st["p_floor"] = 2.0 / (1 + int(np.isfinite(np.asarray(placebo, float)).sum()))
+            st["placebo_t_mean"] = float(np.nanmean(placebo)) if len(placebo) else float("nan")
         st["n_events"] = int((m & paired).sum())
         st["n_events_all"] = int(m.sum())
         st["raw"] = C.mean_stats(y[m], tab["t"][m])
@@ -604,11 +816,12 @@ def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=Tru
                                    f"need {MIN_EV['conf_days']}")
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= ECON
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
-    if res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE") and stats["conf"].get("est", 0) < 0:
-        # amendment A8: under a no-information null on real prices the past-only controls still lean to continuation
-        res["why"] += ("; A8: continuation (delta < 0) is not separable from the price path after sharp bars - "
-                       "no strategy on it")
-        res["attribution"] = "price path or liquidations"
+    if res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
+        # amendment A9 (replaces the delta < 0 rule of A8, both signs alike): the effect passed the liquidation-shuffle
+        # placebo, i.e. it is not explained by the bar's own move within its week; other features of the price path
+        # (breaks of the 24h low/high, the 1h move, leverage build-up) are not controlled
+        res["why"] += "; A9: beyond the bar's own move (shuffle placebo); other price-path features not controlled"
+        res["attribution"] = "liquidations beyond the own-bar move, or other price-path features"
     res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=int(paired.sum()), n_events_all=len(tab),
                matched_share=matched, mde=C.mde(stats["conf"].get("n_days", 0), stats["conf"].get("sd", float("nan"))))
     return res
@@ -616,9 +829,12 @@ def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=Tru
 
 # ------------------------------------------------------------------ entry point
 
-def evaluate(folder, prices, coins=None, secondary=True, allow_network=True, cutoff=None, start=None):
+def evaluate(folder, prices, coins=None, secondary=True, allow_network=True, cutoff=None, start=None, placebo=True,
+             n_shuffle=N_SHUFFLE):
     """cutoff: use only rows received before it (confirmatory look, amendment A7); start: split / events from this
-    time on (replication window), earlier rows still feed the trailing z-scores and the control pool."""
+    time on (replication window), earlier rows still feed the trailing z-scores and the control pool.
+    placebo: compute the A9 liquidation-shuffle placebo (n_shuffle draws, ~10-40 s per bar set) for every L test whose
+    minimum is met; the daily exploratory pass sets False (its numbers are not verdicts and p is not printed)."""
     coins = list(coins or C.PRIMARY_COINS)
     prim = [("L1", "Liquidation cascade -> 1h signed return (>0 reversal) vs past-only same-move bars, BTC+ETH+SOL"),
             ("L2", "Liquidation cascade -> 4h signed return (>0 reversal) vs past-only same-move bars, BTC+ETH+SOL")]
@@ -710,8 +926,28 @@ def evaluate(folder, prices, coins=None, secondary=True, allow_network=True, cut
         return tab[(tab["t"] - C.BAR) >= pd.Timestamp(start)].reset_index(drop=True)
     tab = window(cascade_table(bars, covered, px, prim_coins))
     out["tables"]["cascades"] = tab
-    out["tests"].append(cascade_test("L1", prim[0][1], tab, "y1h", t0, t1, cov_share, days))
-    out["tests"].append(cascade_test("L2", prim[1][1], tab, "y4h", t0, t1, cov_share, days))
+    conf_start = C.split_bounds(t0, t1)[1]
+    tab4 = window(cascade_table(bars, covered, px, prim_coins, z_thr=4.0)) if secondary else None
+
+    def with_placebo(specs, bars_, cov_, coins_):
+        """specs: [(tid, label, table, col, z_thr, primary)] sharing one bar set. The shuffle placebo (A9) is computed
+        once for all of them, and only if a minimum is met somewhere (otherwise every verdict is INSUFFICIENT)."""
+        res = [cascade_test(tid, lb, tb, col, t0, t1, cov_share, days, primary=pr) for tid, lb, tb, col, _z, pr in specs]
+        if not placebo or all(r["verdict"] == "INSUFFICIENT" for r in res):
+            return res
+        draws = shuffle_placebo(bars_, cov_, px, coins_, conf_start, z_thrs=sorted({sp[4] for sp in specs}),
+                                n_draws=n_shuffle)
+        return [cascade_test(tid, lb, tb, col, t0, t1, cov_share, days, primary=pr, placebo=draws[(z, HORIZONS[col])])
+                for tid, lb, tb, col, z, pr in specs]
+    specs = [("L1", prim[0][1], tab, "y1h", Z_CASCADE, True), ("L2", prim[1][1], tab, "y4h", Z_CASCADE, True)]
+    if secondary:
+        specs += [("l.cascade.majors.15m", "cascade -> 15m vs past-only same-move bars, BTC+ETH+SOL", tab, "y15m",
+                   Z_CASCADE, False)]
+        specs += [(f"l.cascade.majors.z4.{col[1:]}", f"cascade z>=4 -> {col[1:]} vs past-only bars", tab4, col, 4.0, False)
+                  for col in ("y1h", "y4h")]
+    done = with_placebo(specs, bars, covered, prim_coins)
+    out["tests"] = done[:2]
+    sec = done[2:]
     d = out["desc"]
     d["cascades"] = int(len(tab))
     # A3 sensitivity: everything by receive time (late and untimed rows included), no verdict
@@ -734,23 +970,15 @@ def evaluate(folder, prices, coins=None, secondary=True, allow_network=True, cut
             for col in HORIZONS:
                 d[f"raw_{side}_{col}"] = C.mean_stats(sub[col], sub["t"])
     if secondary:
-        sec = [cascade_test("l.cascade.majors.15m", "cascade -> 15m vs past-only same-move bars, BTC+ETH+SOL", tab,
-                            "y15m", t0, t1, cov_share, days, primary=False)]
-        tab4 = window(cascade_table(bars, covered, px, prim_coins, z_thr=4.0))
-        for col in ("y1h", "y4h"):
-            sec.append(cascade_test(f"l.cascade.majors.z4.{col[1:]}", f"cascade z>=4 -> {col[1:]} vs past-only bars", tab4,
-                                    col, t0, t1, cov_share, days, primary=False))
         others = [c for c in px if c not in C.PRIMARY_COINS]
         if others:
             tabo = window(cascade_table(bars, covered, px, others))
-            for col in ("y1h", "y4h"):
-                sec.append(cascade_test(f"l.cascade.alts.{col[1:]}", f"cascade -> {col[1:]} vs past-only bars, other coins",
-                                        tabo, col, t0, t1, cov_share, days, primary=False))
+            sec += with_placebo([(f"l.cascade.alts.{col[1:]}", f"cascade -> {col[1:]} vs past-only bars, other coins",
+                                  tabo, col, Z_CASCADE, False) for col in ("y1h", "y4h")], bars, covered, others)
         if len(inv["rows_by_exchange"]) > 1 and "okx" in inv["rows_by_exchange"]:
             bo, co, _ = build_bars(df, grid, folder, only="okx", coins=set(px.keys()))
             tabx = window(cascade_table(bo, co & in_span, px, prim_coins))
-            for col in ("y1h", "y4h"):
-                sec.append(cascade_test(f"l.cascade.okx.{col[1:]}", f"OKX-only cascade -> {col[1:]} vs past-only bars", tabx,
-                                        col, t0, t1, cov_share, days, primary=False))
+            sec += with_placebo([(f"l.cascade.okx.{col[1:]}", f"OKX-only cascade -> {col[1:]} vs past-only bars", tabx,
+                                  col, Z_CASCADE, False) for col in ("y1h", "y4h")], bo, co & in_span, prim_coins)
         out["secondary"] = sec
     return out

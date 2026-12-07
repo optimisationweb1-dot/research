@@ -65,6 +65,12 @@ def _mb(b):
     return f"{(b or 0) / 1e6:.1f}"
 
 
+def _digest(hashes):
+    """One short fingerprint of several sha256 strings (report line; the full hashes are in the JSON)."""
+    import hashlib
+    return hashlib.sha256("".join(hashes).encode()).hexdigest()
+
+
 def crashed(family, e):
     msg = f"analysis error in {family}: {type(e).__name__}: {str(e)[:120]}"
     tests = [{"id": i, "label": i, "primary": True, "family": family, "verdict": "INSUFFICIENT", "why": msg, "n": 0,
@@ -131,9 +137,9 @@ def _lag_lines(q):
 def build_report(res, conf, prices, args, elapsed, now):
     L = []
     L.append(f"# Отчёт по логгерам — {pd.Timestamp(now):%Y-%m-%d %H:%M} UTC")
-    L.append("Протокол: `trading/research/loggers_prereg.md` с поправкой от 07.12.2026. **Вердикт по каждому тесту "
-             f"выносится один раз** — по данным до дня {C.LOOK_DAYS[0]} сбора (если данных мало — до дня "
-             f"{C.LOOK_DAYS[1]}, затем {C.LOOK_DAYS[2]}). Пороги: |t| ≥ {C.T_STAR} и p плацебо ≤ {C.P_STAR} на CONF. "
+    L.append("Протокол: `trading/research/loggers_prereg.md` с поправками от 07.12.2026 (A3–A9). **Вердикт по каждому "
+             f"тесту выносится один раз** — по данным до дня {C.LOOK_DAYS[0]} сбора (если данных мало — до дня "
+             f"{C.LOOK_DAYS[1]}, затем {C.LOOK_DAYS[2]}); пороги вердикта — только в разделе 2. "
              "Всё остальное в отчёте — **разведка, не результат**. Исследование, не сигнал к торговле.")
     L.append("")
     L.append("## 1. Данные")
@@ -176,35 +182,59 @@ def build_report(res, conf, prices, args, elapsed, now):
     fin = [(fam, tid, r) for fam, _ in FAMILIES for tid, r in (conf["frozen"].get("families", {}).get(fam, {})
                                                                  .get("tests", {}).items())]
     if fin:
-        L.append("| id | взгляд | n | оценка CONF | t CONF | p CONF | MDE | вердикт | повтор |")
+        L.append("| id | взгляд | n | оценка CONF | t CONF (порог A9) | p плацебо (пол) | MDE | вердикт | повтор |")
         L.append("|---|---|---|---|---|---|---|---|---|")
         for fam, tid, r in fin:
             u = r.get("unit", "ret")
-            tc, which = C.decision_t(r.get("conf") or {})
+            cf = r.get("conf") or {}
+            tc, which = C.decision_t(cf)
+            t_conf, _t_cand, _g = C.t_crit(cf, which)
             mde = r.get("mde", float("nan"))
             mde_s = "n/a" if mde is None or not np.isfinite(mde) else (f"{100 * mde:.2f}%" if u.startswith("ret") else f"{mde:.2f}")
             rep = r.get("replication") or {}
             rep_s = rep.get("verdict", f"с {rep['due'][:10]}" if rep.get("due") else "—")
+            fl = cf.get("p_floor")
             L.append(f"| {tid}{'' if r.get('primary', True) else ' (втор.)'} | день {r['look_day']} (до {r['cutoff'][:10]}) | "
-                     f"{_n(r.get('conf'))} | {_est(r.get('conf'), u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which})'} | {_p(r.get('conf'))} | {mde_s} | "
-                     f"**{r['verdict']}** | {rep_s} |")
-        L.append("CONFIRMED_STAT разрешает только написать замороженную стратегию и поставить её на бумагу. "
-                 "CANDIDATE — повтор на новых данных (колонка «повтор»).")
+                     f"{_n(cf)} | {_est(cf, u)} | "
+                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which}, ≥ {t_conf:.2f})'} | {_p(cf)}"
+                     f"{'' if fl is None or not np.isfinite(fl) else f' ({fl:.4f})'} | {mde_s} | **{r['verdict']}** | {rep_s} |")
+        L.append(f"Пороги (A9): CONFIRMED_STAT — |t| ≥ max({C.T_STAR}; t Стьюдента(G−1, 0,9985)), p плацебо ≤ {C.P_STAR} "
+                 "(если «пол» плацебо выше 0,003 — p равен полу, решает t), знак EXP = CONF, эффект больше порога издержек; "
+                 f"CANDIDATE — |t| ≥ max({C.T_CAND}; t(G−1, 0,975)), p ≤ {C.P_CAND}. CONFIRMED_STAT разрешает только "
+                 "замороженную стратегию на бумаге; CANDIDATE — не результат, решает повтор (колонка «повтор»).")
+        n_cand = sum(1 for fam, tid, r in fin if r.get("primary", True) and r["verdict"] == "CANDIDATE")
+        if n_cand:
+            L.append(f"- CANDIDATE среди 8 первичных: {n_cand}. Без всякого эффекта хотя бы один CANDIDATE из 8 бывает в "
+                     "~10–25% случаев (A9.6) — это не результат, ждать повтора.")
         for fam, tid, r in fin:
             if r.get("attribution"):
-                L.append(f"- {tid}: эффект в сторону продолжения (δ < 0) — по поправке A8 не отделим от поведения цены "
-                         "после резких баров; стратегию на нём не писать.")
+                L.append(f"- {tid}: эффект сверх движения самого бара (плацебо-перестановка ликвидаций пройдена, A9); "
+                         "другие черты пути цены (пробой суточного минимума/максимума, часовое движение) не "
+                         "контролируются — причина не обязательно ликвидации.")
     else:
-        L.append("Окончательных вердиктов пока нет — когда и по каким данным будет взгляд, написано в строках выше.")
+        L.append("Окончательных вердиктов пока нет — когда и по каким данным будет взгляд, написано в строках выше. "
+                 "Когда появятся: CANDIDATE — не результат (без всякого эффекта хотя бы один CANDIDATE из 8 бывает в "
+                 "~10–25% случаев), CONFIRMED_STAT — только повод для бумажной проверки.")
+    hl = []
+    now_h = C.code_hashes()
+    for fam, _ in FAMILIES:
+        for day, lk in sorted((conf["frozen"].get("families", {}).get(fam, {}).get("looks") or {}).items()):
+            hs = lk.get("hashes") or {}
+            if hs:
+                code = [v for k, v in sorted(hs.items()) if k != "loggers_prereg.md"]
+                same = hs == now_h
+                hl.append(f"{fam} день {day}: prereg {hs.get('loggers_prereg.md', 'n/a')[:12]}, код "
+                          f"{_digest(code)[:12]}{'' if same else ' — **код или протокол с тех пор изменён** (A9.5)'}")
+    if hl:
+        L.append("- Версия при взгляде (sha256, A9.5): " + "; ".join(hl))
     L.append("")
 
     # ---- exploratory
     L.append("## 3. Разведка по всем данным на сегодня — НЕ результат")
     L.append("Числа пересчитываются каждый день на скользящем делении 60/40. Решения по ним не принимаются: "
              "при ежедневном пересмотре случайный «эффект» появляется в ~5% случаев (поправка A7).")
-    L.append("| id | n | оценка (всё) | t_day | t_week | EXP | CONF | t CONF | p CONF | MDE | статус |")
-    L.append("|---|---|---|---|---|---|---|---|---|---|---|")
+    L.append("| id | n | оценка (всё) | t_day | t_week | EXP | посл. 40% | t посл. 40% (разведка) | MDE | статус |")
+    L.append("|---|---|---|---|---|---|---|---|---|---|")
     why = []
     for fam, _ in FAMILIES:
         for t in res[fam]["tests"]:
@@ -215,8 +245,7 @@ def build_report(res, conf, prices, args, elapsed, now):
             st = "разведка" if t["verdict"] == C.EXPLORATORY else t["verdict"]
             L.append(f"| {t['id']} | {_n(t.get('full'))} | {_est(t.get('full'), u)} | {_t(t.get('full'))} | "
                      f"{_t(t.get('full'), 't_week')} | {_est(t.get('exp'), u)} | {_est(t.get('conf'), u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which})'} | {_p(t.get('conf'))} | {mde_s} | "
-                     f"{st} |")
+                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which})'} | {mde_s} | {st} |")
             if t["verdict"] == "INSUFFICIENT":
                 why.append(f"- {t['id']}: {t.get('label', '')}. {t.get('why', '')}")
             else:
@@ -286,14 +315,14 @@ def build_report(res, conf, prices, args, elapsed, now):
     sec = select_secondary(res)
     if sec:
         L.append("## 5. Вторичные варианты (разведка: 3 лучших на семейство по EXP, прочитаны на CONF — не результат)")
-        L.append("| id | n EXP | EXP | t_day EXP | q (BH) | CONF | t CONF | p CONF |")
-        L.append("|---|---|---|---|---|---|---|---|")
+        L.append("| id | n EXP | EXP | t_day EXP | q (BH) | посл. 40% | t посл. 40% (разведка) |")
+        L.append("|---|---|---|---|---|---|---|")
         for s in [x for x in sec if x.get("selected")]:
             u = s.get("unit", "ret")
             tc, which = C.decision_t(s.get("conf") or {})
             L.append(f"| {s['id']} | {_n(s.get('exp'))} | {_est(s.get('exp'), u)} | {_t(s.get('exp'))} | "
                      f"{C.fmt(s.get('q_exp'), 3)} | {_est(s.get('conf'), u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f}'} | {_p(s.get('conf'))} |")
+                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f}'} |")
         n_all = sum(len(res[f].get("secondary", [])) for f, _ in FAMILIES)
         L.append(f"Всего вторичных вариантов посчитано: {n_all}; с достаточной выборкой: {len(sec)}. Остальные — в JSON.")
         L.append("")
@@ -335,6 +364,7 @@ def build_report(res, conf, prices, args, elapsed, now):
 # ------------------------------------------------------------------ amendment A7: one confirmatory look per test
 
 FROZEN_NAME = "analysis_confirmatory.json"
+EXPLORE_WHY = "exploratory - no verdict before the scheduled look (A7)"
 
 
 class Results(dict):
@@ -348,8 +378,11 @@ def _summary(t, look_day, cutoff, kind="look"):
     r = {k: t.get(k) for k in keep if k in t}
     for part in ("full", "exp", "conf"):
         st = t.get(part) or {}
-        r[part] = {k: st.get(k) for k in ("n", "est", "t", "t_day", "t_week", "n_days", "n_weeks", "p", "n_events",
-                                          "n_real", "n_plac") if k in st}
+        r[part] = {k: st.get(k) for k in ("n", "est", "t", "t_day", "t_week", "n_days", "n_weeks", "p", "p_floor",
+                                          "placebo_t_mean", "n_events", "n_real", "n_plac") if k in st}
+    tc, which = C.decision_t(r["conf"])
+    t_conf, t_cand, g = C.t_crit(r["conf"], which)
+    r["crit"] = {"which": which, "clusters": g, "t_confirm": t_conf, "t_candidate": t_cand}
     r.update(look_day=look_day, cutoff=pd.Timestamp(cutoff).isoformat(), kind=kind,
              computed_at=C.utcnow().isoformat(timespec="seconds"))
     return r
@@ -363,7 +396,7 @@ def _load_frozen(path):
             return d
     except Exception:  # noqa: BLE001 - missing or unreadable: start empty (verdicts are recomputed deterministically)
         pass
-    return {"protocol": "loggers_prereg.md + amendment 2026-12-07 (A7)", "families": {}}
+    return {"protocol": "loggers_prereg.md + amendments 2026-12-07 (A7, A9)", "families": {}}
 
 
 def _save_frozen(path, d):
@@ -447,7 +480,8 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
                     fz["tests"][sid] = sm
                     fz["secondary_read"].append(sid)
             fz["looks"][key] = {"cutoff": cutoff.isoformat(), "computed_at": C.utcnow().isoformat(timespec="seconds"),
-                                "finalized": [i for i in fz["tests"] if fz["tests"][i]["look_day"] == day]}
+                                "finalized": [i for i in fz["tests"] if fz["tests"][i]["look_day"] == day],
+                                "hashes": C.code_hashes()}                         # A9.5 (F6)
             changed = True
         # replication looks for CANDIDATE verdicts (one per original cutoff)
         reps = {}
@@ -473,7 +507,9 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
                     continue
                 rs = _summary(t, C.REPLICATION_DAYS, rcut, kind="replication")
                 fz["tests"][tid]["replication"] = {"verdict": rs["verdict"], "why": rs.get("why"), "start": start.isoformat(),
-                                                   "cutoff": rcut.isoformat(), "conf": rs["conf"], "full": rs["full"]}
+                                                   "cutoff": rcut.isoformat(), "conf": rs["conf"], "full": rs["full"],
+                                                   "crit": rs["crit"], "attribution": rs.get("attribution"),
+                                                   "computed_at": rs["computed_at"], "hashes": C.code_hashes()}
             changed = True
         n_now = _day_n(t0, now)
         done = [i for i in prim_ids if i in fz["tests"]]
@@ -539,14 +575,14 @@ def run(state=None, out=None, prices_src="auto", coins=None, secondary=True, onl
     prices = C.Prices(prices_src, cache_dir=os.path.join(state, "analysis_cache"))
     net_ok = prices_src not in ("none",) and not prices_src.startswith("dir:")
 
-    def evaluate(fam, cutoff=None, start=None, sec=secondary):
+    def evaluate(fam, cutoff=None, start=None, sec=secondary, placebo=True):
         try:
             if fam == "gex":
                 return gex_eval.evaluate(os.path.join(state, "gex"), prices, sec, cutoff=cutoff, start=start)
             if fam == "hl":
                 return whales_eval.evaluate(os.path.join(state, "hl"), prices, coins, sec, cutoff=cutoff, start=start)
             return liq_eval.evaluate(os.path.join(state, "liq"), prices, coins, sec, allow_network=net_ok,
-                                     cutoff=cutoff, start=start)
+                                     cutoff=cutoff, start=start, placebo=placebo)
         except Exception as e:  # noqa: BLE001 - one broken folder must not kill the report for the other two
             return crashed(fam, e)
     res = {}
@@ -557,10 +593,14 @@ def run(state=None, out=None, prices_src="auto", coins=None, secondary=True, onl
                                                     "full": {}, "exp": {}, "conf": {}} for i in PRIMARY[fam]],
                         "secondary": [], "desc": {}, "warnings": []}
             continue
-        res[fam] = evaluate(fam) if explore else _t0_only(fam, state)
+        # exploratory pass: no L shuffle placebo (A9.3: computed only at the looks; p is not printed before them)
+        res[fam] = evaluate(fam, placebo=False) if explore else _t0_only(fam, state)
         res[fam].setdefault("tests", [])
         for t in res[fam]["tests"] + res[fam].get("secondary", []):      # A7: never a verdict before the look
             t["verdict"] = C.explore_label(t.get("verdict", "INSUFFICIENT"))
+            if t["verdict"] == C.EXPLORATORY:                              # A9.4 (F4): no would-be verdict in the JSON
+                t["why"] = EXPLORE_WHY
+                t.pop("attribution", None)
     conf = confirmatory({f: r for f, r in res.items() if f in only}, evaluate, state, prices, now, secondary)
 
     class A:

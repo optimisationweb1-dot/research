@@ -223,11 +223,12 @@ The task file `deploy/inbox/001-first-contact.md` lists the deliverables. Order 
    credential name. What it still does not learn (`deploy/SECRETS_POLICY.md`, section 2): a key used as
    the NAME of a JSON setting, a value under an ordinary name shorter than 16 characters, a value under
    an option name without a credential word, and whole formats: `.netrc`, XML elements, `name value`
-   lines without `=` or `:`, `.pgpass`, a quoted YAML value on the next line, `os.environ.setdefault(...)`,
-   short options (`-p K`), `curl -u user:K`. Since v0.14 `--dry-run` and `--scan-only` print
+   lines without `=` or `:` (0 values), and in part `.pgpass`, a quoted YAML value on the next line,
+   `os.environ.setdefault(...)`, short options (`-p K`), `curl -u user:K`. Since v0.14 `--dry-run` and `--scan-only` print
    `secret file <path>: N value(s) learned` for every file, and a listed file with 0 values gives
-   `WARNING: secret file <path> gave no value the scan can recognise`: the scan then knows none of its keys.
-   Tell the owner, and quote nothing from that file in any form. Never quote such files into a report in
+   `WARNING: secret file <path> gave no value the scan can recognise`: the scan then knows none of its keys
+   (a file of the partly understood formats gives no WARNING). Tell the owner, and quote nothing from that
+   file in any form. Never quote such files into a report in
    any form.
 4. `python3 deploy/sync_reports.py --dry-run` (nothing is sent; shows what would be published; it creates
    `live/state/` and the outbox folder if they do not exist yet).

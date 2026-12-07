@@ -1,0 +1,7 @@
+# recheck3_attack progress
+
+- 2026-12-07 start. Scratch: /tmp/claude-0/s/914018208470/scratchpad/recheck3_attack/
+- 11:55 scratch built (clone c7d2bca + working-tree overlay = scratch commit 4ee28fc). Suites as simtrader all OK (tick 61, sync 104, journal 52/1s, zhao 69, endpoint 5, guard self 18/46/0, test_guard 53/1s, check-config 11). /dev/null 666.
+- 12:10 round-2 scripts rerun as simtrader: b1 unsigned DOS=4 NOTE=3 SAFE=10; b1signed DOS=3 NOTE=2 SAFE=12; scan 67/19 (same as fixer); guard 26/0; e2e 7/0, leak hits 0. Logs scratch log/.
+- Finding so far: signing key public file empty, signing via /tmp/code-sign -> environment-manager (backend); author/committer identity "Claude <noreply@anthropic.com>" = GitHub login "claude" (repo API) -> key is registered on a generic account; shared-key risk real (проверить).
+- 12:40 results/recheck3_attack_sig.py (mine) as simtrader, log sig3.out: SAFE T01 other key, T02 copied signature (BAD), T03 key added in target, T05 octopus; T10 CRLF ok. NOTE T03c (cloud's R1 command reads working-tree cloud_signers -> all G), T04 (after a reviewed key change the attacker key is called "the cloud key"; no fingerprint shown in REVIEW FIRST), T09b. LOW T09 (key smuggled in quoted option pinned). INFO T06 replace (DANGER), T07 grafts honoured (needs .git write). ATTACK T11s/T11n under SHARED key model (sync.md spoof -> cloud list clean; correct L -> F indistinguishable). Candidate blocking: R1 text vs shared key.

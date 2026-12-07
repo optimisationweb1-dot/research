@@ -382,9 +382,9 @@ def flow_test(tid, label, panel, sig, t0, t1, grid_h, good_days, med_wallets, pr
         f = _panel_prep(sub, sig)
         st = f()
         n_grid = int(sub.groupby("coin").size().min()) if len(sub) else 0
-        offs = C.shift_offsets(n_grid, int(math.ceil(3 * per_day)))
-        st["p"] = C.placebo_p(st["est"], [f(int(s), True)["est"] for s in offs]) \
-            if len(offs) and np.isfinite(st["est"]) else float("nan")
+        offs = C.shift_offsets(n_grid, int(math.ceil(3 * per_day)))     # A9 (F2): all distinct shifts (43 at day 120)
+        draws = [f(int(s), True)["est"] for s in offs] if len(offs) and np.isfinite(st["est"]) else []
+        st["p"], st["p_floor"] = C.placebo_p(st["est"], draws), C.p_floor(draws)
         st["follow"] = _follow(sub, sig)
         stats[name] = st
     min_ok = good_days >= need_days and med_wallets >= MIN_WALLETS
@@ -475,7 +475,7 @@ def event_study(ev, px, t0, t1):
                         if np.isfinite(o[k]) and np.isfinite(o[k + hz]):
                             vals.append(r.d * math.log(o[k + hz] / o[k]))
                     draws.append(np.mean(vals) if vals else np.nan)
-            st["p"] = C.placebo_p(st["est"], draws)
+            st["p"], st["p_floor"] = C.placebo_p(st["est"], draws), C.p_floor(draws)
             stats[nm] = st
         min_ok = stats["exp"]["n"] >= 60 and stats["conf"]["n"] >= 40
         need = None if min_ok else (f"insufficient data: {stats['full']['n']} events (EXP {stats['exp']['n']}, "

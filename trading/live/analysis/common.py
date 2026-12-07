@@ -263,13 +263,90 @@ def ols_cluster(X, y, times, col=0, est_only=False):
     return out
 
 
+def _betacf(a, b, x, itmax=500, eps=1e-15):
+    """Continued fraction of the regularized incomplete beta function (modified Lentz)."""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c, d = 1.0, 1.0 - qab * x / qap
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, itmax + 1):
+        m2 = 2 * m
+        for aa in (m * (b - m) * x / ((qam + m2) * (a + m2)), -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))):
+            d = 1.0 + aa * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + aa / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1.0) < eps:
+            break
+    return h
+
+
+def _ibeta(a, b, x):
+    """Regularized incomplete beta I_x(a, b)."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    lbt = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x)
+    if x < (a + 1.0) / (a + b + 2.0):
+        return math.exp(lbt) * _betacf(a, b, x) / a
+    return 1.0 - math.exp(lbt) * _betacf(b, a, 1.0 - x) / b
+
+
+def t_sf(t, df):
+    """P(T_df > t) for t >= 0 (Student t, numpy-free)."""
+    return 0.5 * _ibeta(df / 2.0, 0.5, df / (df + t * t))
+
+
+_TQ = {}
+
+
+def t_ppf(q, df):
+    """Student-t quantile for q in (0.5, 1) by bisection on t_sf (exact to ~1e-10; cached)."""
+    key = (q, int(df))
+    if key not in _TQ:
+        lo, hi = 0.0, 1.0
+        while t_sf(hi, df) > 1.0 - q and hi < 1e8:
+            lo, hi = hi, hi * 2.0
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if t_sf(mid, df) > 1.0 - q:
+                lo = mid
+            else:
+                hi = mid
+            if hi - lo < 1e-12 * max(1.0, hi):
+                break
+        _TQ[key] = 0.5 * (lo + hi)
+    return _TQ[key]
+
+
+# Amendment A9 (F1, 2026-12-07): a cluster-robust t with G clusters is compared with Student-t(G-1) critical values,
+# never below the Bonferroni normal values 3.0 / 2.0; the week-clustered t decides only when the part has >= 20 weeks
+# (at the looks of days 120/180/240 the CONF part has 7-14 weeks, so the day-clustered t decides).
+WEEK_MIN = 20
+Q_STAR, Q_CAND = 1 - P_STAR / 2, 1 - P_CAND / 2          # 0.9985 / 0.975, two-sided
+
+
 def decision_t(st):
-    """Pre-registered: week-clustered t when the sample has >= 8 weeks, otherwise day-clustered."""
-    if st.get("n_weeks", 0) >= 8 and np.isfinite(st.get("t_week", np.nan)):
+    """A9: week-clustered t when the part has >= WEEK_MIN weeks, otherwise day-clustered (before A9: >= 8 weeks)."""
+    if st.get("n_weeks", 0) >= WEEK_MIN and np.isfinite(st.get("t_week", np.nan)):
         return st["t_week"], "week"
     if np.isfinite(st.get("t_day", np.nan)):
         return st["t_day"], "day"
     return st.get("t", float("nan")), "naive"
+
+
+def t_crit(st, which=None):
+    """A9 critical values for the deciding t of part `st`: (t_confirm, t_candidate, G). G = clusters actually used
+    (weeks / days / observations for the naive t); G < 3 -> infinite (no verdict can pass)."""
+    if which is None:
+        which = decision_t(st)[1]
+    g = int(st.get({"week": "n_weeks", "day": "n_days"}.get(which, "n"), 0) or 0)
+    if g < 3:
+        return float("inf"), float("inf"), g
+    return max(T_STAR, t_ppf(Q_STAR, g - 1)), max(T_CAND, t_ppf(Q_CAND, g - 1)), g
 
 
 def norm_p(t):
@@ -301,40 +378,80 @@ def mde(n_eff, sd):
 
 
 def shift_offsets(n, min_shift, n_draws=N_PLACEBO, seed=SEED):
-    """Random circular-shift offsets in [min_shift, n - min_shift]; empty if the series is too short."""
-    if n - 2 * min_shift < 2:
+    """Circular-shift offsets in [min_shift, n - min_shift] (amendment A9, F2): ALL distinct admissible offsets when
+    there are at most n_draws of them (exact enumeration), otherwise n_draws distinct offsets drawn without
+    replacement (seed 7). Empty if the series is too short. The smallest attainable placebo p is 1 / (1 + len)."""
+    D = n - 2 * min_shift + 1
+    if D < 2:
         return np.array([], dtype=int)
+    if D <= n_draws:
+        return np.arange(min_shift, n - min_shift + 1)
     rng = np.random.default_rng(seed)
-    return rng.integers(min_shift, n - min_shift + 1, size=n_draws)
+    return np.sort(rng.choice(D, size=n_draws, replace=False)) + min_shift
 
 
-def placebo_p(obs, draws):
+def placebo_p(obs, draws, min_draws=20):
+    """(1 + #{|draw| >= |obs|}) / (1 + #draws). Needs >= min_draws finite draws (A9: 20, so that an exact enumeration
+    of few circular shifts still gives p; its floor is reported as p_floor)."""
     draws = np.asarray(draws, float)
     draws = draws[np.isfinite(draws)]
-    if not np.isfinite(obs) or len(draws) < 50:
+    if not np.isfinite(obs) or len(draws) < min_draws:
         return float("nan")
     return float((1 + (np.abs(draws) >= abs(obs)).sum()) / (1 + len(draws)))
 
 
+def p_floor(draws):
+    """Smallest p a placebo with these draws can give: 1 / (1 + #finite draws)."""
+    k = int(np.isfinite(np.asarray(draws, float)).sum())
+    return 1.0 / (1 + k) if k else float("nan")
+
+
 def verdict(full, exp, conf, min_ok, econ_ok, need=None):
     """Pre-registered decision table, evaluated top-down. Each of full/exp/conf: dict with est, t_day, t_week,
-    n_weeks, p (placebo p, only conf needs it)."""
+    n_days, n_weeks, p (placebo p, only conf needs it) and p_floor (smallest attainable p of that placebo).
+    Amendment A9: critical values from Student-t(G-1) (t_crit, F1); when the placebo cannot reach 0.003
+    (p_floor > 0.003: e.g. W1/W2 with 43 distinct shifts at day 120) CONFIRMED_STAT needs the smallest attainable p
+    (the observed statistic beats every placebo draw) and the size rests on the t condition (F2)."""
     if not min_ok:
         return "INSUFFICIENT", need or "sample below the pre-registered minimum"
     tf, _ = decision_t(full)
     tc, which = decision_t(conf)
+    t_conf, t_cand, g = t_crit(conf, which)
     same = np.isfinite(exp.get("est", np.nan)) and np.isfinite(conf.get("est", np.nan)) and \
         np.sign(exp["est"]) == np.sign(conf["est"]) and exp["est"] != 0
     pc = conf.get("p", float("nan"))
-    if same and np.isfinite(tc) and abs(tc) >= T_STAR and np.isfinite(pc) and pc <= P_STAR and econ_ok:
-        return "CONFIRMED_STAT", f"CONF |t_{which}| >= {T_STAR}, placebo p <= {P_STAR}"
-    if same and np.isfinite(tc) and abs(tc) >= T_CAND and np.isfinite(pc) and pc <= P_CAND:
-        return "CANDIDATE", f"CONF |t_{which}| >= {T_CAND}, placebo p <= {P_CAND}; Bonferroni not passed"
+    fl = conf.get("p_floor", float("nan"))
+    p_need = max(P_STAR, fl) if np.isfinite(fl) else P_STAR
+    if same and np.isfinite(tc) and abs(tc) >= t_conf and np.isfinite(pc) and pc <= p_need + 1e-12 and econ_ok:
+        return "CONFIRMED_STAT", (f"CONF |t_{which}| >= {t_conf:.2f} (t crit, {g} clusters), placebo p <= {p_need:.4f}"
+                                  + (" (placebo floor above 0.003: decided by t)" if p_need > P_STAR else ""))
+    if same and np.isfinite(tc) and abs(tc) >= t_cand and np.isfinite(pc) and pc <= P_CAND:
+        return "CANDIDATE", (f"CONF |t_{which}| >= {t_cand:.2f} (t crit, {g} clusters), placebo p <= {P_CAND}; "
+                             "Bonferroni not passed")
     if not same:
         return "NO_EFFECT", "sign differs between EXP and CONF"
     if not np.isfinite(tf) or abs(tf) < T_CAND:
         return "NO_EFFECT", "|t| < 2 on the full sample"
     return "NO_EFFECT", "not confirmed on CONF"
+
+
+PREREG = os.path.join(os.path.dirname(LIVE), "research", "loggers_prereg.md")
+HASHED = ("common.py", "gex_eval.py", "whales_eval.py", "liq_eval.py", "run_all.py")
+
+
+def code_hashes():
+    """A9 (F6): sha256 of the pre-registration and of the analysis code that decides the verdicts. Frozen with every
+    look and printed in the report, so a later code change is visible next to the verdicts it did not produce."""
+    import hashlib
+    out = {}
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name, path in [("loggers_prereg.md", PREREG)] + [(f"live/analysis/{n}", os.path.join(here, n)) for n in HASHED]:
+        try:
+            with open(path, "rb") as f:
+                out[name] = hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            out[name] = "missing"
+    return out
 
 
 def explore_label(verdict):

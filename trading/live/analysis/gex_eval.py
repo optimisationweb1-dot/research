@@ -309,14 +309,14 @@ def _perm_p_within_day(y, real, day, obs, seed=C.SEED, n=C.N_PLACEBO):
     groups = np.split(np.arange(len(y)), bounds)
     groups = [g for g in groups if 0 < real[g].sum() < len(g)]
     if not groups or real.sum() < 5:
-        return float("nan")
+        return float("nan"), float("nan")
     draws = np.empty(n)
     for i in range(n):
         r = real.copy()
         for g in groups:
             r[g] = rng.permutation(r[g])
         draws[i] = y[r == 1].mean() - y[r == 0].mean()
-    return C.placebo_p(obs, draws)
+    return C.placebo_p(obs, draws), C.p_floor(draws)
 
 
 def _touch_stats(ev, col, kinds=None):
@@ -326,10 +326,10 @@ def _touch_stats(ev, col, kinds=None):
     real = (ev["kind"] == "real").to_numpy(float)
     st = C.ols_cluster(real, ev[col].to_numpy(float), ev["t"])
     st["n_real"], st["n_plac"] = int(real.sum()), int(len(real) - real.sum())
-    st["p"] = float("nan")
+    st["p"], st["p_floor"] = float("nan"), float("nan")
     if st["n_real"] >= 5 and st["n_plac"] >= 5 and np.isfinite(st["est"]):
         day = C.ns(pd.DatetimeIndex(ev["t"]).floor("1D"))
-        st["p"] = _perm_p_within_day(ev[col].to_numpy(float), real, day, st["est"])
+        st["p"], st["p_floor"] = _perm_p_within_day(ev[col].to_numpy(float), real, day, st["est"])
     return st
 
 
@@ -444,9 +444,9 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="ne
         sub = sub.reset_index(drop=True)
         f = fit(sub, col)
         st = f()
-        offs = C.shift_offsets(len(sub), min_shift)
-        st["p"] = C.placebo_p(st["est"], [f(int(s), True)["est"] for s in offs]) if len(offs) and np.isfinite(st["est"]) \
-            else float("nan")
+        offs = C.shift_offsets(len(sub), min_shift)          # A9 (F2): every distinct shift when <= 1000 of them
+        draws = [f(int(s), True)["est"] for s in offs] if len(offs) and np.isfinite(st["est"]) else []
+        st["p"], st["p_floor"] = C.placebo_p(st["est"], draws), C.p_floor(draws)
         v = sub["neg"].dropna()
         st["share_neg"] = float(v.mean()) if len(v) else float("nan")
         stats[name] = st

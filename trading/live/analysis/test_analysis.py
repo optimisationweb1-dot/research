@@ -92,8 +92,8 @@ def test_stats():
     assert abs(C.mde(100, 1.0) - (3.0 + 0.8416) / 10) < 1e-9
     assert abs(C.norm_p(1.96) - 0.05) < 1e-3
     # decision table
-    good = {"est": 1.0, "t_day": 3.5, "t_week": 3.4, "n_weeks": 3, "p": 0.001}
-    weak = {"est": 1.0, "t_day": 2.2, "t_week": 2.1, "n_weeks": 3, "p": 0.03}
+    good = {"est": 1.0, "t_day": 3.5, "t_week": 3.4, "n_days": 48, "n_weeks": 3, "p": 0.001}
+    weak = {"est": 1.0, "t_day": 2.2, "t_week": 2.1, "n_days": 48, "n_weeks": 3, "p": 0.03}
     assert C.verdict(good, good, good, False, True, "need")[0] == "INSUFFICIENT"
     assert C.verdict(good, good, good, True, True)[0] == "CONFIRMED_STAT"
     assert C.verdict(good, good, good, True, False)[0] == "CANDIDATE"            # not economically significant
@@ -101,8 +101,8 @@ def test_stats():
     assert C.verdict(good, {**good, "est": -1.0}, good, True, True)[0] == "NO_EFFECT"
     assert C.verdict(good, good, {**weak, "p": 0.2}, True, True)[0] == "NO_EFFECT"
     assert C.verdict({**good, "t_day": 1.0}, good, {**weak, "t_day": 1.0}, True, True) == ("NO_EFFECT", "|t| < 2 on the full sample")
-    assert C.decision_t({"t_day": 2.0, "t_week": 1.0, "n_weeks": 8}) == (1.0, "week")
-    assert C.decision_t({"t_day": 2.0, "t_week": 1.0, "n_weeks": 7}) == (2.0, "day")
+    assert C.decision_t({"t_day": 2.0, "t_week": 1.0, "n_weeks": 20}) == (1.0, "week")    # A9: weeks only from 20
+    assert C.decision_t({"t_day": 2.0, "t_week": 1.0, "n_weeks": 8}) == (2.0, "day")
     # causality helper: latency 60 s, stale after 45 min
     snaps = pd.DatetimeIndex(["2026-12-01 00:02:00", "2026-12-01 00:17:00"], tz="UTC")
     bars = pd.DatetimeIndex(["2026-12-01 00:00", "2026-12-01 00:05", "2026-12-01 00:15", "2026-12-01 00:20",
@@ -434,6 +434,15 @@ def test_synthetic(root):
     assert "CONFIRMED_STAT" not in text and "CANDIDATE" not in text and not _final(res), text
     assert "разведка" in text and "взгляд дня 120" in text and len(text.splitlines()) < 150
     assert not os.path.exists(os.path.join(st, run_all.FROZEN_NAME))
+    # A9 (F4): no would-be verdict in the JSON either - 'why' is generic, 'attribution' is gone
+    js = json.load(open(os.path.join(st, "analysis_report.json")))["exploratory_results"]
+    ex = [t for f in js.values() for t in f["tests"] + f.get("secondary", []) if t["verdict"] == C.EXPLORATORY]
+    assert len(ex) >= 6 and all(t["why"] == run_all.EXPLORE_WHY and "attribution" not in t for t in ex), ex
+    assert js["liq"]["tests"][0]["conf"]["p"] is None                  # A9.3: no shuffle placebo in the daily pass
+    # A9 (F5): section 3 shows no p and calls the CONF t exploratory; (F7) the family-wise warning is printed
+    sec3 = text.split("## 3.")[1].split("## 4.")[0]
+    assert "t посл. 40% (разведка)" in sec3 and "p CONF" not in text and "p плацебо" not in sec3, sec3
+    assert "10–25%" in text.split("## 3.")[0]
     # (2) the look is due (now >= T0 + 120 d + 3 d): verdicts on data before T0 + 120 d, frozen to the state folder
     res, text = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
                             now=T0 + pd.Timedelta(days=124))
@@ -445,12 +454,31 @@ def test_synthetic(root):
     assert all(r["look_day"] == 120 and r["cutoff"].startswith("2026-09-29") for f in fz.values() for r in f["tests"].values())
     assert fz["hl"]["tests"]["W1"]["full"]["est"] > 0 and fz["liq"]["tests"]["L1"]["full"]["est"] > 0.004
     assert "Окончательные вердикты" in text and "**CONFIRMED_STAT**" in text
+    # A9: L1/L2 decided with the liquidation-shuffle placebo (1000 draws, floor 2/1001); critical values stored
+    l1 = fz["liq"]["tests"]["L1"]
+    assert abs(l1["conf"]["p_floor"] - 2 / 1001) < 1e-12 and l1["conf"]["p"] <= C.P_STAR and l1["attribution"], l1
+    assert l1["crit"]["which"] == "day" and l1["crit"]["t_confirm"] >= 3.0 and "A9" in l1["why"]
+    assert fz["hl"]["tests"]["W1"]["conf"]["p_floor"] > C.P_STAR                    # 43 shifts: decided by t (F2)
+    # A9.5 (F6): the look stores sha256 of the prereg and the five analysis files; the report prints them
+    hs = fz["gex"]["looks"]["120"]["hashes"]
+    assert set(hs) == {"loggers_prereg.md"} | {f"live/analysis/{n}" for n in C.HASHED} and \
+        all(len(v) == 64 for v in hs.values()) and hs == C.code_hashes(), hs
+    assert "Версия при взгляде" in text and hs["loggers_prereg.md"][:12] in text and "изменён" not in text
     stamp = {k: r["computed_at"] for f in fz.values() for k, r in f["tests"].items()}
     time.sleep(1.1)
     res2, _t = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
                            now=T0 + pd.Timedelta(days=130))
     assert {k: r["computed_at"] for f in res2.confirmatory["frozen"]["families"].values() for k, r in f["tests"].items()} \
         == stamp                                                                  # frozen: never recomputed
+    # A9.5: a code / protocol change after the look is flagged next to the frozen verdicts
+    fzp = os.path.join(st, run_all.FROZEN_NAME)
+    d = json.load(open(fzp))
+    d["families"]["gex"]["looks"]["120"]["hashes"]["live/analysis/common.py"] = "0" * 64
+    json.dump(d, open(fzp, "w"))
+    _r, text2 = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
+                            now=T0 + pd.Timedelta(days=131))
+    assert "изменён" in text2 and json.load(open(fzp))["families"]["gex"]["tests"]["G1"]["computed_at"] == \
+        stamp["G1"], text2
     # (3) a technical failure (no prices) is not a verdict and freezes nothing
     os.remove(os.path.join(st, run_all.FROZEN_NAME))
     res3, text3 = run_all.run(state=st, prices_src="none", secondary=False, quiet=True, explore=False,
@@ -615,6 +643,109 @@ def test_null_rates():
           f"{old['mean_t']:+.2f} (old controls) -> {new['mean_t']:+.2f} (past-only) ({time.time() - t0:.0f}s)")
 
 
+# ------------------------------------------------------------------ amendment A9 (F1-F7 of the verification)
+
+def test_a9_stats():
+    """F1 small-sample critical values, F2 exact circular shifts and the placebo floor."""
+    # F1: Student-t quantiles (reference values: scipy.stats.t.ppf, 2026-12-07)
+    for (q, df), ref in {(0.9985, 47): 3.130279, (0.9985, 7): 4.442113, (0.975, 7): 2.364624, (0.975, 47): 2.011741,
+                         (0.9985, 1): 212.2049, (0.975, 1000): 1.962339, (0.9985, 35): 3.189741}.items():
+        assert abs(C.t_ppf(q, df) - ref) < 1e-4 * max(1.0, ref), (q, df, C.t_ppf(q, df), ref)
+    assert C.t_crit({"t_day": 3.1, "n_days": 48}) == (C.t_ppf(0.9985, 47), C.t_ppf(0.975, 47), 48)
+    assert C.t_crit({"t_day": 3.1, "n_days": 2})[0] == float("inf")
+    assert C.t_crit({"t_week": 9.0, "t_day": 1.0, "n_weeks": 25, "n_days": 170})[2] == 25        # weeks from 20 on
+    base = {"est": 1.0, "n_days": 48, "n_weeks": 8, "p": 0.001, "p_floor": 1 / 1001}
+    assert C.verdict(base, base, {**base, "t_day": 3.10, "t_week": 9.0}, True, True)[0] == "CANDIDATE"   # 3.10 < 3.13
+    v, why = C.verdict(base, base, {**base, "t_day": 3.20, "t_week": 0.5}, True, True)
+    assert v == "CONFIRMED_STAT" and "3.13" in why and "48 clusters" in why, why
+    assert C.verdict(base, base, {**base, "t_day": 2.005, "t_week": 2.5}, True, True)[0] == "NO_EFFECT"   # < 2.012
+    assert C.verdict(base, base, {**base, "t_day": 9.0, "n_days": 2}, True, True)[0] == "NO_EFFECT"       # G < 3
+    # F1 Monte Carlo: a CR1 t with 8 clusters vs 3.0 (the defect) and vs t_7(0.9985) (the fix)
+    rng = np.random.default_rng(3)
+    x = rng.normal(0, 1, (40_000, 8, 6)) + rng.normal(0, 0.5, (40_000, 8, 1))
+    e = (x - x.mean(axis=(1, 2), keepdims=True)).sum(axis=2)
+    t = x.mean(axis=(1, 2)) / (np.sqrt((e ** 2).sum(axis=1) * 8 / 7) / 48)
+    old, new = float((np.abs(t) >= 3.0).mean()), float((np.abs(t) >= C.t_crit({"t_day": 1, "n_days": 8})[0]).mean())
+    assert old > 0.012 and new < 0.0045, (old, new)
+    # F2: every distinct shift when there are few of them; the floor of the placebo is reported and used
+    assert list(C.shift_offsets(48, 3)) == list(range(3, 46))
+    o = C.shift_offsets(2880, 72)
+    assert len(o) == 1000 and len(set(o)) == 1000 and o.min() >= 72 and o.max() <= 2808
+    assert len(C.shift_offsets(6, 3)) == 0
+    draws = np.r_[np.linspace(-1, 1, 43)]
+    assert C.placebo_p(1.5, draws) == 1 / 44 and C.p_floor(draws) == 1 / 44 and C.placebo_p(0.99, draws) == 3 / 44
+    w = {**base, "t_day": 3.5, "p_floor": 1 / 44}
+    v, why = C.verdict(base, base, {**w, "p": 1 / 44}, True, True)
+    assert v == "CONFIRMED_STAT" and "decided by t" in why, why
+    assert C.verdict(base, base, {**w, "p": 2 / 44}, True, True)[0] == "CANDIDATE"
+    # W1 on a 120-day panel: CONF has 48 daily rows -> exactly 43 shifts, floor 1/44 (verifier: 43 distinct values)
+    days = pd.date_range("2026-10-01", periods=120, freq="1D", tz="UTC")
+    pan = pd.concat([pd.DataFrame({"t": days, "coin": c, "zF": rng.normal(0, 1, 120), "zN": rng.normal(0, 1, 120),
+                                   "y": rng.normal(0, 0.03, 120), "past": rng.normal(0, 0.03, 120), "n_w": 10.0})
+                     for c in ("BTC", "ETH", "SOL")], ignore_index=True)
+    r = whales_eval.flow_test("W1", "", pan, "zF", days[0], days[-1], 24, 120, 10.0)
+    assert abs(r["conf"]["p_floor"] - 1 / 44) < 1e-12 and r["conf"]["n_days"] == 48, r["conf"]
+    print(f"ok A9 stats: t quantiles exact, CR1 t with 8 clusters |t|>=3 {100 * old:.1f}% -> {100 * new:.2f}% with "
+          "t_7 critical value; all 43 shifts at day 120, floor 1/44 used only together with the t condition")
+
+
+def test_a9_shuffle():
+    """F3: the liquidation-shuffle placebo reproduces the real pipeline, keeps strata, is past-only and symmetric."""
+    t0 = time.time()
+    c, bars = synth.mechanical_arrays(days=60, seed=31)
+    n = len(c)
+    idx = pd.date_range(synth.START, periods=n, freq="5min")
+    frame = pd.DataFrame({"open": c, "high": c, "low": c, "close": c}, index=idx)
+    cov = np.ones(n, bool)
+    cov[5000:5400] = False                                    # an outage: never shuffled, never a control
+    px = {"BTC": frame}
+    tab = liq_eval.cascade_table(bars, cov, px, ["BTC"])
+    tab4 = liq_eval.cascade_table(bars, cov, px, ["BTC"], z_thr=4.0)
+    t_a, t_b = idx[0], idx[-1]
+    conf_start = C.split_bounds(t_a, t_b)[1]
+    ident = liq_eval.shuffle_placebo(bars, cov, px, ["BTC"], conf_start, z_thrs=(3.0, 4.0), identity=True)
+    for thr, tb in ((3.0, tab), (4.0, tab4)):
+        for col, h in liq_eval.HORIZONS.items():
+            ref = liq_eval.cascade_test("x", "", tb, col, t_a, t_b, 1.0, 60)["conf"]["t_day"]
+            assert abs(ident[(thr, h)][0] - ref) < 1e-9, (thr, col, ident[(thr, h)][0], ref)
+    # permutations stay inside (week x own-move bin) strata, move long and short together, leave the outage alone
+    eng = liq_eval._ShuffleCoin("BTC", bars, cov, frame, (3.0,), conf_start)
+    perm = eng.permutation(np.random.default_rng(1))
+    assert (eng.strata[perm] == eng.strata).all() and (perm[~cov] == np.flatnonzero(~cov)).all()
+    assert (perm != np.arange(n)).mean() > 0.5 and sorted(perm) == list(range(n))
+    st = liq_eval.move_strata(c, idx, cov)
+    assert (st[~cov] == -1).all() and len(np.unique(st[st >= 0] % 16)) >= 8
+    # truncation: rows after X are not seen (outage-like), prices continue -> identical draws as on cut arrays
+    X = 12_000
+    cut_bars = {k: np.where(np.arange(n) <= X, v, 0.0) for k, v in bars.items()}
+    cut_cov = cov & (np.arange(n) <= X)
+    cs = idx[0] + (idx[X] - idx[0]) * 0.6
+    a = liq_eval.shuffle_placebo(cut_bars, cut_cov, px, ["BTC"], cs, n_draws=40)
+    short = {"BTC": frame.iloc[:X + 60]}
+    b = liq_eval.shuffle_placebo({k: v[:X + 60] for k, v in cut_bars.items()}, cut_cov[:X + 60], short, ["BTC"], cs,
+                                 n_draws=40)
+    for k in a:
+        assert np.allclose(a[k], b[k], equal_nan=True), k
+    # equal-tailed p: a biased placebo world is part of the null
+    d = np.random.default_rng(2).normal(-1.0, 0.7, 1000)
+    assert liq_eval.shuffle_p(-1.0, d) > 0.8 and liq_eval.shuffle_p(5.0, d) == 2 / 1001
+    assert liq_eval.shuffle_p(-1.0 - 2.5 * 0.7, d) < 0.05 and liq_eval.shuffle_p(+0.4, d) < 0.1
+    # verdict uses the placebo p and prints the A9 note for BOTH signs (A8 flagged only delta < 0)
+    rng = np.random.default_rng(4)
+    t_ev = pd.date_range("2026-10-01", periods=400, freq="6h", tz="UTC")
+    for sign in (1, -1):
+        y = sign * 0.004 + rng.normal(0, 0.004, 400)
+        tb = pd.DataFrame({"t": t_ev, "y1h": y, "y1h_plac": np.zeros(400)})
+        r0 = liq_eval.cascade_test("L1", "", tb, "y1h", t_ev[0], t_ev[-1], 1.0, 100)
+        assert r0["verdict"] == "NO_EFFECT" and not np.isfinite(r0["conf"]["p"])        # no placebo -> no verdict
+        r = liq_eval.cascade_test("L1", "", tb, "y1h", t_ev[0], t_ev[-1], 1.0, 100, placebo=rng.normal(0, 1, 1000))
+        assert r["verdict"] == "CONFIRMED_STAT" and "A9" in r["why"] and r["attribution"], r
+        assert abs(r["conf"]["p_floor"] - 2 / 1001) < 1e-12
+    print(f"ok A9 shuffle placebo: identity draw = cascade_table + cascade_test (6 variants), strata kept, outage "
+          f"untouched, past-only (cut arrays give identical draws), equal-tailed p, symmetric A9 note "
+          f"({time.time() - t0:.0f}s)")
+
+
 def main():
     root = tempfile.mkdtemp(prefix="logger_toolkit_test_")
     try:
@@ -627,6 +758,8 @@ def main():
         test_pipeline_real_formats(st, root)
         test_pipeline_defects(root)
         test_status(st, root)
+        test_a9_stats()
+        test_a9_shuffle()
         test_null_rates()
         if os.environ.get("SKIP_SLOW") != "1":
             test_truncation(root)
