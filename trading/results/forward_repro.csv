@@ -1,0 +1,181 @@
+id,variant,tf,load,IS_n_new,IS_n_old,IS_avgR_new,IS_avgR_old,OOS_n_new,OOS_n_old,OOS_avgR_new,OOS_avgR_old,d_IS_avgR,d_OOS_avgR,exact,n_straddling
+trend_momentum_c_tsmom_1d,raw,1d,{},245,245,0.588,0.588,203,203,0.36,0.36,0.0,0.0,True,9
+funding_positioning_C_level_4h,raw,4h,"{""metrics"": true, ""funding"": true}",716,714,0.098,0.122,1272,1272,0.082,0.083,-0.024,-0.001,False,2
+funding_positioning_C_level_4h,harm,4h,"{""metrics"": true, ""funding"": true}",714,714,0.122,0.122,1272,1272,0.083,0.083,0.0,0.0,True,2
+funding_positioning_R2ctlPrice_4h,raw,4h,"{""metrics"": true, ""funding"": true}",974,974,0.05,0.05,893,893,-0.058,-0.058,0.0,0.0,True,0
+funding_positioning_R2ctlPrice_4h,harm,4h,"{""metrics"": true, ""funding"": true}",974,974,0.05,0.05,893,893,-0.058,-0.058,0.0,0.0,True,0
+trend_momentum_b_emapb_4h,raw,4h,{},514,514,0.339,0.339,458,458,0.188,0.188,0.0,0.0,True,9
+oi_flow_capitfollow_1h,raw,1h,"{""metrics"": true}",202,223,0.088,0.119,415,428,0.078,0.101,-0.031,-0.023,False,0
+oi_flow_capitfollow_1h,harm,1h,"{""metrics"": true}",223,223,0.119,0.119,428,428,0.101,0.101,0.0,0.0,True,0
+oi_flow_impulsectl_1h,raw,1h,"{""metrics"": true}",1764,1764,-0.005,-0.005,1510,1510,0.055,0.055,0.0,0.0,True,0
+oi_flow_impulsectl_1h,harm,1h,"{""metrics"": true}",1764,1764,-0.005,-0.005,1510,1510,0.055,0.055,0.0,0.0,True,0
+oi_flow_squeezefollow_1h,raw,1h,"{""metrics"": true}",196,213,0.136,0.171,399,407,0.065,0.089,-0.035,-0.024,False,0
+oi_flow_squeezefollow_1h,harm,1h,"{""metrics"": true}",213,213,0.171,0.171,407,407,0.089,0.089,0.0,0.0,True,0
+trend_momentum_e_regime_1h,raw,1h,"{""dvol"": true}",573,573,0.503,0.503,690,690,0.324,0.324,0.0,0.0,True,6
+trend_momentum_a_donchian_1d,raw,1d,{},52,52,1.367,1.367,42,42,-0.079,-0.079,0.0,0.0,True,2
+funding_positioning_Aabs_break_4h,raw,4h,"{""metrics"": true, ""funding"": true}",197,197,0.193,0.193,147,147,-0.043,-0.043,0.0,0.0,True,0
+funding_positioning_Aabs_break_4h,harm,4h,"{""metrics"": true, ""funding"": true}",197,197,0.193,0.193,147,147,-0.043,-0.043,0.0,0.0,True,0
+funding_positioning_Aabs_ema_4h,raw,4h,"{""metrics"": true, ""funding"": true}",77,77,0.147,0.147,34,34,-0.294,-0.294,0.0,0.0,True,0
+funding_positioning_Aabs_ema_4h,harm,4h,"{""metrics"": true, ""funding"": true}",77,77,0.147,0.147,34,34,-0.294,-0.294,0.0,0.0,True,0
+funding_positioning_Aabs_none_4h,raw,4h,"{""metrics"": true, ""funding"": true}",208,208,0.115,0.115,205,205,-0.053,-0.053,0.0,0.0,True,0
+funding_positioning_Aabs_none_4h,harm,4h,"{""metrics"": true, ""funding"": true}",208,208,0.115,0.115,205,205,-0.053,-0.053,0.0,0.0,True,0
+funding_positioning_Az_break_4h,raw,4h,"{""metrics"": true, ""funding"": true}",198,198,-0.018,-0.018,103,103,-0.124,-0.124,0.0,0.0,True,0
+funding_positioning_Az_break_4h,harm,4h,"{""metrics"": true, ""funding"": true}",198,198,-0.018,-0.018,103,103,-0.124,-0.124,0.0,0.0,True,0
+funding_positioning_Az_ema_4h,raw,4h,"{""metrics"": true, ""funding"": true}",185,185,-0.057,-0.057,187,187,-0.095,-0.095,0.0,0.0,True,1
+funding_positioning_Az_ema_4h,harm,4h,"{""metrics"": true, ""funding"": true}",185,185,-0.057,-0.057,187,187,-0.095,-0.095,0.0,0.0,True,1
+funding_positioning_Az_none_4h,raw,4h,"{""metrics"": true, ""funding"": true}",281,281,-0.03,-0.03,166,166,-0.005,-0.005,0.0,0.0,True,0
+funding_positioning_Az_none_4h,harm,4h,"{""metrics"": true, ""funding"": true}",281,281,-0.03,-0.03,166,166,-0.005,-0.005,0.0,0.0,True,0
+funding_positioning_B_tdiv_4h,raw,4h,"{""metrics"": true, ""funding"": true}",121,124,0.022,0.085,195,193,-0.203,-0.141,-0.063,-0.062,False,0
+funding_positioning_B_tdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",125,124,0.101,0.085,193,193,-0.141,-0.141,0.016,0.0,False,0
+funding_positioning_B_topdiv_4h,raw,4h,"{""metrics"": true, ""funding"": true}",650,646,0.094,0.09,1219,1221,0.014,0.022,0.004,-0.008,False,4
+funding_positioning_B_topdiv_4h,harm,4h,"{""metrics"": true, ""funding"": true}",647,646,0.089,0.09,1221,1221,0.022,0.022,-0.001,0.0,False,4
+funding_positioning_C_dcrowd_4h,raw,4h,"{""metrics"": true, ""funding"": true}",203,198,0.229,0.247,374,370,-0.023,-0.019,-0.018,-0.004,False,0
+funding_positioning_C_dcrowd_4h,harm,4h,"{""metrics"": true, ""funding"": true}",198,198,0.247,0.247,370,370,-0.019,-0.019,0.0,0.0,True,0
+funding_positioning_C_resid_4h,raw,4h,"{""metrics"": true, ""funding"": true}",644,647,0.089,0.077,1112,1111,-0.01,-0.011,0.012,0.001,False,5
+funding_positioning_C_resid_4h,harm,4h,"{""metrics"": true, ""funding"": true}",647,647,0.078,0.077,1111,1111,-0.011,-0.011,0.001,0.0,True,5
+funding_positioning_D_oicrowd_4h,raw,4h,"{""metrics"": true, ""funding"": true}",210,212,0.058,0.07,470,474,-0.008,-0.004,-0.012,-0.004,False,0
+funding_positioning_D_oicrowd_4h,harm,4h,"{""metrics"": true, ""funding"": true}",212,212,0.07,0.07,474,474,-0.004,-0.004,0.0,0.0,True,0
+funding_positioning_R2Ffollow_4h,raw,4h,"{""metrics"": true, ""funding"": true}",95,95,0.149,0.149,72,72,0.035,0.035,0.0,0.0,True,1
+funding_positioning_R2Ffollow_4h,harm,4h,"{""metrics"": true, ""funding"": true}",95,95,0.149,0.149,72,72,0.035,0.035,0.0,0.0,True,1
+funding_positioning_R2sensExits_4h,raw,4h,"{""metrics"": true, ""funding"": true}",764,761,0.14,0.155,1375,1364,0.07,0.076,-0.015,-0.006,False,1
+funding_positioning_R2sensExits_4h,harm,4h,"{""metrics"": true, ""funding"": true}",761,761,0.155,0.155,1364,1364,0.076,0.076,0.0,0.0,True,1
+funding_positioning_R2smartcrowd_4h,raw,4h,"{""metrics"": true, ""funding"": true}",379,383,0.054,0.06,756,754,0.094,0.108,-0.006,-0.014,False,2
+funding_positioning_R2smartcrowd_4h,harm,4h,"{""metrics"": true, ""funding"": true}",383,383,0.06,0.06,754,754,0.108,0.108,0.0,0.0,True,2
+funding_positioning_R3short_4h,raw,4h,"{""metrics"": true, ""funding"": true}",405,400,0.072,0.094,667,670,0.126,0.121,-0.022,0.005,False,1
+funding_positioning_R3short_4h,harm,4h,"{""metrics"": true, ""funding"": true}",400,400,0.094,0.094,670,670,0.121,0.121,0.0,0.0,True,1
+trend_momentum_a_donchian_4h,raw,4h,{},1083,1083,0.187,0.187,1006,1006,0.029,0.029,0.0,0.0,True,7
+trend_momentum_c_tsmom_4h,raw,4h,{},359,359,0.673,0.673,321,321,0.132,0.132,0.0,0.0,True,9
+trend_momentum_e_regime_4h,raw,4h,"{""dvol"": true}",572,572,0.245,0.245,711,711,0.081,0.081,0.0,0.0,True,7
+funding_positioning_Aabs_break_1h,raw,1h,"{""metrics"": true, ""funding"": true}",331,331,-0.047,-0.047,255,255,-0.055,-0.055,0.0,0.0,True,0
+funding_positioning_Aabs_break_1h,harm,1h,"{""metrics"": true, ""funding"": true}",331,331,-0.047,-0.047,255,255,-0.055,-0.055,0.0,0.0,True,0
+funding_positioning_Aabs_ema_1h,raw,1h,"{""metrics"": true, ""funding"": true}",107,107,-0.001,-0.001,49,49,-0.404,-0.404,0.0,0.0,True,0
+funding_positioning_Aabs_ema_1h,harm,1h,"{""metrics"": true, ""funding"": true}",107,107,-0.001,-0.001,49,49,-0.404,-0.404,0.0,0.0,True,0
+funding_positioning_Aabs_none_1h,raw,1h,"{""metrics"": true, ""funding"": true}",224,224,0.218,0.218,224,224,-0.173,-0.173,0.0,0.0,True,0
+funding_positioning_Aabs_none_1h,harm,1h,"{""metrics"": true, ""funding"": true}",224,224,0.218,0.218,224,224,-0.173,-0.173,0.0,0.0,True,0
+funding_positioning_Az_break_1h,raw,1h,"{""metrics"": true, ""funding"": true}",324,324,-0.159,-0.159,202,202,-0.138,-0.138,0.0,0.0,True,0
+funding_positioning_Az_break_1h,harm,1h,"{""metrics"": true, ""funding"": true}",324,324,-0.159,-0.159,202,202,-0.138,-0.138,0.0,0.0,True,0
+funding_positioning_Az_ema_1h,raw,1h,"{""metrics"": true, ""funding"": true}",238,238,-0.113,-0.113,246,246,-0.113,-0.113,0.0,0.0,True,0
+funding_positioning_Az_ema_1h,harm,1h,"{""metrics"": true, ""funding"": true}",238,238,-0.113,-0.113,246,246,-0.113,-0.113,0.0,0.0,True,0
+funding_positioning_Az_none_1h,raw,1h,"{""metrics"": true, ""funding"": true}",303,303,0.013,0.013,189,189,-0.21,-0.21,0.0,0.0,True,0
+funding_positioning_Az_none_1h,harm,1h,"{""metrics"": true, ""funding"": true}",303,303,0.013,0.013,189,189,-0.21,-0.21,0.0,0.0,True,0
+funding_positioning_B_tdiv_1h,raw,1h,"{""metrics"": true, ""funding"": true}",575,574,0.066,0.065,998,1005,-0.066,-0.084,0.001,0.018,False,0
+funding_positioning_B_tdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",574,574,0.06,0.065,1005,1005,-0.084,-0.084,-0.005,0.0,False,0
+funding_positioning_B_topdiv_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1097,1096,0.092,0.077,2073,2108,-0.056,-0.07,0.015,0.014,False,4
+funding_positioning_B_topdiv_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1096,1096,0.079,0.077,2108,2108,-0.07,-0.07,0.002,0.0,False,4
+funding_positioning_C_dcrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1211,1188,0.064,0.085,2062,2061,-0.045,-0.039,-0.021,-0.006,False,3
+funding_positioning_C_dcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1187,1188,0.086,0.085,2061,2061,-0.039,-0.039,0.001,0.0,False,3
+funding_positioning_C_level_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1185,1198,0.072,0.097,2153,2157,0.045,0.037,-0.025,0.008,False,4
+funding_positioning_C_level_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1196,1198,0.089,0.097,2157,2157,0.037,0.037,-0.008,0.0,False,4
+funding_positioning_C_resid_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1407,1387,0.037,0.022,2574,2578,-0.012,-0.013,0.015,0.001,False,5
+funding_positioning_C_resid_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1388,1387,0.021,0.022,2578,2578,-0.013,-0.013,-0.001,0.0,False,5
+funding_positioning_D_oicrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",237,236,-0.215,-0.212,544,545,-0.1,-0.09,-0.003,-0.01,False,0
+funding_positioning_D_oicrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",236,236,-0.212,-0.212,545,545,-0.09,-0.09,0.0,0.0,True,0
+funding_positioning_R2Ffollow_1h,raw,1h,"{""metrics"": true, ""funding"": true}",133,133,0.114,0.114,93,93,0.233,0.233,0.0,0.0,True,0
+funding_positioning_R2Ffollow_1h,harm,1h,"{""metrics"": true, ""funding"": true}",133,133,0.114,0.114,93,93,0.233,0.233,0.0,0.0,True,0
+funding_positioning_R2ctlPrice_1h,raw,1h,"{""metrics"": true, ""funding"": true}",1716,1716,-0.058,-0.058,1478,1478,-0.09,-0.09,0.0,0.0,True,2
+funding_positioning_R2ctlPrice_1h,harm,1h,"{""metrics"": true, ""funding"": true}",1716,1716,-0.058,-0.058,1478,1478,-0.09,-0.09,0.0,0.0,True,2
+funding_positioning_R2smartcrowd_1h,raw,1h,"{""metrics"": true, ""funding"": true}",631,640,0.08,0.117,1311,1319,0.022,0.023,-0.037,-0.001,False,5
+funding_positioning_R2smartcrowd_1h,harm,1h,"{""metrics"": true, ""funding"": true}",640,640,0.117,0.117,1319,1319,0.023,0.023,0.0,0.0,True,5
+funding_positioning_R3short_1h,raw,1h,"{""metrics"": true, ""funding"": true}",672,680,0.108,0.122,1096,1096,0.114,0.109,-0.014,0.005,False,0
+funding_positioning_R3short_1h,harm,1h,"{""metrics"": true, ""funding"": true}",678,680,0.117,0.122,1096,1096,0.109,0.109,-0.005,0.0,False,0
+mean_reversion_a_vwap_1h,raw,1h,"{""dvol"": true}",113,113,-0.254,-0.254,223,223,-0.118,-0.118,0.0,0.0,True,0
+mean_reversion_b0_bbctl_1h,raw,1h,"{""dvol"": true}",8463,8463,-0.123,-0.123,6888,6888,-0.085,-0.085,0.0,0.0,True,7
+mean_reversion_b_bb_1h,raw,1h,"{""dvol"": true}",2070,2070,-0.135,-0.135,2286,2286,-0.082,-0.082,0.0,0.0,True,7
+mean_reversion_c_rsi_1h,raw,1h,"{""dvol"": true}",2264,2264,-0.03,-0.03,2059,2059,-0.082,-0.082,0.0,0.0,True,0
+mean_reversion_d_wick_1h,raw,1h,"{""dvol"": true}",693,693,-0.056,-0.056,432,432,-0.034,-0.034,0.0,0.0,True,0
+oi_flow_build_1h,raw,1h,"{""metrics"": true}",99,102,0.161,0.208,170,170,0.076,0.032,-0.047,0.044,False,0
+oi_flow_build_1h,harm,1h,"{""metrics"": true}",102,102,0.208,0.208,170,170,0.032,0.032,0.0,0.0,True,0
+oi_flow_buildctl_1h,raw,1h,"{""metrics"": true}",827,827,0.069,0.067,1722,1721,0.024,0.024,0.002,0.0,False,1
+oi_flow_buildctl_1h,harm,1h,"{""metrics"": true}",827,827,0.067,0.067,1721,1721,0.024,0.024,0.0,0.0,True,1
+oi_flow_capit_1h,raw,1h,"{""metrics"": true}",43,47,-0.025,-0.084,101,105,-0.198,-0.206,0.059,0.008,False,2
+oi_flow_capit_1h,harm,1h,"{""metrics"": true}",47,47,-0.084,-0.084,105,105,-0.206,-0.206,0.0,0.0,True,2
+oi_flow_cont_1h,raw,1h,"{""metrics"": true}",672,701,0.009,-0.001,1272,1303,-0.024,-0.029,0.01,0.005,False,1
+oi_flow_cont_1h,harm,1h,"{""metrics"": true}",702,701,-0.002,-0.001,1303,1303,-0.029,-0.029,-0.001,0.0,False,1
+oi_flow_newpos_1h,raw,1h,"{""metrics"": true}",177,192,0.032,0.111,369,402,0.063,0.072,-0.079,-0.009,False,0
+oi_flow_newpos_1h,harm,1h,"{""metrics"": true}",192,192,0.111,0.111,402,402,0.072,0.072,0.0,0.0,True,0
+oi_flow_smart_1h,raw,1h,"{""metrics"": true}",1852,1892,0.038,0.033,3361,3367,-0.019,-0.02,0.005,0.001,False,3
+oi_flow_smart_1h,harm,1h,"{""metrics"": true}",1892,1892,0.033,0.033,3367,3367,-0.02,-0.02,0.0,0.0,True,3
+oi_flow_squeeze_1h,raw,1h,"{""metrics"": true}",52,52,0.058,0.033,99,96,-0.127,-0.105,0.025,-0.022,False,1
+oi_flow_squeeze_1h,harm,1h,"{""metrics"": true}",52,52,0.033,0.033,96,96,-0.105,-0.105,0.0,0.0,True,1
+oi_flow_taker_1h,raw,1h,"{""metrics"": true}",896,896,-0.038,-0.038,633,633,-0.001,-0.001,0.0,0.0,True,0
+oi_flow_taker_1h,harm,1h,"{""metrics"": true}",896,896,-0.038,-0.038,633,633,-0.001,-0.001,0.0,0.0,True,0
+session_time_a_break_1h,raw,1h,{},2965,2965,-0.043,-0.043,2784,2784,-0.051,-0.051,0.0,0.0,True,0
+session_time_c_post_1h,raw,1h,"{""funding"": true}",4922,4922,-0.048,-0.048,5123,5123,-0.042,-0.042,0.0,0.0,True,0
+session_time_c_pre_1h,raw,1h,"{""funding"": true}",965,965,-0.029,-0.029,1098,1098,-0.054,-0.054,0.0,0.0,True,0
+session_time_d_cmefill_1h,raw,1h,{},689,689,-0.184,-0.184,606,606,-0.045,-0.045,0.0,0.0,True,0
+session_time_d_cmego_1h,raw,1h,{},689,689,0.111,0.111,606,606,-0.058,-0.058,0.0,0.0,True,0
+session_time_d_wkbreak_1h,raw,1h,{},739,739,0.004,0.004,624,624,-0.127,-0.127,0.0,0.0,True,0
+session_time_e_dcont_1h,raw,1h,{},202,202,0.261,0.261,208,208,0.067,0.067,0.0,0.0,True,0
+trend_momentum_a_donchian_1h,raw,1h,{},1088,1088,0.421,0.421,1023,1023,0.077,0.077,0.0,0.0,True,5
+trend_momentum_b_emapb_1h,raw,1h,{},3774,3774,0.07,0.07,3393,3393,-0.047,-0.047,0.0,0.0,True,8
+trend_momentum_c_tsmom_1h,raw,1h,{},1114,1114,0.151,0.151,1055,1055,0.046,0.046,0.0,0.0,True,7
+trend_momentum_d_mtf_1h,raw,1h,{},874,874,0.195,0.195,813,813,0.106,0.106,0.0,0.0,True,1
+mean_reversion_a_vwap_15m,raw,15m,"{""dvol"": true}",4349,4349,-0.104,-0.104,4068,4068,-0.117,-0.117,0.0,0.0,True,1
+mean_reversion_b0_bbctl_15m,raw,15m,"{""dvol"": true}",26826,26826,-0.119,-0.119,22819,22819,-0.152,-0.152,0.0,0.0,True,2
+mean_reversion_b_bb_15m,raw,15m,"{""dvol"": true}",3084,3084,-0.192,-0.192,2663,2663,-0.201,-0.201,0.0,0.0,True,0
+mean_reversion_c_rsi_15m,raw,15m,"{""dvol"": true}",7420,7420,-0.055,-0.055,6730,6730,-0.086,-0.086,0.0,0.0,True,0
+mean_reversion_d_wick_15m,raw,15m,"{""dvol"": true}",2450,2450,-0.125,-0.125,1655,1655,-0.139,-0.139,0.0,0.0,True,0
+mean_reversion_q_bbquiet_15m,raw,15m,"{""dvol"": true}",7053,7053,-0.131,-0.131,5784,5784,-0.186,-0.186,0.0,0.0,True,0
+mean_reversion_q_vwapquiet_15m,raw,15m,"{""dvol"": true}",2049,2049,-0.232,-0.232,2223,2223,-0.109,-0.109,0.0,0.0,True,0
+oi_flow_build_15m,raw,15m,"{""metrics"": true}",147,149,0.076,0.092,238,241,-0.069,-0.078,-0.016,0.009,False,0
+oi_flow_build_15m,harm,15m,"{""metrics"": true}",149,149,0.092,0.092,241,241,-0.078,-0.078,0.0,0.0,True,0
+oi_flow_capit_15m,raw,15m,"{""metrics"": true}",219,238,-0.035,-0.088,455,476,-0.205,-0.218,0.053,0.013,False,0
+oi_flow_capit_15m,harm,15m,"{""metrics"": true}",238,238,-0.088,-0.088,476,476,-0.218,-0.218,0.0,0.0,True,0
+oi_flow_cont_15m,raw,15m,"{""metrics"": true}",293,353,0.009,-0.006,577,638,-0.103,-0.091,0.015,-0.012,False,0
+oi_flow_cont_15m,harm,15m,"{""metrics"": true}",353,353,-0.006,-0.006,638,638,-0.091,-0.091,0.0,0.0,True,0
+oi_flow_newpos_15m,raw,15m,"{""metrics"": true}",50,52,0.091,0.061,99,101,-0.087,-0.061,0.03,-0.026,False,0
+oi_flow_newpos_15m,harm,15m,"{""metrics"": true}",52,52,0.061,0.061,101,101,-0.061,-0.061,0.0,0.0,True,0
+oi_flow_smart_15m,raw,15m,"{""metrics"": true}",1405,1447,-0.037,-0.068,2362,2386,-0.059,-0.059,0.031,0.0,False,1
+oi_flow_smart_15m,harm,15m,"{""metrics"": true}",1446,1447,-0.068,-0.068,2386,2386,-0.059,-0.059,0.0,0.0,False,1
+oi_flow_squeeze_15m,raw,15m,"{""metrics"": true}",334,337,-0.045,-0.08,710,736,-0.151,-0.14,0.035,-0.011,False,0
+oi_flow_squeeze_15m,harm,15m,"{""metrics"": true}",337,337,-0.084,-0.08,736,736,-0.14,-0.14,-0.004,0.0,False,0
+oi_flow_taker_15m,raw,15m,"{""metrics"": true}",1261,1261,-0.16,-0.16,1016,1016,-0.252,-0.252,0.0,0.0,True,0
+oi_flow_taker_15m,harm,15m,"{""metrics"": true}",1261,1261,-0.16,-0.16,1016,1016,-0.252,-0.252,0.0,0.0,True,0
+session_time_a_break_15m,raw,15m,{},3167,3167,-0.041,-0.041,2979,2979,-0.058,-0.058,0.0,0.0,True,0
+session_time_a_sweep_15m,raw,15m,{},3506,3506,-0.404,-0.404,2850,2850,-0.432,-0.432,0.0,0.0,True,0
+session_time_b_orb_15m,raw,15m,{},4451,4451,0.0,0.0,3670,3670,-0.059,-0.059,0.0,0.0,True,0
+session_time_e_dcont_15m,raw,15m,{},1270,1270,0.138,0.138,1250,1250,-0.103,-0.103,0.0,0.0,True,1
+session_time_f_close_long_15m,raw,15m,{},5020,5020,-0.012,-0.012,4170,4170,-0.024,-0.024,0.0,0.0,True,10
+session_time_f_open_short_15m,raw,15m,{},5020,5020,0.012,0.012,4170,4170,-0.035,-0.035,0.0,0.0,True,0
+smc_priceaction_a_choch_15m,raw,15m,{},5190,5190,-0.046,-0.046,4323,4323,-0.052,-0.052,0.0,0.0,True,9
+smc_priceaction_b_ob_15m,raw,15m,{},1130,1130,-0.175,-0.175,881,881,-0.186,-0.186,0.0,0.0,True,0
+smc_priceaction_c_fvg_15m,raw,15m,{},606,606,-0.248,-0.248,464,464,-0.377,-0.377,0.0,0.0,True,0
+smc_priceaction_ref_15m,raw,15m,{},577,577,-0.067,-0.067,394,394,0.029,0.029,0.0,0.0,True,0
+trend_momentum_d_mtf_15m,raw,15m,{},1943,1943,0.073,0.073,1651,1651,0.06,0.06,0.0,0.0,True,8
+volume_absorption_a_fade_15m,raw,15m,{},68,68,-0.181,-0.181,180,180,-0.233,-0.233,0.0,0.0,True,0
+volume_absorption_a_fade_lim_15m,raw,15m,{},48,48,-0.334,-0.334,136,136,-0.276,-0.276,0.0,0.0,True,0
+volume_absorption_a_follow_15m,raw,15m,{},1514,1514,-0.301,-0.301,2463,2463,-0.304,-0.304,0.0,0.0,True,0
+volume_absorption_b_oi_15m,raw,15m,"{""metrics"": true}",440,450,-0.17,-0.206,1309,1315,-0.199,-0.242,0.036,0.043,False,0
+volume_absorption_b_oi_15m,harm,15m,"{""metrics"": true}",447,450,-0.235,-0.206,1295,1315,-0.187,-0.242,-0.029,0.055,False,0
+volume_absorption_b_sweep_15m,raw,15m,{},626,626,-0.308,-0.308,1068,1068,-0.372,-0.372,0.0,0.0,True,0
+volume_absorption_b_swing_15m,raw,15m,{},520,520,-0.251,-0.251,685,685,-0.345,-0.345,0.0,0.0,True,0
+volume_absorption_b_swing_lim_15m,raw,15m,{},368,368,-0.256,-0.256,497,497,-0.209,-0.209,0.0,0.0,True,0
+volume_absorption_b_vwap_15m,raw,15m,{},439,439,-0.318,-0.318,680,680,-0.348,-0.348,0.0,0.0,True,0
+volume_absorption_c_fade_15m,raw,15m,{},3053,3053,-0.092,-0.092,2189,2189,-0.156,-0.156,0.0,0.0,True,1
+volume_absorption_c_fade_lim_15m,raw,15m,{},1038,1038,-0.166,-0.166,918,918,-0.088,-0.088,0.0,0.0,True,0
+volume_absorption_d_cont_15m,raw,15m,{},4595,4595,-0.071,-0.071,4476,4476,-0.059,-0.059,0.0,0.0,True,1
+volume_absorption_d_cont_lim_15m,raw,15m,{},3109,3109,-0.103,-0.103,3054,3054,-0.058,-0.058,0.0,0.0,True,2
+volume_absorption_e_cvd_15m,raw,15m,{},310,310,-0.279,-0.279,555,555,-0.248,-0.248,0.0,0.0,True,0
+volume_absorption_e_cvd_lim_15m,raw,15m,{},228,228,-0.203,-0.203,400,400,-0.123,-0.123,0.0,0.0,True,0
+session_time_b_orb_5m,raw,5m,{},4648,4648,-0.005,-0.005,3828,3828,-0.045,-0.045,0.0,0.0,True,0
+session_time_e_afade_5m,raw,5m,{},61,61,-0.19,-0.19,206,206,-0.346,-0.346,0.0,0.0,True,0
+session_time_e_dcont_5m,raw,5m,{},3551,3551,-0.104,-0.104,3381,3381,-0.178,-0.178,0.0,0.0,True,0
+smc_priceaction_a_choch_5m,raw,5m,{},4964,4964,-0.139,-0.139,4196,4196,-0.158,-0.158,0.0,0.0,True,0
+smc_priceaction_b_ob_5m,raw,5m,{},3576,3576,-0.309,-0.309,3021,3021,-0.348,-0.348,0.0,0.0,True,0
+smc_priceaction_c_fvg_5m,raw,5m,{},2016,2016,-0.334,-0.334,1752,1752,-0.381,-0.381,0.0,0.0,True,0
+smc_priceaction_ref_5m,raw,5m,{},1371,1371,-0.223,-0.223,920,920,-0.105,-0.105,0.0,0.0,True,0
+volume_absorption_a_fade_5m,raw,5m,{},475,475,-0.335,-0.335,1376,1376,-0.283,-0.283,0.0,0.0,True,0
+volume_absorption_a_fade_lim_5m,raw,5m,{},352,352,-0.218,-0.218,1011,1011,-0.186,-0.186,0.0,0.0,True,0
+volume_absorption_a_follow_5m,raw,5m,{},7365,7365,-0.305,-0.305,11161,11161,-0.297,-0.297,0.0,0.0,True,2
+volume_absorption_b_oi_5m,raw,5m,"{""metrics"": true}",2405,2349,-0.307,-0.258,6046,6297,-0.282,-0.293,-0.049,0.011,False,2
+volume_absorption_b_oi_5m,harm,5m,"{""metrics"": true}",2286,2349,-0.322,-0.258,5946,6297,-0.295,-0.293,-0.064,-0.002,False,2
+volume_absorption_b_sweep_5m,raw,5m,{},2469,2469,-0.284,-0.284,3930,3930,-0.319,-0.319,0.0,0.0,True,1
+volume_absorption_b_swing_5m,raw,5m,{},2032,2032,-0.232,-0.232,2845,2845,-0.327,-0.327,0.0,0.0,True,0
+volume_absorption_b_swing_lim_5m,raw,5m,{},1417,1417,-0.196,-0.196,1992,1992,-0.244,-0.244,0.0,0.0,True,0
+volume_absorption_b_vwap_5m,raw,5m,{},1491,1491,-0.243,-0.243,2167,2167,-0.272,-0.272,0.0,0.0,True,0
+volume_absorption_c_fade_5m,raw,5m,{},9682,9682,-0.217,-0.217,7190,7190,-0.218,-0.218,0.0,0.0,True,1
+volume_absorption_c_fade_lim_5m,raw,5m,{},4037,4037,-0.245,-0.245,3169,3169,-0.196,-0.196,0.0,0.0,True,1
+volume_absorption_d_cont_5m,raw,5m,{},14871,14871,-0.198,-0.198,14113,14113,-0.205,-0.205,0.0,0.0,True,2
+volume_absorption_d_cont_lim_5m,raw,5m,{},10897,10897,-0.137,-0.137,10239,10239,-0.157,-0.157,0.0,0.0,True,2
+volume_absorption_e_cvd_5m,raw,5m,{},2700,2700,-0.281,-0.281,3309,3309,-0.288,-0.288,0.0,0.0,True,0
+volume_absorption_e_cvd_lim_5m,raw,5m,{},1956,1956,-0.179,-0.179,2300,2300,-0.198,-0.198,0.0,0.0,True,0

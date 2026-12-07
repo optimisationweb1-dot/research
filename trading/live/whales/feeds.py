@@ -119,8 +119,8 @@ def parse_binance(msg):
             px, qty = float(o.get("ap") or o["p"]), float(o.get("z") or o["q"])
             sym = o["s"]
             if o.get("st") == 2 or "USD_" in sym:
-                # COIN-M contract on the all-market stream (st: 1 = USD-M, 2 = COIN-M): qty is in contracts of
-                # 100 USD (BTC) or 10 USD (others). Not seen in the recorded sample; handled per the docs.
+                # COIN-M contract on the all-market stream (Binance change log: st 1 = USD-M, 2 = COIN-M): qty is
+                # in contracts of 100 USD (BTC) or 10 USD (others). Not seen in the recorded sample: UNVERIFIED live.
                 coin = sym.split("USD", 1)[0]
                 usd = qty * (100.0 if coin == "BTC" else 10.0)
             else:
