@@ -1,0 +1,145 @@
+{
+ "what": "Crowd paper replay one day further than results/replay_crowd*.csv: run in a clean export of the repository (no trading/data), so the long/short archive was downloaded fresh from data.binance.vision on 2026-12-07 ~08:45 UTC and already held the file of 2026-12-06. BingX 4h candles fetched 2026-12-07 08:39 UTC.",
+ "commands": [
+  "python3 -m live.replay crowd --start 2026-10-01 --end 2026-12-07",
+  "python3 -m live.replay crowd --start 2026-10-01 --end 2026-12-07 --stamps start"
+ ],
+ "generated_utc": "2026-12-07 09:19",
+ "as_coded": {
+  "start": "2026-10-01 00:00",
+  "end": "2026-12-07 00:00",
+  "closed": 152,
+  "open": 4,
+  "pnl_closed_usd": -6.45,
+  "pnl_open_usd": 6.02,
+  "wallet_end": 993.5,
+  "equity_end_mtm": 999.63,
+  "pnl_total_usd": -0.37,
+  "max_dd_pct_mtm": 5.13,
+  "crash_days": 0,
+  "stats_closed": {
+   "n": 152,
+   "avg_R": -0.015,
+   "sum_R": -2.31,
+   "win_pct": 44.7,
+   "t_naive": -0.17,
+   "t_day": -0.14,
+   "t_week": -0.16,
+   "n_days": 53,
+   "n_weeks": 10
+  },
+  "stats_all_incl_open": {
+   "n": 156,
+   "avg_R": 0.001,
+   "sum_R": 0.1,
+   "win_pct": 46.2,
+   "t_naive": 0.01,
+   "t_day": 0.01,
+   "t_week": 0.01,
+   "n_days": 54,
+   "n_weeks": 10
+  },
+  "open_positions": [
+   {
+    "symbol": "BNB",
+    "side": "long",
+    "entry_time": "2026-12-05 00:00",
+    "R": 0.697,
+    "pnl_usd": 1.75
+   },
+   {
+    "symbol": "LTC",
+    "side": "long",
+    "entry_time": "2026-12-05 00:00",
+    "R": 0.327,
+    "pnl_usd": 0.82
+   },
+   {
+    "symbol": "SOL",
+    "side": "long",
+    "entry_time": "2026-12-05 16:00",
+    "R": 1.182,
+    "pnl_usd": 2.95
+   },
+   {
+    "symbol": "ETH",
+    "side": "long",
+    "entry_time": "2026-12-06 12:00",
+    "R": 0.201,
+    "pnl_usd": 0.5
+   }
+  ]
+ },
+ "frozen_rule": {
+  "start": "2026-10-01 00:00",
+  "end": "2026-12-07 00:00",
+  "closed": 153,
+  "open": 5,
+  "pnl_closed_usd": 7.46,
+  "pnl_open_usd": 6.47,
+  "wallet_end": 1007.39,
+  "equity_end_mtm": 1014.0,
+  "pnl_total_usd": 14.0,
+  "max_dd_pct_mtm": 4.06,
+  "crash_days": 0,
+  "stats_closed": {
+   "n": 153,
+   "avg_R": 0.021,
+   "sum_R": 3.23,
+   "win_pct": 45.1,
+   "t_naive": 0.23,
+   "t_day": 0.19,
+   "t_week": 0.22,
+   "n_days": 54,
+   "n_weeks": 10
+  },
+  "stats_all_incl_open": {
+   "n": 158,
+   "avg_R": 0.037,
+   "sum_R": 5.78,
+   "win_pct": 46.8,
+   "t_naive": 0.41,
+   "t_day": 0.35,
+   "t_week": 0.38,
+   "n_days": 55,
+   "n_weeks": 10
+  },
+  "open_positions": [
+   {
+    "symbol": "BNB",
+    "side": "long",
+    "entry_time": "2026-12-05 00:00",
+    "R": 0.697,
+    "pnl_usd": 1.77
+   },
+   {
+    "symbol": "LTC",
+    "side": "long",
+    "entry_time": "2026-12-05 00:00",
+    "R": 0.327,
+    "pnl_usd": 0.83
+   },
+   {
+    "symbol": "SOL",
+    "side": "long",
+    "entry_time": "2026-12-05 16:00",
+    "R": 1.182,
+    "pnl_usd": 2.99
+   },
+   {
+    "symbol": "LINK",
+    "side": "long",
+    "entry_time": "2026-12-06 04:00",
+    "R": 0.148,
+    "pnl_usd": 0.37
+   },
+   {
+    "symbol": "ETH",
+    "side": "long",
+    "entry_time": "2026-12-06 12:00",
+    "R": 0.201,
+    "pnl_usd": 0.51
+   }
+  ]
+ }
+}

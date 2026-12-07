@@ -25,6 +25,11 @@ Changes of meaning against v1 - the reason `v` exists:
           wss://fstream.binance.com/ws/... is a legacy URL that Binance decommissions ("Important WebSocket
           Change Notice", developers.binance.com, read 2026-12-07) - v2 tries /market/ws first and falls
           back to the legacy path, rotating when a connection stays silent for LIQ_SILENCE_ROTATE_MIN.
+          A URL that has delivered liquidations in this process is "proven": the logger reconnects to it
+          after a disconnect instead of rotating (the legacy path accepts the connection and then stays
+          silent - checked 2026-12-07 - so rotating on every reconnect, e.g. Binance's forced disconnect
+          every 24 h, would cost 30 minutes of data each time), and it leaves a proven URL only after
+          PROVEN_SILENCE_MULT x LIQ_SILENCE_ROTATE_MIN of silence.
           (2) the all-market stream carries COIN-M symbols too (field st: 1 = UM, 2 = CM). For CM qty is in
           contracts: usd = qty * 100 (BTC) or qty * 10 (others); v1 multiplied contracts by price.
 Heartbeat (so that silence is distinguishable from death): every LIQ_HEARTBEAT_MIN minutes (default 5) one
@@ -62,6 +67,7 @@ HEARTBEAT_MIN = float(os.environ.get("LIQ_HEARTBEAT_MIN", "5"))
 STALE_S = float(os.environ.get("LIQ_STALE_S", "90"))
 SILENCE_ROTATE_MIN = float(os.environ.get("LIQ_SILENCE_ROTATE_MIN", "30"))
 BINANCE_POLL_S = 60.0
+PROVEN_SILENCE_MULT = 6.0     # a URL that already delivered data is left only after this many silence windows
 RECONNECT_MIN_S = 2.0
 URLS = {
     "okx": [os.environ.get("LIQ_OKX_URL", "wss://ws.okx.com/ws/v5/public")],
@@ -73,6 +79,7 @@ OKX_INSTRUMENTS = "https://www.okx.com/api/v5/public/instruments?instType=SWAP"
 STATS = {}
 _OKX_INST = {"ts": 0.0, "map": {}}
 _PATH_CACHE = {}
+PROVEN = {}                   # exchange -> set of URLs that delivered at least one data row in this process
 
 
 def now():
@@ -200,6 +207,20 @@ def parse_bybit(d, recv=None):
     return rows
 
 
+def _first_pos(*vals):
+    """First value that parses to a positive number. Binance sends ap/z as the STRING "0" while the
+    liquidation order is not filled yet, and a non-empty string is truthy, so `a or b` would keep the zero."""
+    last = 0.0
+    for v in vals:
+        try:
+            last = float(v)
+        except (TypeError, ValueError):
+            continue
+        if last > 0:
+            return last
+    return last
+
+
 def parse_binance(d, recv=None):
     rows = []
     for ev in d if isinstance(d, list) else [d]:
@@ -209,7 +230,7 @@ def parse_binance(d, recv=None):
             continue
         # S = side of the liquidation ORDER: SELL closes a long
         side = "short" if o.get("S") == "BUY" else "long"
-        px, qty = float(o.get("ap") or o.get("p")), float(o.get("z") or o.get("q"))
+        px, qty = _first_pos(o.get("ap"), o.get("p")), _first_pos(o.get("z"), o.get("q"))
         if o.get("st") == 2 or str(o.get("s", "")).endswith("_PERP") or "USD_" in str(o.get("s", "")):
             usd = qty * (100 if str(o.get("s", "")).startswith("BTC") else 10)   # COIN-M: qty in contracts
             coins = usd / px if px else ""
@@ -231,6 +252,24 @@ def _got(name, n_rows):
         s["rows"] += n_rows
         s["rows_hb"] += n_rows
         s["last_data"] = time.time()
+        PROVEN.setdefault(name, set()).add(s["url"])
+
+
+def _handle(name, parse, msg, *args):
+    """Parse one frame and write its rows. A frame that cannot be parsed is counted and skipped: dropping the
+    connection for it would lose data during the reconnect backoff."""
+    try:
+        rows = parse(json.loads(msg), *args)
+        for r in rows:
+            write(r)
+        n = len(rows)
+    except Exception as e:  # noqa: BLE001
+        s = stat(name)
+        s["bad"] = s.get("bad", 0) + 1
+        if s["bad"] <= 5 or s["bad"] % 1000 == 0:
+            print(now(), name, f"bad frame #{s['bad']}:", repr(e)[:120], repr(msg)[:160], flush=True)
+        n = 0
+    _got(name, n)
 
 
 async def _recv(ws, name, timeout=STALE_S):
@@ -260,10 +299,7 @@ async def okx(url):
                     continue
                 if time.time() - _OKX_INST["ts"] > 6 * 3600:
                     inst = await asyncio.to_thread(okx_instruments)
-                rows = parse_okx(json.loads(msg), inst)
-                for r in rows:
-                    write(r)
-                _got("okx", len(rows))
+                _handle("okx", parse_okx, msg, inst)
         finally:
             task.cancel()
 
@@ -275,10 +311,7 @@ async def bybit(url):
         task = asyncio.create_task(_pinger(ws, json.dumps({"op": "ping"})))
         try:
             while True:
-                rows = parse_bybit(json.loads(await _recv(ws, "bybit")))
-                for r in rows:
-                    write(r)
-                _got("bybit", len(rows))
+                _handle("bybit", parse_bybit, await _recv(ws, "bybit"))
         finally:
             task.cancel()
 
@@ -295,13 +328,13 @@ async def binance(url):
                 msg = await asyncio.wait_for(ws.recv(), BINANCE_POLL_S)
             except asyncio.TimeoutError:
                 last = stat("binance")["last_data"] or 0
-                if time.time() - max(last, t_conn) > SILENCE_ROTATE_MIN * 60:
-                    raise RuntimeError(f"binance: no data for {SILENCE_ROTATE_MIN:.0f} min on {url} - rotating") from None
+                proven = url in PROVEN.get("binance", ())
+                limit_min = SILENCE_ROTATE_MIN * (PROVEN_SILENCE_MULT if proven else 1.0)
+                if time.time() - max(last, t_conn) > limit_min * 60:
+                    PROVEN.get("binance", set()).discard(url)      # give the other URLs a chance again
+                    raise RuntimeError(f"binance: no data for {limit_min:.0f} min on {url} - rotating") from None
                 continue
-            rows = parse_binance(json.loads(msg))
-            for r in rows:
-                write(r)
-            _got("binance", len(rows))
+            _handle("binance", parse_binance, msg)
 
 
 async def forever(name, fn):
@@ -317,7 +350,8 @@ async def forever(name, fn):
         s = stat(name)
         s["connected"] = 0
         s["reconnects"] += 1
-        k += 1                                     # next URL (only Binance has more than one)
+        if urls[k % len(urls)] not in PROVEN.get(name, ()):
+            k += 1                                 # next URL (only Binance has more than one); a proven URL is kept
         delay = RECONNECT_MIN_S if time.time() - t0 > 300 else min(delay * 2, 300)
         await asyncio.sleep(delay)
 

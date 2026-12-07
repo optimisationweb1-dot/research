@@ -1,0 +1,6 @@
+64b95cdd10e3b62a9a740c67ed0f7849b9585464f554930d3c3ddfc683108a22  research/crossasset_prereg.md
+d6561b8613e223e85b448e60d834c6e1ba6fdfb1b524829a713504609fa619db  results/crossasset_prereg_power.json
+de9bca9ddc5165a211c9089b8bd66ade7b7d8ab97ce0c4af7c699ad2183e1013  strategies/crossasset_power.py
+written 2026-12-07T09:30:46Z, before any non-crypto price series was cleaned and before any strategy result on non-crypto data was computed
+ebc21ff41013ecc229ab7d677b78c0277b8ea4678a791220b75645b5b32570be  research/crossasset_prereg_addendum.md
+addendum written 2026-12-07T09:39:40Z, after the first QC pass, before any 20-bar Q9 correlation and before any strategy result

@@ -18,8 +18,8 @@ A restarted run continues from the first unchecked step. Scratch: /tmp/claude-0/
 - [x] A6b. inbox/README.md (I1), inbox/001-first-contact.md (I2, endpoint_check.py)
 - [x] A7. OWNER_GUIDE.md (rewritten, <=100 lines, matches prompt v3)
 - [x] A8. live/README.md + two tool READMEs (install sections: commit id, kit user, no manual pip/.env, Python 3.9 note)
-- [ ] C. scratch clone, suites as simtrader, --help cross-check script
-- [ ] D. trading/results/kit_integrate.md change log
+- [x] C. scratch clone, suites as simtrader (final run tag c2: tick 60, sync 77, guard 51, self-test 0 failures, journal 52, fetch 67, endpoint 5; all OK), check-config, bash -n, doccheck 578/0, flaky test fixed (30/30)
+- [x] D. trading/results/kit_integrate.md change log written (update its test numbers after the final run)
 
 ## Notes
 - /dev/null mode at start: 666.
@@ -33,3 +33,6 @@ A restarted run continues from the first unchecked step. Scratch: /tmp/claude-0/
 - C (partial): full suites as simtrader after all code edits, log tag c1: test_tick 60 OK, test_sync 77 OK, test_guard 51 OK (1 skip), guard self-test 0 failures, test_journal_audit 52 OK (1 skip), test_zhao_fetch 67 OK, test_endpoint_check 5 OK; /dev/null 666 before and after. Still to do: check-config, bash -n, docs-vs-help cross-check, final re-run after any further edit, change log D.
 - C done so far: check-config OK (11 jobs), bash -n OK (2 scripts), simulated-root refusal of test_tick OK, docs-vs-help cross-check script trading/results/kit_integrate_doccheck.py: 575 mentions, 0 problems (negative test: 5/5 planted problems found); claude remote-control flags checked against v2.1.337 help. Mini-rehearsal in scratch (clone with commit pin, N=0 warning, endpoint_check, sync with <clone>, --pull / --pull --to, inbox before/after): all as documented.
 - After that: changed inbox flag texts in sync_reports.py (+test, +inbox/README example). NEED: re-run test_sync + doccheck, then write D (change log trading/results/kit_integrate.md), final full suite run.
+- One of the first ten test_sync runs had 1 failure (output not kept); background loop of 6 more runs writes scratch log/sync_rerun_summary.txt. If a failure shows: read log/sync_rerun_<n>.out.
+- The intermittent failure was test_non_secret_env_values_do_not_block (existing test): tempfile name with digits looks random to the scanner in ~6% of runs. Fixed in test_sync.py with plain_tempdir() (letters-only name). NEED: final full run c2 after refresh, doccheck again, then update numbers in kit_integrate.md and finish.
+- ALL STEPS DONE (09:2x UTC). Remaining: structured answer to the orchestrator. Nothing committed in the real repo (orchestrator commits).

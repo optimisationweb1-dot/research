@@ -1,0 +1,207 @@
+{
+ "promising7": {
+  "per_config": {
+   "C_level_4h": {
+    "n": 214,
+    "sum_R": 14.14,
+    "short_n": 125,
+    "short_sum_R": 25.12,
+    "long_sum_R": -10.98,
+    "open_at_end_sum_R": -0.22,
+    "t_week": 0.66
+   },
+   "smartcrowd_4h": {
+    "n": 134,
+    "sum_R": 36.84,
+    "short_n": 90,
+    "short_sum_R": 25.18,
+    "long_sum_R": 11.66,
+    "open_at_end_sum_R": -0.62,
+    "t_week": 1.82
+   },
+   "R3short_1h": {
+    "n": 202,
+    "sum_R": 41.35,
+    "short_n": 202,
+    "short_sum_R": 41.35,
+    "long_sum_R": 0.0,
+    "open_at_end_sum_R": 0.0,
+    "t_week": 1.23
+   },
+   "R3short_4h": {
+    "n": 126,
+    "sum_R": 29.34,
+    "short_n": 126,
+    "short_sum_R": 29.34,
+    "long_sum_R": 0.0,
+    "open_at_end_sum_R": 0.0,
+    "t_week": 1.45
+   },
+   "emapb_4h": {
+    "n": 34,
+    "sum_R": 80.47,
+    "short_n": 16,
+    "short_sum_R": 75.64,
+    "long_sum_R": 4.83,
+    "open_at_end_sum_R": 78.05,
+    "t_week": 2.25
+   },
+   "tsmom_1d": {
+    "n": 32,
+    "sum_R": 28.23,
+    "short_n": 12,
+    "short_sum_R": 44.51,
+    "long_sum_R": -16.28,
+    "open_at_end_sum_R": 46.55,
+    "t_week": 0.94
+   },
+   "donch_dvol_lo_1h": {
+    "n": 36,
+    "sum_R": 20.02,
+    "short_n": 7,
+    "short_sum_R": -0.43,
+    "long_sum_R": 20.46,
+    "open_at_end_sum_R": 0.0,
+    "t_week": 0.61
+   }
+  },
+  "weekly_corr": {
+   "C_level_4h": {
+    "C_level_4h": 1.0,
+    "smartcrowd_4h": 0.8,
+    "R3short_1h": 0.17,
+    "R3short_4h": 0.13,
+    "emapb_4h": -0.19,
+    "tsmom_1d": 0.17,
+    "donch_dvol_lo_1h": 0.75
+   },
+   "smartcrowd_4h": {
+    "C_level_4h": 0.8,
+    "smartcrowd_4h": 1.0,
+    "R3short_1h": 0.21,
+    "R3short_4h": 0.24,
+    "emapb_4h": -0.32,
+    "tsmom_1d": -0.0,
+    "donch_dvol_lo_1h": 0.66
+   },
+   "R3short_1h": {
+    "C_level_4h": 0.17,
+    "smartcrowd_4h": 0.21,
+    "R3short_1h": 1.0,
+    "R3short_4h": 0.87,
+    "emapb_4h": -0.22,
+    "tsmom_1d": 0.46,
+    "donch_dvol_lo_1h": -0.21
+   },
+   "R3short_4h": {
+    "C_level_4h": 0.13,
+    "smartcrowd_4h": 0.24,
+    "R3short_1h": 0.87,
+    "R3short_4h": 1.0,
+    "emapb_4h": -0.33,
+    "tsmom_1d": 0.27,
+    "donch_dvol_lo_1h": -0.32
+   },
+   "emapb_4h": {
+    "C_level_4h": -0.19,
+    "smartcrowd_4h": -0.32,
+    "R3short_1h": -0.22,
+    "R3short_4h": -0.33,
+    "emapb_4h": 1.0,
+    "tsmom_1d": 0.02,
+    "donch_dvol_lo_1h": 0.05
+   },
+   "tsmom_1d": {
+    "C_level_4h": 0.17,
+    "smartcrowd_4h": -0.0,
+    "R3short_1h": 0.46,
+    "R3short_4h": 0.27,
+    "emapb_4h": 0.02,
+    "tsmom_1d": 1.0,
+    "donch_dvol_lo_1h": -0.15
+   },
+   "donch_dvol_lo_1h": {
+    "C_level_4h": 0.75,
+    "smartcrowd_4h": 0.66,
+    "R3short_1h": -0.21,
+    "R3short_4h": -0.32,
+    "emapb_4h": 0.05,
+    "tsmom_1d": -0.15,
+    "donch_dvol_lo_1h": 1.0
+   }
+  },
+  "mean_offdiag_corr_crowd4": 0.4,
+  "mean_offdiag_corr_trend3": -0.03,
+  "n_with_short_sum_gt_total": 4,
+  "n_positive_without_shorts": 3,
+  "n_with_t_week_ge_2": 1
+ },
+ "rolling14w": {
+  "P1_all20": {
+   "n_windows_overlapping": 74,
+   "fwd_sum_R": 33.36,
+   "fwd_avg_R": 0.457,
+   "oos_sum_R_min_p10_p50_p90_max": [
+    -32.3,
+    -14.7,
+    8.1,
+    53.6,
+    65.8
+   ],
+   "oos_avg_R_min_p10_p50_p90_max": [
+    -0.53,
+    -0.239,
+    0.126,
+    1.005,
+    1.34
+   ],
+   "share_oos_windows_sum_ge_fwd": 0.23,
+   "share_oos_windows_avg_le_fwd": 0.757,
+   "share_oos_windows_sum_lt_0": 0.216
+  },
+  "P2_main": {
+   "n_windows_overlapping": 75,
+   "fwd_sum_R": 14.14,
+   "fwd_avg_R": 0.0661,
+   "oos_sum_R_min_p10_p50_p90_max": [
+    -22.5,
+    -1.8,
+    16.6,
+    41.5,
+    61.1
+   ],
+   "oos_avg_R_min_p10_p50_p90_max": [
+    -0.118,
+    -0.008,
+    0.072,
+    0.202,
+    0.317
+   ],
+   "share_oos_windows_sum_ge_fwd": 0.56,
+   "share_oos_windows_avg_le_fwd": 0.467,
+   "share_oos_windows_sum_lt_0": 0.133
+  },
+  "P3_main": {
+   "n_windows_overlapping": 75,
+   "fwd_sum_R": -34.04,
+   "fwd_avg_R": -0.4601,
+   "oos_sum_R_min_p10_p50_p90_max": [
+    -13.1,
+    -7.1,
+    3.1,
+    14.1,
+    23.3
+   ],
+   "oos_avg_R_min_p10_p50_p90_max": [
+    -0.291,
+    -0.14,
+    0.041,
+    0.175,
+    0.454
+   ],
+   "share_oos_windows_sum_ge_fwd": 1.0,
+   "share_oos_windows_avg_le_fwd": 0.0,
+   "share_oos_windows_sum_lt_0": 0.387
+  }
+ }
+}

@@ -1,0 +1,2066 @@
+{
+ "access_date": "2026-12-07",
+ "generated_utc": "2026-12-07T09:39:40Z",
+ "prereg": "research/crossasset_prereg.md",
+ "markets": {
+  "GOLD": {
+   "class": "gold",
+   "source": [
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=xau&sort=exchangedate&order=asc&json",
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=usd&sort=exchangedate&order=asc&json"
+   ],
+   "what": "LBMA gold fixing in USD/oz, derived = NBU official bank-metal price (UAH/oz) / NBU official USD/UAH rate of the same date",
+   "known_issues": [
+    "publication lag vs London fixing (about 1 business day, see q9 shifts)",
+    "NBU holidays missing, London holidays repeated (removed by Q3)",
+    "UAH/USD was fixed 24.02.2022-10.2023; the ratio is unaffected"
+   ],
+   "qc": {
+    "raw_points": 9704,
+    "raw_first": "1996-09-03",
+    "raw_last": "2026-12-07",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 3210,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "2011-08-26",
+      "logret": -0.0944,
+      "next_logret": 0.0403,
+      "robust_sigma": 0.00796,
+      "spike_removed": false
+     },
+     {
+      "date": "2013-04-16",
+      "logret": -0.0891,
+      "next_logret": -0.0272,
+      "robust_sigma": 0.00678,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-17",
+      "logret": -0.0834,
+      "next_logret": 0.0171,
+      "robust_sigma": 0.0064,
+      "spike_removed": false
+     },
+     {
+      "date": "2022-07-21",
+      "logret": -0.227,
+      "next_logret": 0.2095,
+      "robust_sigma": 0.00725,
+      "spike_removed": true
+     },
+     {
+      "date": "2022-07-22",
+      "logret": 0.2095,
+      "next_logret": 0.026,
+      "robust_sigma": 0.00731,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 1,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "1996-11-12",
+      "1996-11-26",
+      14
+     ],
+     [
+      "1996-12-24",
+      "1997-01-31",
+      38
+     ],
+     [
+      "1997-01-31",
+      "1997-08-01",
+      182
+     ],
+     [
+      "1997-08-01",
+      "1997-08-28",
+      27
+     ],
+     [
+      "1997-12-31",
+      "2000-09-08",
+      982
+     ],
+     [
+      "2000-09-08",
+      "2000-09-27",
+      19
+     ],
+     [
+      "2019-12-28",
+      "2020-01-08",
+      11
+     ],
+     [
+      "2022-02-24",
+      "2022-03-23",
+      27
+     ]
+    ],
+    "Q5_leading_years_trimmed": [
+     1997,
+     2000
+    ],
+    "Q5_bars_per_full_year_min_med_max": [
+     237,
+     241.0,
+     262
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "2001-01-03",
+    "last": "2026-12-07",
+    "points": 6328,
+    "years": 25.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/nbu/xau.json": "1444411bf3225748847d1fdac6c5c1ae9150989c08033e033e471f2071b8ca82",
+    "raw/nbu/usd.json": "7d640b87a7dd233c74b8b702ec7eca9034743bf04cf39741ec1ee229ba969208"
+   },
+   "q9": [
+    {
+     "pair": "NBU-derived GOLD vs Westmetall Au (EUR/kg -> USD/oz via ECB EUR/USD)",
+     "overlap_first": "2008-02-18",
+     "overlap_last": "2026-12-04",
+     "n_aligned": 4459,
+     "basis_median_logdiff": 0.01663,
+     "median_abs_dev_after_basis": 0.00186,
+     "corr_5bar_logret": 0.9646,
+     "corr_20bar_logret": 0.9809,
+     "corr_1bar_logret_info": 0.881,
+     "shift_bars_by_year_counts": {
+      "-1": 17,
+      "0": 2
+     },
+     "pass_letter": true,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 25.92,
+   "first": "2001-01-03",
+   "last": "2026-12-07",
+   "points": 6328,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/GOLD.csv",
+   "clean_sha256": "1f380a5784922694f9759c31e7046372182c72c7d2eb6768ee70032398c5d4eb"
+  },
+  "SILVER": {
+   "class": "metal_other",
+   "source": [
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=xag&sort=exchangedate&order=asc&json",
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=usd&sort=exchangedate&order=asc&json"
+   ],
+   "what": "LBMA silver price in USD/oz, derived = NBU official bank-metal price (UAH/oz) / NBU official USD/UAH rate of the same date",
+   "known_issues": [
+    "publication lag vs London fixing (about 1 business day, see q9 shifts)",
+    "NBU holidays missing, London holidays repeated (removed by Q3)",
+    "UAH/USD was fixed 24.02.2022-10.2023; the ratio is unaffected"
+   ],
+   "qc": {
+    "raw_points": 9683,
+    "raw_first": "1997-08-28",
+    "raw_last": "2026-12-07",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 3273,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "2000-09-08",
+      "logret": -0.2389,
+      "next_logret": 0.0027,
+      "robust_sigma": 0.01639,
+      "spike_removed": false
+     },
+     {
+      "date": "2006-04-25",
+      "logret": -0.1608,
+      "next_logret": 0.0227,
+      "robust_sigma": 0.01537,
+      "spike_removed": false
+     },
+     {
+      "date": "2013-04-16",
+      "logret": -0.1518,
+      "next_logret": -0.003,
+      "robust_sigma": 0.0127,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-17",
+      "logret": -0.2212,
+      "next_logret": -0.0157,
+      "robust_sigma": 0.01035,
+      "spike_removed": false
+     },
+     {
+      "date": "2022-07-21",
+      "logret": -0.2262,
+      "next_logret": 0.2008,
+      "robust_sigma": 0.01727,
+      "spike_removed": true
+     },
+     {
+      "date": "2022-07-22",
+      "logret": 0.2008,
+      "next_logret": 0.0289,
+      "robust_sigma": 0.01879,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 1,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "1997-12-31",
+      "2000-09-08",
+      982
+     ],
+     [
+      "2000-09-08",
+      "2000-09-27",
+      19
+     ],
+     [
+      "2019-12-28",
+      "2020-01-08",
+      11
+     ],
+     [
+      "2022-02-24",
+      "2022-03-23",
+      27
+     ]
+    ],
+    "Q5_leading_years_trimmed": [
+     2000
+    ],
+    "Q5_bars_per_full_year_min_med_max": [
+     232,
+     239.0,
+     261
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "2001-01-03",
+    "last": "2026-12-07",
+    "points": 6265,
+    "years": 25.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/nbu/xag.json": "2d4748e959ba39228a7246b8347bd95fda07f06e75e216e21ceea93674bb4563",
+    "raw/nbu/usd.json": "7d640b87a7dd233c74b8b702ec7eca9034743bf04cf39741ec1ee229ba969208"
+   },
+   "q9": [
+    {
+     "pair": "NBU-derived SILVER vs Westmetall Ag (EUR/kg -> USD/oz via ECB EUR/USD)",
+     "overlap_first": "2008-02-18",
+     "overlap_last": "2026-12-04",
+     "n_aligned": 4421,
+     "basis_median_logdiff": 0.01515,
+     "median_abs_dev_after_basis": 0.00097,
+     "corr_5bar_logret": 0.9891,
+     "corr_20bar_logret": 0.9927,
+     "corr_1bar_logret_info": 0.4155,
+     "shift_bars_by_year_counts": {
+      "-2": 2,
+      "-1": 17
+     },
+     "pass_letter": true,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 25.92,
+   "first": "2001-01-03",
+   "last": "2026-12-07",
+   "points": 6265,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/SILVER.csv",
+   "clean_sha256": "7c3477e6c291030fb2d132b9a2156427e941e54c5fc963cb2c8ae1e19be0b548"
+  },
+  "PLATINUM": {
+   "class": "metal_other",
+   "source": [
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=xpt&sort=exchangedate&order=asc&json",
+    "https://bank.gov.ua/NBU_Exchange/exchange_site?start=19960101&end=20261207&valcode=usd&sort=exchangedate&order=asc&json"
+   ],
+   "what": "LPPM/LBMA platinum price in USD/oz, derived = NBU official bank-metal price (UAH/oz) / NBU official USD/UAH rate of the same date",
+   "known_issues": [
+    "publication lag vs London fixing (about 1 business day, see q9 shifts)",
+    "NBU holidays missing, London holidays repeated (removed by Q3)",
+    "UAH/USD was fixed 24.02.2022-10.2023; the ratio is unaffected"
+   ],
+   "qc": {
+    "raw_points": 9683,
+    "raw_first": "1997-08-28",
+    "raw_last": "2026-12-07",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 3381,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "2000-09-08",
+      "logret": 0.4822,
+      "next_logret": -0.0188,
+      "robust_sigma": 0.01232,
+      "spike_removed": false
+     },
+     {
+      "date": "2006-11-23",
+      "logret": -0.1809,
+      "next_logret": 0.0171,
+      "robust_sigma": 0.01568,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-17",
+      "logret": -0.1733,
+      "next_logret": -0.0346,
+      "robust_sigma": 0.01472,
+      "spike_removed": false
+     },
+     {
+      "date": "2022-07-21",
+      "logret": -0.2332,
+      "next_logret": 0.2012,
+      "robust_sigma": 0.02093,
+      "spike_removed": true
+     }
+    ],
+    "Q6_spikes_removed": 1,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "1997-12-31",
+      "2000-09-08",
+      982
+     ],
+     [
+      "2000-09-08",
+      "2000-09-27",
+      19
+     ],
+     [
+      "2019-12-28",
+      "2020-01-08",
+      11
+     ],
+     [
+      "2022-02-24",
+      "2022-03-23",
+      27
+     ]
+    ],
+    "Q5_leading_years_trimmed": [
+     2000
+    ],
+    "Q5_bars_per_full_year_min_med_max": [
+     222,
+     234.0,
+     262
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "2001-01-03",
+    "last": "2026-12-07",
+    "points": 6164,
+    "years": 25.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/nbu/xpt.json": "11d1c29b203369a2e1d64c64c52e88fcaf17c1b77ac3f520b497c7e232271256",
+    "raw/nbu/usd.json": "7d640b87a7dd233c74b8b702ec7eca9034743bf04cf39741ec1ee229ba969208"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 25.92,
+   "first": "2001-01-03",
+   "last": "2026-12-07",
+   "points": 6164,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/PLATINUM.csv",
+   "clean_sha256": "5e81ec935b8e37935080992e45237b125d143b226c734ee14258e326adc296f1"
+  },
+  "COPPER": {
+   "class": "metal_other",
+   "source": [
+    "https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash&year=<2008..2026>"
+   ],
+   "what": "LME copper cash settlement, USD/t (official LME price as republished by Westmetall)",
+   "known_issues": [
+    "cash price, not a futures/CFD price; basis and roll not included",
+    "single source (no cross-check)"
+   ],
+   "qc": {
+    "raw_points": 4785,
+    "raw_first": "2008-01-02",
+    "raw_last": "2026-12-04",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     251,
+     253.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "2008-01-02",
+    "last": "2026-12-04",
+    "points": 4785,
+    "years": 18.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/westmetall/LME_Cu_cash_2008.html": "348dc53ba50fff235bd71e1e4d75df2d73b2053bf35f551b05c4fd67231811ad",
+    "raw/westmetall/LME_Cu_cash_2009.html": "3276a0cbb95a3c14cd6d1cc8413ecc4c77e238a3394602255c603615ebc75118",
+    "raw/westmetall/LME_Cu_cash_2010.html": "6613ab370a657f2b5cecc0e8c1e27e807382f4ae2b4ca38cfb954e400aa78ecc",
+    "raw/westmetall/LME_Cu_cash_2011.html": "f1811834bd3e3c8c219d7e97ddb933cb943758c4b456e577910e3829f3821fa6",
+    "raw/westmetall/LME_Cu_cash_2012.html": "9b44e674eba95c7faec5032f2ea6a26fb1aa06dd46b5d62f5237d9d56ed88a02",
+    "raw/westmetall/LME_Cu_cash_2013.html": "bf78fe06784b52eabe0eba4f4b586d14dfe459f328d07441f86a69836c3bcbf3",
+    "raw/westmetall/LME_Cu_cash_2014.html": "a7615035be86395be297fabc3ff0deccbf1ca1562c963fdd90292f61debf262f",
+    "raw/westmetall/LME_Cu_cash_2015.html": "1bf82b76f81bacfba0e2b215f4f0152051795411edbbd47b2ebca5efb74db530",
+    "raw/westmetall/LME_Cu_cash_2016.html": "aa62b0e168e079781da5443c44d766f3adc2ec315cb9dd4d1335d62e63ba4967",
+    "raw/westmetall/LME_Cu_cash_2017.html": "8356b8de2efc8c1be7b32ddfb015c0291cbc81a22a7677875f6d55890b7595bd",
+    "raw/westmetall/LME_Cu_cash_2018.html": "0876238362514121dce2f92ed29110051fbbdb781df612a836e0a6f4c7ef420b",
+    "raw/westmetall/LME_Cu_cash_2019.html": "adfa716818270111ff4acf690f900dcc6ac116e543690a554db95d797861b8cb",
+    "raw/westmetall/LME_Cu_cash_2020.html": "bc13343aed9bd6012af394197f0f4e9fe5c230de97927327bcc3d4ed46a96777",
+    "raw/westmetall/LME_Cu_cash_2021.html": "4e99e6e48914d3779a985acbe3236fc593a87dcde7fc70ac9052cfb3a8e4ef7a",
+    "raw/westmetall/LME_Cu_cash_2022.html": "395ee012d4fbef0caa36ffc85c5e06cf17bf585973521ca68129fc5b17b57a2a",
+    "raw/westmetall/LME_Cu_cash_2023.html": "2f37bcc0e45088cf5a09cb5596f51867d9d974264dfd276a4f8834e35e7cb70a",
+    "raw/westmetall/LME_Cu_cash_2024.html": "ecc0be4c030bafaefedec688807d81074b0b4cd3c27d6f89479d841b0296a36b",
+    "raw/westmetall/LME_Cu_cash_2025.html": "a63eb2cde048fc51619764a30f77d681e7ee817818015d715e5e30c4092fbc01",
+    "raw/westmetall/LME_Cu_cash_2026.html": "e1dff3ae303b885b547912b62ec8ba7ddd64744f1f10e5ff96d5f0abab6841eb"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 18.92,
+   "first": "2008-01-02",
+   "last": "2026-12-04",
+   "points": 4785,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/COPPER.csv",
+   "clean_sha256": "d938330619a9a160fbc32cef609b06ffbfee08153530b63fb5d9a395ce89fd83"
+  },
+  "WTI": {
+   "class": "energy",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO"
+   ],
+   "what": "WTI Cushing spot, USD/bbl (EIA via FRED)",
+   "known_issues": [
+    "spot; roll yield of the tradeable futures/CFD not included",
+    "negative price 2020-04-20 dropped (Q2)"
+   ],
+   "qc": {
+    "raw_points": 9556,
+    "raw_first": "1986-01-02",
+    "raw_last": "2026-12-01",
+    "Q2_nonpositive_dropped": [
+     [
+      "2020-04-20",
+      -36.98
+     ]
+    ],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1991-01-17",
+      "logret": -0.4064,
+      "next_logret": -0.0689,
+      "robust_sigma": 0.03485,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-09",
+      "logret": -0.2814,
+      "next_logret": 0.1045,
+      "robust_sigma": 0.01535,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-18",
+      "logret": -0.2749,
+      "next_logret": 0.203,
+      "robust_sigma": 0.02033,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-20",
+      "logret": -0.2531,
+      "next_logret": 0.1804,
+      "robust_sigma": 0.02143,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-31",
+      "logret": 0.3747,
+      "next_logret": -0.0113,
+      "robust_sigma": 0.02828,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-04-21",
+      "logret": -0.7203,
+      "next_logret": 0.4258,
+      "robust_sigma": 0.03712,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-04-22",
+      "logret": 0.4258,
+      "next_logret": 0.099,
+      "robust_sigma": 0.03828,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "1999-03-24",
+      "1999-04-05",
+      12
+     ],
+     [
+      "1999-07-02",
+      "1999-07-13",
+      11
+     ],
+     [
+      "1999-09-01",
+      "1999-09-15",
+      14
+     ]
+    ],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     139,
+     248.0,
+     255
+    ],
+    "Q5_years_outside_200_320": {
+     "1996": 198,
+     "1999": 165,
+     "2003": 139,
+     "2004": 185
+    },
+    "Q5_share_years_ok": 0.8974,
+    "first": "1986-01-02",
+    "last": "2026-12-01",
+    "points": 9555,
+    "years": 40.91,
+    "fails": [
+     "Q5: bars per year"
+    ]
+   },
+   "raw_files": {
+    "raw/fred/DCOILWTICO.csv": "d54d23118c438d1f0de8768d881844dac30fd53a1ae4b8dd00288cff7f6d7365"
+   },
+   "q9": [
+    {
+     "pair": "FRED DCOILWTICO (spot) vs EIA RCLC1 (NYMEX front futures, to 2024-04)",
+     "overlap_first": "1986-01-03",
+     "overlap_last": "2024-04-05",
+     "n_aligned": 8750,
+     "basis_median_logdiff": 0.0,
+     "median_abs_dev_after_basis": 0.00134,
+     "corr_5bar_logret": 0.9701,
+     "corr_20bar_logret": 0.991,
+     "corr_1bar_logret_info": 0.9175,
+     "shift_bars_by_year_counts": {
+      "0": 39
+     },
+     "pass_letter": true,
+     "pass": true
+    }
+   ],
+   "accepted": false,
+   "accepted_letter": false,
+   "reject_reasons": [
+    "Q5: bars per year"
+   ],
+   "reject_reasons_letter": [
+    "Q5: bars per year"
+   ],
+   "years": 40.91,
+   "first": "1986-01-02",
+   "last": "2026-12-01",
+   "points": 9555,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/WTI.csv",
+   "clean_sha256": "71b0cf4558877648e420bcb10c55cceccee3ad3adb5412ca4f086b547f7fcb25"
+  },
+  "BRENT": {
+   "class": "energy",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU"
+   ],
+   "what": "Brent spot FOB, USD/bbl (EIA via FRED)",
+   "known_issues": [
+    "spot; roll yield not included",
+    "single source"
+   ],
+   "qc": {
+    "raw_points": 9142,
+    "raw_first": "1987-05-20",
+    "raw_last": "2026-12-01",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "2020-03-09",
+      "logret": -0.2552,
+      "next_logret": 0.0068,
+      "robust_sigma": 0.02051,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-18",
+      "logret": -0.2048,
+      "next_logret": 0.0509,
+      "robust_sigma": 0.01982,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-04-21",
+      "logret": -0.6437,
+      "next_logret": 0.412,
+      "robust_sigma": 0.04868,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "1994-05-06",
+      "1994-05-17",
+      11
+     ],
+     [
+      "1994-06-17",
+      "1994-06-28",
+      11
+     ],
+     [
+      "1994-07-15",
+      "1994-07-26",
+      11
+     ],
+     [
+      "1994-12-21",
+      "1995-01-03",
+      13
+     ],
+     [
+      "1995-03-13",
+      "1995-03-24",
+      11
+     ],
+     [
+      "1995-06-16",
+      "1995-06-29",
+      13
+     ],
+     [
+      "1998-04-03",
+      "1998-04-14",
+      11
+     ],
+     [
+      "1998-04-29",
+      "1998-05-11",
+      12
+     ],
+     [
+      "1999-08-27",
+      "1999-09-07",
+      11
+     ],
+     [
+      "2002-02-08",
+      "2002-02-19",
+      11
+     ]
+    ],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     127,
+     250.0,
+     257
+    ],
+    "Q5_years_outside_200_320": {
+     "1994": 138,
+     "1995": 127,
+     "1996": 183,
+     "1997": 186,
+     "1998": 189,
+     "1999": 173,
+     "2001": 194,
+     "2002": 194
+    },
+    "Q5_share_years_ok": 0.7895,
+    "first": "1987-05-20",
+    "last": "2026-12-01",
+    "points": 9142,
+    "years": 39.53,
+    "fails": [
+     "Q5: bars per year"
+    ]
+   },
+   "raw_files": {
+    "raw/fred/DCOILBRENTEU.csv": "58904057c913aa8f1c089fb0c9ab32e160f966eda3099783678ff57e57cda12c"
+   },
+   "q9": [],
+   "accepted": false,
+   "accepted_letter": false,
+   "reject_reasons": [
+    "Q5: bars per year"
+   ],
+   "reject_reasons_letter": [
+    "Q5: bars per year"
+   ],
+   "years": 39.53,
+   "first": "1987-05-20",
+   "last": "2026-12-01",
+   "points": 9142,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/BRENT.csv",
+   "clean_sha256": "7a3c8d98a3d63ccdb082beb35aaa0df72d67b147596989b207b68cd1a06e1f37"
+  },
+  "NATGAS": {
+   "class": "energy",
+   "source": [
+    "https://www.eia.gov/dnav/ng/hist_xls/RNGC1d.xls",
+    "https://www.eia.gov/dnav/ng/hist_xls/RNGC2d.xls",
+    "https://www.eia.gov/dnav/ng/hist_xls/RNGC3d.xls",
+    "https://www.eia.gov/dnav/ng/hist_xls/RNGC4d.xls"
+   ],
+   "what": "roll-adjusted NYMEX Henry Hub natural gas futures index built from EIA contracts 1-4 (prereg 2.1)",
+   "known_issues": [
+    "EIA stopped publishing NYMEX futures prices on 2024-04-05",
+    "roll 5 bars before the relabel day; relabel day detected from data"
+   ],
+   "qc": {
+    "raw_points": 7407,
+    "raw_first": "1994-01-13",
+    "raw_last": "2024-04-05",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     220,
+     249.0,
+     261
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1994-01-13",
+    "last": "2024-04-05",
+    "points": 7407,
+    "years": 30.23,
+    "fails": [
+     "2.1: relabel-day detection below 90%"
+    ]
+   },
+   "raw_files": {
+    "raw/eia/RNGC1d.xls": "69b144f826838d38bbb15088e646c429f10869cdc3c706596cdf7e406be26e50",
+    "raw/eia/RNGC2d.xls": "4429b57922eff94fda0081ce82a8d607673509231e0988b82afb19c3696a34e0",
+    "raw/eia/RNGC3d.xls": "8314b699ae313c80d21564fc3c87ccf55ef143b94d226afac5bc0450595a7bfa",
+    "raw/eia/RNGC4d.xls": "b643245e2fbeca1bc01327d2c617556f66cc9b115f9dab1e2734418ea69e0d4d"
+   },
+   "q9": [],
+   "splice_check": {
+    "months": 362,
+    "relabel_found_by_data": 348,
+    "found_and_within_2_bars_of_calendar_rule": 310,
+    "share_ok": 0.8564,
+    "pass": false,
+    "offset_bars_hist(found_or_calendar)": {
+     "-4": 5,
+     "-3": 21,
+     "-2": 24,
+     "-1": 27,
+     "0": 257,
+     "1": 13,
+     "2": 3,
+     "3": 10,
+     "4": 2
+    },
+    "unadjusted_front_last": 1.785,
+    "index_last": 0.0011139221989663161
+   },
+   "accepted": false,
+   "accepted_letter": false,
+   "reject_reasons": [
+    "2.1: relabel-day detection below 90%"
+   ],
+   "reject_reasons_letter": [
+    "2.1: relabel-day detection below 90%"
+   ],
+   "years": 30.23,
+   "first": "1994-01-13",
+   "last": "2024-04-05",
+   "points": 7407,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/NATGAS.csv",
+   "clean_sha256": "79cc23bb8953ee4464a20466f663191442ad8aa3d428c74cb4d9eded91a7daad"
+  },
+  "EURUSD": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXUSEU)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 6994,
+    "raw_first": "1999-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1999-01-04",
+    "last": "2026-11-23",
+    "points": 6994,
+    "years": 27.89,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXUSEU.csv": "46d87ba1f5b16bd74c404f45a21810f3632b6276c1aec647820c49ad07c46ca6"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXUSEU vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": 9e-05,
+     "median_abs_dev_after_basis": 0.0018,
+     "corr_5bar_logret": 0.9297,
+     "corr_20bar_logret": 0.9857,
+     "corr_1bar_logret_info": 0.6317,
+     "shift_bars_by_year_counts": {
+      "0": 27,
+      "1": 1
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 27.89,
+   "first": "1999-01-04",
+   "last": "2026-11-23",
+   "points": 6994,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/EURUSD.csv",
+   "clean_sha256": "c3bedb0307c558b340c5c0dcd6c13226e352802658626ed8a39b4c52f2bf08f5"
+  },
+  "GBPUSD": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSUK"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXUSUK)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 14015,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1973-03-19",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1977-10-31",
+      "logret": 0.0343,
+      "next_logret": 0.0024,
+      "robust_sigma": 0.00085,
+      "spike_removed": false
+     },
+     {
+      "date": "1978-01-05",
+      "logret": -0.0382,
+      "next_logret": 0.0228,
+      "robust_sigma": 0.00255,
+      "spike_removed": false
+     },
+     {
+      "date": "2016-06-24",
+      "logret": -0.0817,
+      "next_logret": -0.0314,
+      "robust_sigma": 0.00702,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1973-03-19",
+    "last": "2026-11-23",
+    "points": 13467,
+    "years": 53.68,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXUSUK.csv": "7a17529ba4c51acce2ec55fc8e8d12509dc1b39a18c6b0dadb8be609b8b73de8"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXUSUK vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": 0.0001,
+     "median_abs_dev_after_basis": 0.0017,
+     "corr_5bar_logret": 0.9336,
+     "corr_20bar_logret": 0.9854,
+     "corr_1bar_logret_info": 0.6899,
+     "shift_bars_by_year_counts": {
+      "0": 28
+     },
+     "pass_letter": false,
+     "pass": true
+    },
+    {
+     "pair": "FRED DEXUSUK vs Bank of England XUDLUSS",
+     "overlap_first": "1975-01-02",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 12736,
+     "basis_median_logdiff": 0.0,
+     "median_abs_dev_after_basis": 0.00077,
+     "corr_5bar_logret": 0.9835,
+     "corr_20bar_logret": 0.9968,
+     "corr_1bar_logret_info": 0.917,
+     "shift_bars_by_year_counts": {
+      "0": 52
+     },
+     "pass_letter": true,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 53.68,
+   "first": "1973-03-19",
+   "last": "2026-11-23",
+   "points": 13467,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/GBPUSD.csv",
+   "clean_sha256": "608a543bd1bfdd7a4307447e4e04ba976ecbb3e0d5c7e18cf9647b24fcbc9554"
+  },
+  "USDJPY": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXJPUS"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXJPUS)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 14009,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1973-03-19",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 23,
+    "Q6_flagged": [
+     {
+      "date": "1974-01-07",
+      "logret": 0.0626,
+      "next_logret": -0.0012,
+      "robust_sigma": 0.00059,
+      "spike_removed": false
+     },
+     {
+      "date": "1978-03-31",
+      "logret": 0.0333,
+      "next_logret": -0.0515,
+      "robust_sigma": 0.003,
+      "spike_removed": false
+     },
+     {
+      "date": "1978-04-03",
+      "logret": -0.0515,
+      "next_logret": 0.0044,
+      "robust_sigma": 0.00335,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [
+     1973
+    ],
+    "Q4_leading_years_trimmed": [
+     1973
+    ],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1974-01-02",
+    "last": "2026-11-23",
+    "points": 13265,
+    "years": 52.89,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXJPUS.csv": "82965465f2113c9668762ad02a098af268f321b806252b152c21075a14aa93e4"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXJPUS vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": 2e-05,
+     "median_abs_dev_after_basis": 0.0017,
+     "corr_5bar_logret": 0.9374,
+     "corr_20bar_logret": 0.9886,
+     "corr_1bar_logret_info": 0.6986,
+     "shift_bars_by_year_counts": {
+      "0": 28
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 52.89,
+   "first": "1974-01-02",
+   "last": "2026-11-23",
+   "points": 13265,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/USDJPY.csv",
+   "clean_sha256": "565104e741461593c9ee231da68362955218d5e677e99300ca1bece800c3ce1d"
+  },
+  "USDCHF": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXSZUS"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXSZUS)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 14015,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1973-03-19",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1974-11-18",
+      "logret": -0.0385,
+      "next_logret": 0.0165,
+      "robust_sigma": 0.00358,
+      "spike_removed": false
+     },
+     {
+      "date": "1974-11-20",
+      "logret": 0.0411,
+      "next_logret": 0.0195,
+      "robust_sigma": 0.00358,
+      "spike_removed": false
+     },
+     {
+      "date": "1978-01-05",
+      "logret": 0.0581,
+      "next_logret": -0.0212,
+      "robust_sigma": 0.0056,
+      "spike_removed": false
+     },
+     {
+      "date": "1995-03-06",
+      "logret": -0.039,
+      "next_logret": -0.0216,
+      "robust_sigma": 0.00365,
+      "spike_removed": false
+     },
+     {
+      "date": "2011-09-06",
+      "logret": 0.0889,
+      "next_logret": 0.0007,
+      "robust_sigma": 0.0073,
+      "spike_removed": false
+     },
+     {
+      "date": "2015-01-15",
+      "logret": -0.1302,
+      "next_logret": -0.0508,
+      "robust_sigma": 0.00518,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1973-03-19",
+    "last": "2026-11-23",
+    "points": 13467,
+    "years": 53.68,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXSZUS.csv": "733c823fdfc39e3d7d4633b1263e90e57b702409f5f2ca9e2206a4bbc70ec77c"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXSZUS vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": -0.00016,
+     "median_abs_dev_after_basis": 0.00195,
+     "corr_5bar_logret": 0.9307,
+     "corr_20bar_logret": 0.982,
+     "corr_1bar_logret_info": 0.6565,
+     "shift_bars_by_year_counts": {
+      "0": 28
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 53.68,
+   "first": "1973-03-19",
+   "last": "2026-11-23",
+   "points": 13467,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/USDCHF.csv",
+   "clean_sha256": "4ce350b0e673e751acee283233872939657a7f72d624fad046af6980f347b226"
+  },
+  "USDCAD": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXCAUS"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXCAUS)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 14021,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1973-03-19",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1973-03-19",
+    "last": "2026-11-23",
+    "points": 13467,
+    "years": 53.68,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXCAUS.csv": "51f9996886133ab9ff1747ee55549a8802352816d564bab6e58af68a603a534f"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXCAUS vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": -9e-05,
+     "median_abs_dev_after_basis": 0.00183,
+     "corr_5bar_logret": 0.9013,
+     "corr_20bar_logret": 0.9811,
+     "corr_1bar_logret_info": 0.5387,
+     "shift_bars_by_year_counts": {
+      "0": 19,
+      "1": 9
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 53.68,
+   "first": "1973-03-19",
+   "last": "2026-11-23",
+   "points": 13467,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/USDCAD.csv",
+   "clean_sha256": "26031ec9f2812f88d6349890f16301f4174cc3488813d1f94e5e2b7ac9a26117"
+  },
+  "AUDUSD": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSAL"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXUSAL)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 14008,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1983-12-12",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1985-02-19",
+      "logret": -0.0863,
+      "next_logret": 0.0074,
+      "robust_sigma": 0.00556,
+      "spike_removed": false
+     },
+     {
+      "date": "2007-08-16",
+      "logret": -0.0476,
+      "next_logret": 0.0034,
+      "robust_sigma": 0.00474,
+      "spike_removed": false
+     },
+     {
+      "date": "2008-10-06",
+      "logret": -0.0821,
+      "next_logret": 0.0107,
+      "robust_sigma": 0.0075,
+      "spike_removed": false
+     },
+     {
+      "date": "2008-10-08",
+      "logret": -0.0757,
+      "next_logret": 0.0474,
+      "robust_sigma": 0.00727,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1983-12-12",
+    "last": "2026-11-23",
+    "points": 10777,
+    "years": 42.95,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXUSAL.csv": "8e153032ced9007dd5ce2a377d658b3f80dced11f9ad543d440625eca66180e9"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXUSAL vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": 6e-05,
+     "median_abs_dev_after_basis": 0.00205,
+     "corr_5bar_logret": 0.9401,
+     "corr_20bar_logret": 0.9904,
+     "corr_1bar_logret_info": 0.7351,
+     "shift_bars_by_year_counts": {
+      "0": 28
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 42.95,
+   "first": "1983-12-12",
+   "last": "2026-11-23",
+   "points": 10777,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/AUDUSD.csv",
+   "clean_sha256": "ad86fd8a1eb9e9f8559f3ccb470096b304b379011fe302ef695d325132e682bb"
+  },
+  "NZDUSD": {
+   "class": "fx",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSNZ"
+   ],
+   "what": "Federal Reserve H.10 noon buying rate in New York (DEXUSNZ)",
+   "known_issues": [
+    "one print per day at 12:00 New York",
+    "H.10 publication lag about two weeks"
+   ],
+   "qc": {
+    "raw_points": 13999,
+    "raw_first": "1971-01-04",
+    "raw_last": "2026-11-23",
+    "Q2_nonpositive_dropped": [],
+    "floor": "1985-03-04",
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     251.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1985-03-04",
+    "last": "2026-11-23",
+    "points": 10471,
+    "years": 41.72,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DEXUSNZ.csv": "d1401ce55b6bf23473256f9edd5ce3843464717e6adfab250d29acc9e7bc37eb"
+   },
+   "q9": [
+    {
+     "pair": "FRED DEXUSNZ vs ECB reference cross rate",
+     "overlap_first": "1999-01-04",
+     "overlap_last": "2026-11-23",
+     "n_aligned": 6903,
+     "basis_median_logdiff": 0.00017,
+     "median_abs_dev_after_basis": 0.00215,
+     "corr_5bar_logret": 0.9441,
+     "corr_20bar_logret": 0.9896,
+     "corr_1bar_logret_info": 0.7346,
+     "shift_bars_by_year_counts": {
+      "0": 28
+     },
+     "pass_letter": false,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": false,
+   "reject_reasons": [],
+   "reject_reasons_letter": [
+    "Q9 (as pre-registered, 5-bar): cross-source check failed"
+   ],
+   "years": 41.72,
+   "first": "1985-03-04",
+   "last": "2026-11-23",
+   "points": 10471,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/NZDUSD.csv",
+   "clean_sha256": "48f60ad71fcec62e019a964cfac23ec5a76712e1a1d9db0d3660d92f43308486"
+  },
+  "SP500": {
+   "class": "index",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"
+   ],
+   "what": "S&P 500 price index, close (FRED serves 10 years only)",
+   "known_issues": [
+    "index level, not tradeable directly",
+    "only 10 years",
+    "single source"
+   ],
+   "qc": {
+    "raw_points": 2513,
+    "raw_first": "2016-12-05",
+    "raw_last": "2026-12-03",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "2018-02-05",
+      "logret": -0.0418,
+      "next_logret": 0.0173,
+      "robust_sigma": 0.00387,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-09",
+      "logret": -0.079,
+      "next_logret": 0.0482,
+      "robust_sigma": 0.00653,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-12",
+      "logret": -0.0999,
+      "next_logret": 0.0888,
+      "robust_sigma": 0.00781,
+      "spike_removed": true
+     },
+     {
+      "date": "2020-03-13",
+      "logret": 0.0888,
+      "next_logret": -0.1277,
+      "robust_sigma": 0.00878,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-16",
+      "logret": -0.1277,
+      "next_logret": 0.0582,
+      "robust_sigma": 0.00878,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 1,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     250,
+     251.0,
+     252
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "2016-12-05",
+    "last": "2026-12-03",
+    "points": 2512,
+    "years": 9.99,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/SP500.csv": "5d9fbe296d625dcb1aed1bf9dba615c8348b6f729c7424ac27108102f8102f14"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 9.99,
+   "first": "2016-12-05",
+   "last": "2026-12-03",
+   "points": 2512,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/SP500.csv",
+   "clean_sha256": "dd02e70b851533cc37f632a684a0c87a64e37140257f7a19ad383cca2864e4d3"
+  },
+  "NASDAQ100": {
+   "class": "index",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100"
+   ],
+   "what": "Nasdaq-100 price index, close",
+   "known_issues": [
+    "index level, not tradeable directly",
+    "single source"
+   ],
+   "qc": {
+    "raw_points": 10313,
+    "raw_first": "1986-01-02",
+    "raw_last": "2026-12-04",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1987-10-19",
+      "logret": -0.1634,
+      "next_logret": -0.0781,
+      "robust_sigma": 0.01014,
+      "spike_removed": false
+     },
+     {
+      "date": "2020-03-16",
+      "logret": -0.13,
+      "next_logret": 0.0626,
+      "robust_sigma": 0.01072,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     249,
+     252.0,
+     254
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1986-01-02",
+    "last": "2026-12-04",
+    "points": 10313,
+    "years": 40.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/NASDAQ100.csv": "a9ba48ae2655ab5b6d8a7cd57c075a32eb328dc8b17b7d7c5ca595b1b8b134fe"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 40.92,
+   "first": "1986-01-02",
+   "last": "2026-12-04",
+   "points": 10313,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/NASDAQ100.csv",
+   "clean_sha256": "9f6e629fb6c4c2acad6e4c0b96621c7c5b89e0d64beda5d6c377badce55b90da"
+  },
+  "EUROSTOXX50": {
+   "class": "index",
+   "source": [
+    "https://www.stoxx.com/document/Indices/Current/HistoricalData/hbrbcpe.txt"
+   ],
+   "what": "EURO STOXX 50 price index (SX5E), EUR, close",
+   "known_issues": [
+    "file is not updated after 2016-10-04",
+    "holidays carried forward as repeated values",
+    "single source"
+   ],
+   "qc": {
+    "raw_points": 7673,
+    "raw_first": "1986-12-31",
+    "raw_last": "2016-10-04",
+    "Q2_nonpositive_dropped": [
+     [
+      "2016-03-25",
+      0.0
+     ],
+     [
+      "2016-03-28",
+      0.0
+     ]
+    ],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1987-10-19",
+      "logret": -0.0826,
+      "next_logret": -0.0498,
+      "robust_sigma": 0.00815,
+      "spike_removed": false
+     },
+     {
+      "date": "1989-10-16",
+      "logret": -0.0752,
+      "next_logret": 0.0209,
+      "robust_sigma": 0.00531,
+      "spike_removed": false
+     },
+     {
+      "date": "1991-08-19",
+      "logret": -0.0736,
+      "next_logret": 0.0217,
+      "robust_sigma": 0.00539,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     252,
+     257.0,
+     261
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1986-12-31",
+    "last": "2016-10-04",
+    "points": 7671,
+    "years": 29.76,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/stoxx/hbrbcpe.txt": "e9e14193ff1cb742d2f023b91c57641f249ab1285d3145464ebadbf8a98d34b9"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 29.76,
+   "first": "1986-12-31",
+   "last": "2016-10-04",
+   "points": 7671,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/EUROSTOXX50.csv",
+   "clean_sha256": "923d2ba71c93da9067869465c0cff3de4a8289510fcf70e286b60c0d7d84cf5c"
+  },
+  "NIKKEI225": {
+   "class": "index",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NIKKEI225"
+   ],
+   "what": "Nikkei 225 stock average, close (Nikkei Inc. via FRED)",
+   "known_issues": [
+    "index level, not tradeable directly",
+    "JPY-denominated"
+   ],
+   "qc": {
+    "raw_points": 19253,
+    "raw_first": "1949-05-16",
+    "raw_last": "2026-12-04",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 17,
+    "Q6_flagged": [
+     {
+      "date": "1950-07-17",
+      "logret": 0.1054,
+      "next_logret": -0.0418,
+      "robust_sigma": 0.00923,
+      "spike_removed": false
+     },
+     {
+      "date": "1970-04-30",
+      "logret": -0.0909,
+      "next_logret": 0.0053,
+      "robust_sigma": 0.0058,
+      "spike_removed": false
+     },
+     {
+      "date": "1971-08-16",
+      "logret": -0.0751,
+      "next_logret": -0.0361,
+      "robust_sigma": 0.00492,
+      "spike_removed": false
+     },
+     {
+      "date": "1971-08-19",
+      "logret": -0.0612,
+      "next_logret": 0.0419,
+      "robust_sigma": 0.0057,
+      "spike_removed": false
+     },
+     {
+      "date": "1972-06-26",
+      "logret": -0.0835,
+      "next_logret": 0.0518,
+      "robust_sigma": 0.00743,
+      "spike_removed": false
+     },
+     {
+      "date": "1987-10-20",
+      "logret": -0.1614,
+      "next_logret": 0.0889,
+      "robust_sigma": 0.00621,
+      "spike_removed": false
+     },
+     {
+      "date": "1987-10-21",
+      "logret": 0.0889,
+      "next_logret": 0.0189,
+      "robust_sigma": 0.00646,
+      "spike_removed": false
+     },
+     {
+      "date": "1995-01-23",
+      "logret": -0.0576,
+      "next_logret": 0.0154,
+      "robust_sigma": 0.00567,
+      "spike_removed": false
+     },
+     {
+      "date": "2011-03-15",
+      "logret": -0.1115,
+      "next_logret": 0.0552,
+      "robust_sigma": 0.00975,
+      "spike_removed": false
+     },
+     {
+      "date": "2024-08-05",
+      "logret": -0.1323,
+      "next_logret": 0.0974,
+      "robust_sigma": 0.01002,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [
+     [
+      "2019-04-26",
+      "2019-05-07",
+      11
+     ]
+    ],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     241,
+     247.0,
+     259
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1949-05-16",
+    "last": "2026-12-04",
+    "points": 19236,
+    "years": 77.55,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/NIKKEI225.csv": "f49fb4aa64305d3a823b2acdfc0a61265177355ea638e8088e63f31ec844a37f"
+   },
+   "q9": [
+    {
+     "pair": "FRED NIKKEI225 vs Nikkei Inc. official CSV (2023+)",
+     "overlap_first": "2023-01-04",
+     "overlap_last": "2026-12-04",
+     "n_aligned": 958,
+     "basis_median_logdiff": 0.0,
+     "median_abs_dev_after_basis": 0.0,
+     "corr_5bar_logret": 1.0,
+     "corr_20bar_logret": 1.0,
+     "corr_1bar_logret_info": 1.0,
+     "shift_bars_by_year_counts": {
+      "0": 4
+     },
+     "pass_letter": true,
+     "pass": true
+    }
+   ],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 77.55,
+   "first": "1949-05-16",
+   "last": "2026-12-04",
+   "points": 19236,
+   "q9_available": true,
+   "clean_csv": "data/ext/crossasset/clean/NIKKEI225.csv",
+   "clean_sha256": "91ff6bc2fb81fd7cf3f2910afc9f2a8ce6a4d9d8cd7db3ffd0e0ec98785009e8"
+  },
+  "US10Y": {
+   "class": "bond",
+   "source": [
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
+    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3"
+   ],
+   "what": "synthetic 10y par Treasury excess-return index from constant-maturity yields (prereg 2.2)",
+   "known_issues": [
+    "computed, not a quote; ignores futures CTD/optionality",
+    "single source"
+   ],
+   "qc": {
+    "raw_points": 16215,
+    "raw_first": "1962-01-02",
+    "raw_last": "2026-12-03",
+    "Q2_nonpositive_dropped": [],
+    "Q3_nbu_repeats_dropped": 0,
+    "Q3_long_run_repeats_dropped": 0,
+    "Q6_flagged": [
+     {
+      "date": "1987-10-20",
+      "logret": 0.0484,
+      "next_logret": 0.0065,
+      "robust_sigma": 0.00401,
+      "spike_removed": false
+     }
+    ],
+    "Q6_spikes_removed": 0,
+    "Q4_zero_share_flagged_years": [],
+    "Q4_leading_years_trimmed": [],
+    "Q4_later_flagged_years": [],
+    "Q5_gaps_gt_10d": [],
+    "Q5_leading_years_trimmed": [],
+    "Q5_bars_per_full_year_min_med_max": [
+     248,
+     250.0,
+     252
+    ],
+    "Q5_years_outside_200_320": {},
+    "Q5_share_years_ok": 1.0,
+    "first": "1962-01-02",
+    "last": "2026-12-03",
+    "points": 16215,
+    "years": 64.92,
+    "fails": []
+   },
+   "raw_files": {
+    "raw/fred/DGS10.csv": "fc579c07790b8fd35d773ef004fc1de6234b2c4a781d1dd86f36f320ae271f0b",
+    "raw/fred/DTB3.csv": "886eef06395922acdadd204e220c49e14e2cd205fb4e65bed08f7f57870ac545"
+   },
+   "q9": [],
+   "accepted": true,
+   "accepted_letter": true,
+   "reject_reasons": [],
+   "reject_reasons_letter": [],
+   "years": 64.92,
+   "first": "1962-01-02",
+   "last": "2026-12-03",
+   "points": 16215,
+   "q9_available": false,
+   "clean_csv": "data/ext/crossasset/clean/US10Y.csv",
+   "clean_sha256": "838b0a36e8e2c3428462c20e0b9c0248f5e9c4200b41149b9ec720995308bb5a"
+  }
+ },
+ "excluded_candidates": {
+  "FTSE100": "no free daily series reachable through open endpoints (FRED has none; stooq/Yahoo not usable from here)",
+  "DAX": "no free daily series found (Bundesbank keys return 404); slot filled by EURO STOXX 50"
+ },
+ "cross_checks_info": {
+  "GOLD_vs_NBP": {
+   "pair": "NBU-derived GOLD vs NBP gold (PLN/g / NBP USD/PLN), informational",
+   "overlap_first": "2013-01-04",
+   "overlap_last": "2026-12-04",
+   "n_aligned": 3338,
+   "basis_median_logdiff": 7e-05,
+   "median_abs_dev_after_basis": 0.00458,
+   "corr_5bar_logret": 0.8765,
+   "corr_20bar_logret": 0.9689,
+   "corr_1bar_logret_info": 0.543,
+   "shift_bars_by_year_counts": {
+    "-1": 4,
+    "0": 10
+   },
+   "pass_letter": false,
+   "pass": true
+  }
+ },
+ "summary": {
+  "n_candidates": 20,
+  "n_accepted": 16,
+  "accepted": [
+   "AUDUSD",
+   "COPPER",
+   "EUROSTOXX50",
+   "EURUSD",
+   "GBPUSD",
+   "GOLD",
+   "NASDAQ100",
+   "NIKKEI225",
+   "NZDUSD",
+   "PLATINUM",
+   "SILVER",
+   "SP500",
+   "US10Y",
+   "USDCAD",
+   "USDCHF",
+   "USDJPY"
+  ],
+  "rejected": {
+   "WTI": [
+    "Q5: bars per year"
+   ],
+   "BRENT": [
+    "Q5: bars per year"
+   ],
+   "NATGAS": [
+    "2.1: relabel-day detection below 90%"
+   ]
+  },
+  "market_years": 646.3,
+  "bars": 161397,
+  "shortest_series_bars": 2512,
+  "letter_universe": {
+   "n_accepted": 9,
+   "accepted": [
+    "COPPER",
+    "EUROSTOXX50",
+    "GOLD",
+    "NASDAQ100",
+    "NIKKEI225",
+    "PLATINUM",
+    "SILVER",
+    "SP500",
+    "US10Y"
+   ],
+   "market_years": 319.8,
+   "rejected": {
+    "WTI": [
+     "Q5: bars per year"
+    ],
+    "BRENT": [
+     "Q5: bars per year"
+    ],
+    "NATGAS": [
+     "2.1: relabel-day detection below 90%"
+    ],
+    "EURUSD": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "GBPUSD": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "USDJPY": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "USDCHF": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "USDCAD": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "AUDUSD": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ],
+    "NZDUSD": [
+     "Q9 (as pre-registered, 5-bar): cross-source check failed"
+    ]
+   }
+  },
+  "note": "primary universe = addendum A1 (Q9 on 20-bar returns); letter universe = prereg as written"
+ }
+}

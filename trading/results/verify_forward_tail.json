@@ -1,0 +1,103 @@
+{
+ "as_of_1205_close": {
+  "n": 73,
+  "sum_R": 33.36,
+  "avg_R": 0.457,
+  "t_week": 0.89,
+  "usd_at_2.5": 83.4,
+  "closed_n": 53,
+  "closed_sum_R": -36.98,
+  "open_n": 20,
+  "open_sum_R": 70.34,
+  "main_sum_R": 28.23,
+  "holdout_sum_R": 5.14
+ },
+ "binance_1206": {
+  "rows_5m": [
+   288
+  ],
+  "ret_1206_pct": {
+   "BTCUSDT": 7.76,
+   "ETHUSDT": 7.73,
+   "SOLUSDT": 8.08,
+   "XRPUSDT": 4.31,
+   "DOGEUSDT": 10.04,
+   "BNBUSDT": 7.89,
+   "ADAUSDT": 5.48,
+   "AVAXUSDT": 5.88,
+   "LINKUSDT": 3.71,
+   "LTCUSDT": 7.57,
+   "APTUSDT": 12.07,
+   "ARBUSDT": 8.2,
+   "ATOMUSDT": 4.93,
+   "BCHUSDT": 14.12,
+   "DOTUSDT": 2.49,
+   "ETCUSDT": 7.33,
+   "FILUSDT": 4.65,
+   "NEARUSDT": 2.24,
+   "OPUSDT": 6.48,
+   "UNIUSDT": 6.8
+  }
+ },
+ "as_of_1206_close_binance": {
+  "n": 73,
+  "sum_R": 22.38,
+  "avg_R": 0.3065,
+  "t_week": 0.68,
+  "usd_at_2.5": 55.9,
+  "closed_n": 53,
+  "closed_sum_R": -36.98,
+  "open_n": 20,
+  "open_sum_R": 59.35,
+  "main_sum_R": 22.0,
+  "holdout_sum_R": 0.37
+ },
+ "fate_of_20_open_shorts_on_1206": {
+  "end": 20
+ },
+ "new_entries_decided_at_1205_close": 0,
+ "bingx_fetch_time_utc": "2026-12-07 09:38",
+ "bingx_vs_binance_close_1206_bps": {
+  "median_abs": 2.1,
+  "max_abs": 6.8
+ },
+ "bingx_btc_last": 48262.9,
+ "ret_since_1205_close_pct": {
+  "BTCUSDT": 12.1,
+  "ETHUSDT": 13.7,
+  "SOLUSDT": 10.9,
+  "XRPUSDT": 9.9,
+  "DOGEUSDT": 13.2,
+  "BNBUSDT": 9.5,
+  "ADAUSDT": 7.9,
+  "AVAXUSDT": 8.4,
+  "LINKUSDT": 6.1,
+  "LTCUSDT": 8.7,
+  "APTUSDT": 12.0,
+  "ARBUSDT": 6.7,
+  "ATOMUSDT": 8.8,
+  "BCHUSDT": 16.9,
+  "DOTUSDT": 2.2,
+  "ETCUSDT": 11.0,
+  "FILUSDT": 5.9,
+  "NEARUSDT": 1.3,
+  "OPUSDT": 7.1,
+  "UNIUSDT": 9.5
+ },
+ "as_of_now_hybrid_bingx_forming_candle": {
+  "n": 73,
+  "sum_R": 18.52,
+  "avg_R": 0.2537,
+  "t_week": 0.59,
+  "usd_at_2.5": 46.3,
+  "closed_n": 53,
+  "closed_sum_R": -36.98,
+  "open_n": 20,
+  "open_sum_R": 55.5,
+  "main_sum_R": 19.09,
+  "holdout_sum_R": -0.57
+ },
+ "fate_of_20_open_shorts_now": {
+  "end": 20
+ }
+}

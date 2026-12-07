@@ -24,9 +24,8 @@ If the scratch is gone: `patch -p1` the diff onto a copy of live/{tsmom,crowd}_b
         -> shipped crowd bot reads a snapshot 5 min older than the backtest (crowd_bot.py:57-60). replay.py got
         --stamps start, run_all now writes replay_crowd.csv (as coded) AND replay_crowd_frozen.csv (frozen rule)
         and cross-checks the frozen rule against bt.engine on data/forward/harm_root. Tests: 12 replay x2 + 19 bug = ALL OK
-- [ ] 5. Re-run `python3 -m live.replay all` with the final diff (started 3rd time, log: scratchpad/run_all3.log, ~20 min)
-- [ ] 6. Write results/replay_2026Q4.md
-- [ ] 7. Final check of REPLAY.md against the deploy kit paths, file sizes, structured output
+- [x] 6. Write results/replay_2026Q4.md (finished in the third run, below)
+- [x] 7. Final check of REPLAY.md against the deploy kit paths, file sizes (third run, below)
 - [x] 5. `python3 -m live.replay all` finished 08:21 UTC with the final diff (466 diff lines): results/replay_*.csv|json rewritten.
         New files: replay_crowd_frozen.csv, replay_crowd_frozen_equity.csv. Key numbers: TSMOM BTC+ETH +11.21, 20 symbols +21.09,
         crowd as coded -7.01 (152 closed + 3 open), crowd frozen rule +6.89 (153 + 3), as shipped 0 trades (HTTP 400 x 3970)
@@ -38,6 +37,14 @@ If the scratch is gone: `patch -p1` the diff onto a copy of live/{tsmom,crowd}_b
 - [x] 6b. Draft replay_2026Q4.md spot-checked against replay_summary.json + journals (scenario, per-symbol, equity, start-day,
         variants, crowd and xcheck tables all match); fresh `replay fetch` + replay in the clean export reproduces +11.21 / +21.09 / +20.99
 - [x] 6c. Binance endpoint claims re-checked 08:42 UTC (400/-1130 at 31 d, latest-500 rows, fapi 451)
-- [ ] 7a. reconcile.py: tolerate server-sync copies (state keys sorted alphabetically -> symbol order; log tail) + test
-- [ ] 7b. REPLAY.md: first-tick note, server-sync section, measured crowd archive download time
-- [ ] 7c. Final wording fixes in replay_2026Q4.md, file sizes, structured output
+- [x] 7a. reconcile.py: server-sync copies (alphabetical state keys -> bot's default symbol order + note; log tail not used for the launch date),
+        crowd pairing made exact (old fuzzy pairing dropped trades from the counts: 141/4/6 instead of 141/15/17), NOTE when the
+        ratio archive ends before the bot's last bar. 2 new tests (test_reconcile_accepts_server_sync_copies,
+        test_reconcile_crowd_counts_add_up). `python3 -m live.test_replay` = ALL OK (14 x2 + 19 = 47 ok), also on
+        pandas 2.0.3 / numpy 1.24.4 / pyarrow 12.0.1 / ccxt 4.5.64 (scratch venv) in a clean `git archive` export
+- [x] 7b. REPLAY.md: kit paths, who runs it, first-tick note, section 2a (server-sync copies), outbox, patch NOT applied by hand
+        on a kit server, measured timings (fetch 40 s, crowd archive 7 min, tests 1-3 min)
+- [x] 7c. replay_2026Q4.md: summary points 5/6/8, crowd one day later (results/replay_crowd_asof_1207.json: as coded -0.37,
+        frozen rule +14.00 at 2026-12-07 00:00), section 7 rewritten for the kit, sources, unverified items
+- [x] 8. Last look at the report done; bot files untouched (git diff empty), patch dry-run applies, all results/replay_* < 70 KB each.
+        DONE. Nothing is open. If this task is resumed again: only the structured output is left.

@@ -106,7 +106,9 @@ B. You ARE root. The scheduler refuses to start jobs as root. Ask the owner (wor
      ```
      The files keep their mode (600) and now belong to `trader`. The kit scans them again, but only
      with the values it can read itself: the workbench scan is the one that knows the old bot's keys,
-     so never skip it.
+     so never skip it. For the same reason the kit's own sync says "exact values from 0 secret file(s)"
+     with a WARNING as long as its `live/.env` does not exist (before the installation): expected in
+     the kit of case B1, and only there.
      The workbench has no venv, and it gets none: a venv there would mean third-party packages running
      as root next to the trading keys. The exchange-history tool (section 2, step 3) therefore runs in
      the KIT, as `trader`, with a separate read-only audit key that the owner stores in `trader`'s home.
@@ -198,7 +200,8 @@ The task file `deploy/inbox/001-first-contact.md` lists the deliverables. Order 
    step 3 (plus one when `live/.env` exists). The sync itself and `--dry-run` print the same words in
    their "secret scan clean" line. N = 0 comes with `WARNING: No secret file is configured` (also as a
    WARNING line in `server_reports/status/sync.md`): step 3 was skipped and the scan knows no key of this
-   server. Do not send a report about the old bot in that state. Then send:
+   server (the one expected case: the kit clone of case B1 before the installation, section 0.1). Do not
+   send a report about the old bot in that state. Then send:
    `python3 deploy/sync_reports.py`. The first sync creates the branch `server-sync` and sets a
    repository-level git identity `server-bot` if git has none.
 

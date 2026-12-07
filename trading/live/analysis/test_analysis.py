@@ -222,7 +222,37 @@ def test_liq_parser(st):
     assert z[2500] > 100 and np.isnan(z[100])
     ev, either, _ = liq_eval.cascade_events({("BTC", "long"): usd}, np.ones(3000, bool), "BTC")
     assert list(ev["k"]) == [2500] and list(ev["d"]) == [1] and either.sum() >= 1          # second bar is the same event
-    print("ok liq parser: real v1 + v2 files, OKX usd from ctVal, Bybit v1 flip, heartbeat coverage, cascade rule")
+    # late publications (review amendment): a v2 row whose exchange time is hours older than its receive time
+    # stays in the inventory but adds nothing to the cascade bars; v1 rows (no event_ts) are never 'late'
+    tmp = tempfile.mkdtemp()
+    try:
+        hdr2 = "recv_ts,exchange,symbol,side_liquidated,price,qty,usd,event_ts,qty_coin,v\n"
+        with open(os.path.join(tmp, "liq_2026-12-07.csv"), "w") as f:
+            f.write(hdr2 +
+                    "2026-12-07T05:01:00.000+00:00,okx,BTC-USDT-SWAP,long,48000,1,100.0,2026-12-07T05:00:58.000+00:00,0.01,2\n"
+                    "2026-12-07T05:01:05.000+00:00,okx,BTC-USDT-SWAP,long,47000,2000,1000000.0,2026-12-06T14:10:00.000+00:00,20,2\n"
+                    "2026-12-07T05:01:06.000+00:00,bybit,BTCUSDT,long,48000,0.01,480.0,2026-12-07T05:01:05.500+00:00,0.01,2\n")
+        with open(os.path.join(tmp, "liq_2026-12-06.csv"), "w") as f:         # v1 day file: 7 columns
+            f.write("recv_ts,exchange,symbol,side_liquidated,price,qty,usd\n"
+                    "2026-12-06T23:59:00.000+00:00,bybit,BTCUSDT,short,48000,0.5,24000.0\n")
+        with open(os.path.join(tmp, "liq_2026-12-07_v2.csv"), "w") as f:      # ragged line -> the slow reader
+            f.write(hdr2 + "2026-12-07T05:02:00.000+00:00,okx,ETH-USDT-SWAP,short,1500,1,150.0,2026-12-07T01:00:00.000+00:00,0.1,2\n"
+                    "2026-12-07T05:02:01.000+00:00,okx,ETH-USDT-SWAP,short,1500,1,150.0,2026-12-07T05:02:00.500+00:00,0.1,2,extra,cols\n"
+                    "2026-12-07T05:02:0")
+        d2 = liq_eval.read_rows(tmp, {})
+        d2, _n = liq_eval.normalize(d2, tmp, allow_network=False)
+        late = liq_eval.late_mask(d2)
+        assert len(d2) == 6 and late.sum() == 2 and np.isnan(d2["lag_s"][d2["file_v"] == 1]).all(), d2
+        assert set(d2["usd"][late]) == {1000000.0, 150.0}
+        g2 = pd.date_range("2026-12-06 23:00", periods=100, freq="5min", tz="UTC")
+        b2, _cov, _c = liq_eval.build_bars(d2, g2, tmp)
+        # BTC long = 100 + 480 in the 05:00 bar and the flipped Bybit v1 row (24 000) the day before; no $1M late row
+        assert sorted(b2[("BTC", "long")][b2[("BTC", "long")] > 0]) == [580.0, 24000.0], b2
+        assert b2[("ETH", "short")].sum() == 150.0 and ("BTC", "short") not in b2, b2
+    finally:
+        shutil.rmtree(tmp)
+    print("ok liq parser: real v1 + v2 files, OKX usd from ctVal, Bybit v1 flip, heartbeat coverage, cascade rule, "
+          "late publications excluded from the bars")
 
 
 def test_touches():

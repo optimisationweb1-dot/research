@@ -1,0 +1,344 @@
+{
+ "P1": {
+  "engine_warm_entries_from_0901": {
+   "n": 73,
+   "avg_R": 0.457,
+   "sum_R": 33.36,
+   "t_day": 1.37,
+   "t_week": 0.89
+  },
+  "engine_warm_entries_from_1001": {
+   "n": 57,
+   "avg_R": 0.7066,
+   "sum_R": 40.28,
+   "t_day": 1.86,
+   "t_week": 1.15
+  },
+  "engine_warm_EXITS_from_1001": {
+   "n": 77,
+   "avg_R": 1.222,
+   "sum_R": 94.1,
+   "t_day": 2.62,
+   "t_week": 1.9
+  },
+  "of_which_entered_before_1001": {
+   "n": 20,
+   "sum_R": 53.82,
+   "entered_before_0901": 9,
+   "sum_R_entered_before_0901": 55.89
+  },
+  "cold_start_1001_binance_no_cap": {
+   "n": 80,
+   "avg_R": 0.2129,
+   "sum_R": 17.03,
+   "t_day": 0.47,
+   "t_week": 0.34
+  },
+  "cold_start_1001_bingx_no_cap": {
+   "n": 80,
+   "avg_R": 0.2224,
+   "sum_R": 17.79,
+   "t_day": 0.48,
+   "t_week": 0.35
+  },
+  "replay_reported": {
+   "engine_binance_warm": [
+    77,
+    94.1
+   ],
+   "engine_binance_cold": [
+    80,
+    17.03
+   ],
+   "engine_bingx_cold": [
+    80,
+    17.79
+   ],
+   "replay_paper_no_cap": [
+    79,
+    19.53
+   ],
+   "replay_paper_cap": [
+    53,
+    18.78
+   ],
+   "replay_live_cap": [
+    56,
+    17.5
+   ]
+  },
+  "binance_vs_bingx_cold": {
+   "same_entry": 78,
+   "only_first": 2,
+   "only_second": 2,
+   "max_abs_dR": 0.4882,
+   "n_abs_dR_gt_0.1": 2,
+   "sum_R_first_on_common": 16.53,
+   "sum_R_second_on_common": 17.27
+  },
+  "cold_btc_eth_binance": {
+   "n": 10,
+   "avg_R": 0.7247,
+   "sum_R": 7.25,
+   "t_day": 0.65,
+   "t_week": 0.71
+  },
+  "cold_btc_eth_bingx": {
+   "n": 10,
+   "avg_R": 0.7724,
+   "sum_R": 7.72,
+   "t_day": 0.7,
+   "t_week": 0.76
+  },
+  "cold_vs_warm_binance_entries_from_1001": {
+   "common": 37,
+   "common_sum_R": 57.6,
+   "cold_only": 43,
+   "cold_only_sum_R": -40.57,
+   "cold_only_on_launch_day": 18,
+   "warm_only": 20,
+   "warm_only_sum_R": -17.32
+  },
+  "replay_tsmom_btc_eth": {
+   "n": 10,
+   "sum_R": 6.11,
+   "closed": 8,
+   "closed_sum_R": -6.16,
+   "long_n": 7,
+   "long_sum_R": -5.13,
+   "short_n": 3,
+   "short_sum_R": 11.25,
+   "closed_vs_my_cold_bingx_closed": {
+    "same_entry": 8,
+    "only_first": 0,
+    "only_second": 0,
+    "max_abs_dR": 0.0,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": -6.16,
+    "sum_R_second_on_common": -6.16
+   }
+  },
+  "replay_tsmom_all20": {
+   "n": 56,
+   "sum_R": 9.97,
+   "closed": 44,
+   "closed_sum_R": -37.51,
+   "long_n": 42,
+   "long_sum_R": -35.46,
+   "short_n": 14,
+   "short_sum_R": 45.44,
+   "closed_vs_my_cold_bingx_closed": {
+    "same_entry": 35,
+    "only_first": 9,
+    "only_second": 24,
+    "max_abs_dR": 0.0001,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": -28.42,
+    "sum_R_second_on_common": -28.42
+   }
+  },
+  "replay_tsmom_all20_paper": {
+   "n": 53,
+   "sum_R": 11.51,
+   "closed": 41,
+   "closed_sum_R": -35.06,
+   "long_n": 39,
+   "long_sum_R": -33.01,
+   "short_n": 14,
+   "short_sum_R": 44.52,
+   "closed_vs_my_cold_bingx_closed": {
+    "same_entry": 35,
+    "only_first": 6,
+    "only_second": 25,
+    "max_abs_dR": 0.0001,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": -29.0,
+    "sum_R_second_on_common": -29.0
+   }
+  },
+  "replay_all20_equity_usd": {
+   "2026-11-05": 933.817,
+   "2026-12-03": 978.6456,
+   "2026-12-04": 991.4713,
+   "2026-12-05": 1032.5178,
+   "2026-12-06": 1037.4012,
+   "2026-12-07": 1021.094
+  },
+  "forward_test_bot_replica": {
+   "capped_3pct_start_0901": {
+    "pnl_usd": 94.19,
+    "n_trades": 43,
+    "n_open_at_end": 11,
+    "max_dd_pct_mtm": 8.5,
+    "min_equity_usd": 985.84,
+    "long": {
+     "n": 25,
+     "sum_R": -7.33
+    },
+    "short": {
+     "n": 18,
+     "sum_R": 45.9
+    },
+    "entries_skipped_by_cap_symbol_days": 508
+   },
+   "capped_3pct_start_1001": {
+    "pnl_usd": 37.99,
+    "n_trades": 51,
+    "n_open_at_end": 11,
+    "max_dd_pct_mtm": 7.35,
+    "min_equity_usd": 933.71,
+    "long": {
+     "n": 39,
+     "sum_R": -33.81
+    },
+    "short": {
+     "n": 12,
+     "sum_R": 51.89
+    },
+    "entries_skipped_by_cap_symbol_days": 392
+   },
+   "uncapped_start_0901": {
+    "pnl_usd": 102.02,
+    "n_trades": 77,
+    "n_open_at_end": 20,
+    "max_dd_pct_mtm": 13.54,
+    "min_equity_usd": 962.46,
+    "long": {
+     "n": 50,
+     "sum_R": -21.09
+    },
+    "short": {
+     "n": 27,
+     "sum_R": 64.35
+    },
+    "entries_skipped_by_cap_symbol_days": 0
+   },
+   "uncapped_start_1001": {
+    "pnl_usd": 32.59,
+    "n_trades": 79,
+    "n_open_at_end": 20,
+    "max_dd_pct_mtm": 11.03,
+    "min_equity_usd": 900.41,
+    "long": {
+     "n": 55,
+     "sum_R": -48.32
+    },
+    "short": {
+     "n": 24,
+     "sum_R": 67.2
+    },
+    "entries_skipped_by_cap_symbol_days": 0
+   }
+  }
+ },
+ "P2": {
+  "engine_rule_binance_harm_entries_from_1001": {
+   "n": 154,
+   "avg_R": 0.0165,
+   "sum_R": 2.54,
+   "t_day": 0.15,
+   "t_week": 0.18
+  },
+  "engine_rule_binance_harm_entries_from_0901": {
+   "n": 214,
+   "avg_R": 0.0661,
+   "sum_R": 14.14,
+   "t_day": 0.7,
+   "t_week": 0.66
+  },
+  "september_only": {
+   "n": 60,
+   "avg_R": 0.1933,
+   "sum_R": 11.6,
+   "t_day": 1.02,
+   "t_week": 0.75
+  },
+  "by_side_from_1001": {
+   "long": {
+    "n": 57,
+    "avg_R": -0.5805,
+    "sum_R": -33.09,
+    "t_day": -4.25,
+    "t_week": -4.98
+   },
+   "short": {
+    "n": 97,
+    "avg_R": 0.3674,
+    "sum_R": 35.63,
+    "t_day": 2.38,
+    "t_week": 2.17
+   }
+  },
+  "engine_rule_binance_raw_entries_from_1001": {
+   "n": 156,
+   "avg_R": 0.0384,
+   "sum_R": 5.99,
+   "t_day": 0.36,
+   "t_week": 0.41
+  },
+  "replay_crowd_frozen": {
+   "n": 156,
+   "sum_R": 2.99,
+   "avg_R": 0.0191,
+   "vs_my_binance_harm": {
+    "same_entry": 153,
+    "only_first": 3,
+    "only_second": 1,
+    "max_abs_dR": 0.0432,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": 2.6,
+    "sum_R_second_on_common": 2.43
+   },
+   "vs_my_binance_raw": {
+    "same_entry": 149,
+    "only_first": 7,
+    "only_second": 7,
+    "max_abs_dR": 0.0432,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": 4.17,
+    "sum_R_second_on_common": 4.01
+   }
+  },
+  "replay_crowd": {
+   "n": 155,
+   "sum_R": -2.55,
+   "avg_R": -0.0165,
+   "vs_my_binance_harm": {
+    "same_entry": 137,
+    "only_first": 18,
+    "only_second": 17,
+    "max_abs_dR": 0.0432,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": -3.08,
+    "sum_R_second_on_common": -3.25
+   },
+   "vs_my_binance_raw": {
+    "same_entry": 138,
+    "only_first": 17,
+    "only_second": 18,
+    "max_abs_dR": 0.0432,
+    "n_abs_dR_gt_0.1": 0,
+    "sum_R_first_on_common": -4.15,
+    "sum_R_second_on_common": -4.32
+   }
+  },
+  "replay_reported": {
+   "engine_binance_frozen_convention": [
+    154,
+    2.54
+   ],
+   "frozen_rule_bingx": [
+    156,
+    2.99
+   ],
+   "as_coded_bingx": [
+    155,
+    -2.55
+   ],
+   "engine_binance_archive_as_downloaded": [
+    156,
+    5.99
+   ]
+  }
+ }
+}

@@ -1,0 +1,301 @@
+{
+ "registry_n": 127,
+ "sep_commit_runner_files": 129,
+ "sep_commit_other_json": 102,
+ "runner_files_changed_since_sep": [],
+ "runner_files_only_in_worktree": [],
+ "unique_configs": 127,
+ "duplicates": [
+  [
+   "verify_funding_positioning_runner_C_level_4h",
+   "funding_positioning_C_level_4h"
+  ],
+  [
+   "verify_oi_flow_runner_1h",
+   "oi_flow_squeezefollow_1h"
+  ]
+ ],
+ "missing_in_registry": [],
+ "extra_in_registry": [],
+ "duplicate_numbers": [
+  {
+   "dup": "verify_funding_positioning_runner_C_level_4h",
+   "orig": "funding_positioning_C_level_4h",
+   "dup_OOS": [
+    1272,
+    0.083
+   ],
+   "orig_OOS": [
+    1272,
+    0.083
+   ]
+  },
+  {
+   "dup": "verify_oi_flow_runner_1h",
+   "orig": "oi_flow_squeezefollow_1h",
+   "dup_OOS": [
+    407,
+    0.089
+   ],
+   "orig_OOS": [
+    407,
+    0.089
+   ]
+  }
+ ],
+ "field_diffs": [],
+ "formal_class_counts_recomputed": {
+  "NO_EDGE": 99,
+  "WEAK": 21,
+  "PROMISING": 7
+ },
+ "formal_class_diffs": [],
+ "promising": [
+  [
+   "funding_positioning_C_level_4h",
+   "rcrowd_4h",
+   "4h",
+   {
+    "src": "level",
+    "pct": 0.9
+   },
+   1272,
+   0.083,
+   2.58
+  ],
+  [
+   "funding_positioning_R2smartcrowd_4h",
+   "smartcrowd_4h",
+   "4h",
+   {
+    "pct": 0.9,
+    "top_max": 0.5
+   },
+   754,
+   0.108,
+   2.52
+  ],
+  [
+   "funding_positioning_R3short_1h",
+   "rcrowd_1h",
+   "1h",
+   {
+    "src": "level",
+    "pct": 0.9,
+    "side": "short"
+   },
+   1096,
+   0.109,
+   2.54
+  ],
+  [
+   "funding_positioning_R3short_4h",
+   "rcrowd_4h",
+   "4h",
+   {
+    "src": "level",
+    "pct": 0.9,
+    "side": "short"
+   },
+   670,
+   0.121,
+   2.75
+  ],
+  [
+   "trend_momentum_b_emapb_4h",
+   "ema_pullback",
+   "4h",
+   {
+    "pair": "50_200",
+    "k": 3.0
+   },
+   458,
+   0.188,
+   2.06
+  ],
+  [
+   "trend_momentum_c_tsmom_1d",
+   "tsmom",
+   "1d",
+   {
+    "K": 72,
+    "z0": 0.5
+   },
+   203,
+   0.36,
+   2.4
+  ],
+  [
+   "trend_momentum_e_regime_1h",
+   "donchian",
+   "1h",
+   {
+    "n": 120,
+    "k": 3.0,
+    "regime": "dvol_lo"
+   },
+   690,
+   0.324,
+   2.56
+  ]
+ ],
+ "symbols_non_default": [
+  "[\"BTCUSDT\", \"ETHUSDT\", \"SOLUSDT\", \"XRPUSDT\", \"DOGEUSDT\", \"BNBUSDT\", \"ADAUSDT\", \"AVAXUSDT\", \"LINKUSDT\", \"LTCUSDT\"]"
+ ],
+ "funding_signal_n": 18,
+ "metrics_n": 53,
+ "funding_load_n": 35,
+ "by_tf": {
+  "1h": 44,
+  "4h": 21,
+  "15m": 39,
+  "5m": 21,
+  "1d": 2
+ },
+ "primary": {
+  "P1": {
+   "name": "TSMOM 1d",
+   "module": "strategies.trend_momentum",
+   "fn": "tsmom",
+   "tf": "1d",
+   "params": {
+    "K": 72,
+    "z0": 0.5
+   },
+   "load": {},
+   "verdict_universe": "all20",
+   "registry_id": "trend_momentum_c_tsmom_1d"
+  },
+  "P2": {
+   "name": "crowd positioning 4h",
+   "module": "strategies.funding_positioning",
+   "fn": "rcrowd_4h",
+   "tf": "4h",
+   "params": {
+    "src": "level",
+    "pct": 0.9
+   },
+   "load": {
+    "metrics": true,
+    "funding": true
+   },
+   "verdict_universe": "main",
+   "registry_id": "funding_positioning_C_level_4h"
+  },
+  "P3": {
+   "name": "OI squeeze-follow 1h",
+   "module": "strategies.oi_flow",
+   "fn": "squeeze",
+   "tf": "1h",
+   "params": {
+    "k_hours": 1,
+    "move_atr": 2.0,
+    "mode": "follow"
+   },
+   "load": {
+    "metrics": true
+   },
+   "verdict_universe": "main",
+   "registry_id": "oi_flow_squeezefollow_1h"
+  }
+ },
+ "P1_orig": {
+  "module": "strategies.trend_momentum",
+  "fn": "tsmom",
+  "tf": "1d",
+  "params": {
+   "K": 72,
+   "z0": 0.5
+  },
+  "load": {},
+  "symbols": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT",
+   "XRPUSDT",
+   "DOGEUSDT",
+   "BNBUSDT",
+   "ADAUSDT",
+   "AVAXUSDT",
+   "LINKUSDT",
+   "LTCUSDT"
+  ],
+  "IS": [
+   245,
+   0.588
+  ],
+  "OOS": [
+   203,
+   0.36,
+   2.4
+  ]
+ },
+ "P2_orig": {
+  "module": "strategies.funding_positioning",
+  "fn": "rcrowd_4h",
+  "tf": "4h",
+  "params": {
+   "src": "level",
+   "pct": 0.9
+  },
+  "load": {
+   "metrics": true,
+   "funding": true
+  },
+  "symbols": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT",
+   "XRPUSDT",
+   "DOGEUSDT",
+   "BNBUSDT",
+   "ADAUSDT",
+   "AVAXUSDT",
+   "LINKUSDT",
+   "LTCUSDT"
+  ],
+  "IS": [
+   714,
+   0.122
+  ],
+  "OOS": [
+   1272,
+   0.083,
+   2.58
+  ]
+ },
+ "P3_orig": {
+  "module": "strategies.oi_flow",
+  "fn": "squeeze",
+  "tf": "1h",
+  "params": {
+   "k_hours": 1,
+   "move_atr": 2.0,
+   "mode": "follow"
+  },
+  "load": {
+   "metrics": true
+  },
+  "symbols": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT",
+   "XRPUSDT",
+   "DOGEUSDT",
+   "BNBUSDT",
+   "ADAUSDT",
+   "AVAXUSDT",
+   "LINKUSDT",
+   "LTCUSDT"
+  ],
+  "IS": [
+   213,
+   0.171
+  ],
+  "OOS": [
+   407,
+   0.089,
+   1.6
+  ]
+ }
+}

@@ -24,6 +24,13 @@ MATCH_N = 5
 MIN_EV = {"exp": 60, "conf": 40, "conf_days": 15, "coverage": 0.70, "matched": 0.50}
 ECON = 0.0020
 ALIVE_WINDOW_S = 1800
+# Review amendment (2026-12-07, before any real data was evaluated): a row whose exchange time (event_ts, v2
+# files only) is more than LATE_S older than its receive time is a late PUBLICATION of an old liquidation
+# (OKX: ~40% of rows, median delay ~15 h in the 2026-12-07 samples). It is not a liquidation of the bar it
+# was received in, so it is kept in the inventory but excluded from cascade bars and from the side check.
+# 120 s is the value the whale monitor uses (WHALES_LIQ_MAX_LAG_SEC). v1 files have no event_ts: their OKX
+# rows cannot be filtered and a warning is printed instead.
+LATE_S = 120.0
 OKX_INSTRUMENTS = "https://www.okx.com/api/v5/public/instruments?instType=SWAP"
 # contract value in base coins for OKX linear USDT swaps, read from the public instruments endpoint on 2026-12-07;
 # used only when neither meta/okx_instruments.json nor the network is available
@@ -86,15 +93,17 @@ def _read_file_slow(path, stats):
                     stats["bad_files"] = stats.get("bad_files", 0) + 1
                     return None
             file_v = 2 if "v" in header else 1
+            ie = header.index("event_ts") if "event_ts" in header else None
+            rows = [r + [""] for r in rows]
             for r in rd:
                 if len(r) < 7:
                     stats["bad_lines"] = stats.get("bad_lines", 0) + 1
                     continue
-                rows.append(r[:7] + [file_v])
+                rows.append(r[:7] + [file_v, r[ie] if ie is not None and len(r) > ie else ""])
     except Exception as e:  # noqa: BLE001 - truncated gzip, encoding garbage: keep what was read
         stats["file_errors"] = stats.get("file_errors", 0) + 1
         stats["last_error"] = f"{os.path.basename(path)}: {type(e).__name__}"
-    return pd.DataFrame(rows, columns=V1_COLS + ["file_v"]) if rows else None
+    return pd.DataFrame(rows, columns=V1_COLS + ["file_v", "event_ts"]) if rows else None
 
 
 def _read_file(path, stats):
@@ -104,9 +113,12 @@ def _read_file(path, stats):
             header = f.readline().strip().split(",")
         if header[:7] != V1_COLS:
             return _read_file_slow(path, stats)
-        df = pd.read_csv(path, usecols=V1_COLS, dtype=str, on_bad_lines="skip", encoding_errors="replace",
+        cols = V1_COLS + (["event_ts"] if "event_ts" in header else [])
+        df = pd.read_csv(path, usecols=cols, dtype=str, on_bad_lines="skip", encoding_errors="replace",
                          skip_blank_lines=True)
         df["file_v"] = 2 if "v" in header else 1
+        if "event_ts" not in df:
+            df["event_ts"] = ""
         return df
     except Exception:  # noqa: BLE001
         return _read_file_slow(path, stats)
@@ -115,7 +127,7 @@ def _read_file(path, stats):
 def read_rows(folder, stats):
     """All liquidation rows as a DataFrame: t, exchange, symbol, side (categoricals), price, qty, usd, file_v.
     Every file is reduced to numeric arrays at once, so millions of rows need tens of bytes per row."""
-    cols = {k: [] for k in ("t", "ex", "sym", "side", "price", "qty", "usd", "fv")}
+    cols = {k: [] for k in ("t", "ex", "sym", "side", "price", "qty", "usd", "fv", "lag")}
     names = {"ex": {}, "sym": {}}
 
     def codes(series, table):
@@ -144,6 +156,11 @@ def read_rows(folder, stats):
         cols["qty"].append(pd.to_numeric(df["qty"], errors="coerce").to_numpy(float))
         cols["usd"].append(pd.to_numeric(df["usd"], errors="coerce").to_numpy(float))
         cols["fv"].append(np.full(len(df), int(df["file_v"].iloc[0]), np.int8))
+        if "event_ts" in df and (df["event_ts"].fillna("") != "").any():
+            ev = pd.to_datetime(df["event_ts"], utc=True, errors="coerce")
+            cols["lag"].append((t - ev).dt.total_seconds().to_numpy(float))    # NaN when a row has no event time
+        else:
+            cols["lag"].append(np.full(len(df), np.nan))
     if not cols["t"]:
         return pd.DataFrame()
     a = {k: np.concatenate(v) for k, v in cols.items()}
@@ -153,7 +170,8 @@ def read_rows(folder, stats):
         "exchange": pd.Categorical.from_codes(a["ex"][order], categories=list(names["ex"])),
         "symbol": pd.Categorical.from_codes(a["sym"][order], categories=list(names["sym"])),
         "side": pd.Categorical.from_codes(a["side"][order], categories=["long", "short"]),
-        "price": a["price"][order], "qty": a["qty"][order], "usd": a["usd"][order], "file_v": a["fv"][order]})
+        "price": a["price"][order], "qty": a["qty"][order], "usd": a["usd"][order], "file_v": a["fv"][order],
+        "lag_s": a["lag"][order]})
     return out
 
 
@@ -214,6 +232,16 @@ def normalize(df, folder, allow_network=True):
     return df, notes
 
 
+def late_mask(df):
+    """True for rows published more than LATE_S after their exchange time (see LATE_S). Rows without an event
+    time (v1 files) are never 'late' - nothing is known about them."""
+    if "lag_s" not in df:
+        return np.zeros(len(df), bool)
+    lag = df["lag_s"].to_numpy(float)
+    with np.errstate(invalid="ignore"):
+        return np.isfinite(lag) & (lag > LATE_S)
+
+
 def side_check(df, px):
     """Per (exchange, file version): USD share of liquidations consistent with the 15-min return before the end of
     the bar (longs are liquidated on the way down). Returns dict key -> (share, n_rows)."""
@@ -230,7 +258,7 @@ def side_check(df, px):
     for base, p in px.items():
         if base not in base_names:
             continue
-        m = np.flatnonzero((bc == base_names.index(base)) & np.isfinite(usd))
+        m = np.flatnonzero((bc == base_names.index(base)) & np.isfinite(usd) & ~late_mask(df))
         if not len(m):
             continue
         idx, _o, _h, _l, c = C.price_arrays(p)
@@ -312,7 +340,7 @@ def build_bars(df, grid, folder, only=None, coins=None):
     usd = df["usd"].to_numpy(float)
     bc, sc = df["base"].cat.codes.to_numpy(), df["side"].cat.codes.to_numpy()
     base_names = [str(x) for x in df["base"].cat.categories]
-    use = ok & np.isfinite(usd)
+    use = ok & np.isfinite(usd) & ~late_mask(df)
     if only is not None:
         use = use & (ex_c == (ex_names.index(only) if only in ex_names else -2))
     bars = {}
@@ -511,6 +539,19 @@ def evaluate(folder, prices, coins=None, secondary=True, allow_network=True):
                rows_by_exchange={str(k): int(v) for k, v in df.groupby("exchange", observed=True).size().items()},
                rows_v1=int((df["file_v"] == 1).sum()), rows_v2=int((df["file_v"] == 2).sum()),
                max_gap_h=round(float(df["t"].diff().max() / pd.Timedelta(hours=1)), 2) if len(df) > 1 else 0.0)
+    late = late_mask(df)
+    if late.any():
+        tot = df.groupby("exchange", observed=True)["usd"].sum()
+        lat = df[late].groupby("exchange", observed=True)["usd"].sum()
+        inv["late_rows"] = int(late.sum())
+        inv["late_usd_share"] = {str(k): round(float(lat.get(k, 0.0) / v), 3) for k, v in tot.items() if v > 0}
+        notes.append(f"late publications excluded from cascade bars: {int(late.sum())} rows received > {LATE_S:.0f} s after "
+                     f"their exchange time; share of USD by exchange {inv['late_usd_share']}")
+    okx_v1 = int(((df["exchange"] == "okx") & (df["file_v"] == 1)).sum())
+    if okx_v1:
+        out["warnings"].append(f"liq: {okx_v1} OKX rows come from v1 files, which have no exchange time: late publications "
+                               "(about 40% of OKX rows in the 2026-12-07 samples, hours late) cannot be removed there - "
+                               "cascades built from OKX v1 rows are unreliable (Bybit rows of the same files are not affected)")
     px = {c: prices.get(c, t0 - pd.Timedelta(days=2), t1 + pd.Timedelta(hours=5)) for c in coins}
     px = {c: p for c, p in px.items() if len(p) >= 300}
     if not any(c in px for c in C.PRIMARY_COINS):

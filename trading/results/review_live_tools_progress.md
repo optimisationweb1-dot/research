@@ -1,0 +1,26 @@
+# review_live_tools - progress (reviewer run started 2026-12-07)
+
+Steps:
+- [ ] 1 test suites + documented commands
+- [ ] 2 code review (loggers, whales, analysis, status, replay, reconcile)
+- [ ] 3 bot patches assessment
+- [ ] 4 fixes
+- [ ] 5 soak test
+- [ ] 6 report results/review_live_tools.md
+
+## Log
+- 09:22-09:26 step 1a: clean-shell (env -i) test suites: live.loggers.test_loggers rc0, live.whales.test_whales rc0 (37, 11.9s), bt.test_engine rc0, live.analysis.test_analysis rc0 (~100 s), live.test_crowd_bot rc0, live.test_replay (see below)
+- read: loggers (3), whales core/monitor/feeds/hl/notify/config, analysis common + liq/gex event studies. v1 loggers (git show 3cc406d) run in scratch -> real v1 files in $S/v1/trading/live/state
+- findings so far (to verify/fix): (F1) liq_logger forever(): k += 1 on ANY Binance disconnect -> dead legacy URL for 30 min; (F2) parse_binance float("0") ap; (F3) L1/L2 placebo conditions controls on no-cascade in FUTURE 12 bars; (F4) daily re-run with sliding 60/40 split = sequential testing not covered by prereg; (F5) hl_whales_logger enrich = 200 x userRole(60) weight vs 1200/min limit
+- 09:28 live.test_replay rc0 ALL OK (47). All 6 suites pass in clean shell.
+- step 3 (patches) partly done: patch applies cleanly in $S/patched (tar copy), compiles; M1 reproduced with 2026-09-30 template (ValueError) and fixed by patch; M5 reproduced on www.binance.com (HTTP 400) and fixed (8637 rows, 29.99 d, 0 gaps); S11 stamp claim independently CONFIRMED on BTC (archive days <= 11-15: REST = archive + 5 min 100%; >= 11-16: equal 100%).
+  NEW: unpatched tsmom paper run crashed here on BingX 100410 ("try again later") in fetch_ticker (line 271, outside try) -> state not saved; patched run reports "data error" for 2 symbols and continues (exit 3), re-run completes.
+- step 4 fixes DONE in live/loggers/liq_logger.py (+ tests in test_loggers.py, fail-before/pass-after verified): (a) proven Binance URL kept on reconnect (legacy URL connects but is silent: probed 50 s -> 0 frames vs 23 on /market); (b) ap/z "0" strings fall back to p/q; (c) bad frame skipped instead of reconnect.
+- cascade simulation done ($S/sim/cascade.py): 5000 liq events/10 min -> 6 Telegram messages (hard cap), 50 000 -> 6; all 6 spent in first 42-130 s.
+- status redaction test with hostile .env/log: 0 leaks.
+- soak started 09:31:17 in $S/soak (monitor --stub + liq_logger + gex/hl every 5 min), ends ~09:47:30 (res.log has SOAKDONE)
+- 09:35 v1 compat: analysis on REAL v1 files written by `git show 3cc406d` loggers here -> report OK (8 x INSUFFICIENT, Bybit v1 flip applied, OKX usd computed). Found: OKX side check 0.02 on v1 sample = late publications placed at receive time.
+- 09:36 FIX in live/analysis/liq_eval.py (+ test in test_analysis.py): rows with recv - event_ts > 120 s (v2 files) excluded from cascade bars and side check (LATE_S); warning for OKX v1 rows. On 6 min of real v2 data: 31 of 72 OKX rows late = 63.5% of OKX USD. test_analysis passes (full run, 89 s synthetic) -> needs prereg amendment note (A3) by owner of research/loggers_prereg.md.
+- 09:35 placebo-bias experiment ($S/sim/placebo_bias*.py, json): mechanical liquidations = f(same-bar return) on real prices, 7 x 120-day windows: L1 delta -4.8..-16.0 bps (mean -10.7), full t_day down to -3.64, CANDIDATE 2/7 (L1), 2/7 (L2); with past-only control exclusion: mean -5.8 bps, CANDIDATE 0/7 (L1), 2/7 (L2). => L1/L2 do not isolate liquidation information; prereg design issue (controls conditioned on future +-12 bars).
+- sequential looks simulation: daily re-run with sliding 60/40 split -> P(|t_conf|>=3 at any look, days 40..120) = 4.7% vs 0.24% single look.
+- remaining: soak end (09:47:30) + digest/status/analysis on soak state; documented commands (whales --check, digest, serve; replay fetch/reconcile); disk growth numbers; hl logger rate (roles None?); final full test re-run; report.

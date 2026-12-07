@@ -109,11 +109,29 @@ def png_bytes(text=None):
     return out + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b"")
 
 
+def plain_tempdir():
+    """A private temp folder whose name has letters only. tempfile.mkdtemp() mixes digits into the name; about
+    one name in ten then "looks generated" to the scanner (16+ characters, letters and digits well mixed), the
+    path of the sandbox counted as a possible secret, and test_non_secret_env_values_do_not_block failed at
+    random. The scanner is right to distrust such a path component; the test folder just must not be one."""
+    import random
+    import string
+    for _ in range(100):
+        path = os.path.join(tempfile.gettempdir(), "sync_test_" + "".join(random.choice(string.ascii_lowercase)
+                                                                          for _ in range(12)))
+        try:
+            os.mkdir(path, 0o700)
+            return path
+        except FileExistsError:
+            continue
+    raise RuntimeError("cannot create a temp folder")
+
+
 class Sandbox(object):
     """A code checkout ('server') with a local bare origin, in a temp folder."""
 
     def __init__(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sync_test_"))
+        self.tmp = os.path.realpath(plain_tempdir())
         self.home = os.path.join(self.tmp, "home")
         self.origin = os.path.join(self.tmp, "origin.git")
         self.repo = os.path.join(self.tmp, "work")

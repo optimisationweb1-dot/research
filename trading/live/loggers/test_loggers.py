@@ -48,6 +48,10 @@ def test_parsers():
     assert r[3] == "short" and r[6] == 500.0 and abs(r[8] - 0.01) < 1e-9, r               # 5 contracts x $100
     assert liq_logger.parse_binance({"data": BINANCE_DOC, "stream": "!forceOrder@arr"}, "t")[0][2] == "BTCUSDT"
     assert liq_logger.parse_binance({"result": None, "id": 1}) == []
+    nf = json.loads(json.dumps(BINANCE_DOC))
+    nf["o"].update(ap="0", z="0", X="NEW")                                               # not filled yet: "0" strings
+    r = liq_logger.parse_binance(nf, "t")[0]
+    assert r[4] == 9910.0 and r[5] == 0.014 and r[6] == 138.74, r                         # falls back to p and q
     r = liq_logger.parse_okx(OKX_REAL, INST, "t")[0]
     assert r[:6] == ["t", "okx", "BTC-USDT-SWAP", "short", 47584.3, 0.51], r
     assert abs(r[6] - 0.51 * 0.01 * 47584.3) < 0.01 and abs(r[8] - 0.0051) < 1e-12        # usd from ctVal
@@ -123,6 +127,7 @@ async def _stub_streams():
         liq_logger.OUT = tmp
         liq_logger._PATH_CACHE.clear()
         liq_logger.STATS.clear()
+        liq_logger.PROVEN.clear()
         liq_logger.URLS["bybit"] = [f"ws://127.0.0.1:{ports[0]}"]
         liq_logger.URLS["binance"] = [f"ws://127.0.0.1:{ports[1]}/ws/!forceOrder@arr",       # silent, like a dead legacy path
                                       f"ws://127.0.0.1:{ports[2]}/market/ws/!forceOrder@arr"]
@@ -155,6 +160,72 @@ async def _stub_streams():
             s.close()
         shutil.rmtree(tmp)
     print("ok stub streams: bybit subscribe/parse/write, binance rotates from a silent URL to the next one")
+
+
+async def _stub_sticky_and_bad_frames():
+    """(1) A URL that delivered data is kept after a disconnect (review 2026-12-07: the legacy Binance path
+    accepts connections and stays silent, so rotating on every reconnect cost 30 minutes of data each time).
+    (2) A frame that cannot be parsed is skipped without dropping the connection."""
+    hits = {"market": 0, "silent": 0, "bybit": 0}
+
+    async def market_srv(ws):                       # delivers one liquidation, then drops the connection
+        hits["market"] += 1
+        await ws.send(json.dumps(BINANCE_DOC))
+        await asyncio.sleep(0.05)
+        await ws.close()
+
+    async def silent_srv(ws):
+        hits["silent"] += 1
+        await ws.wait_closed()
+
+    async def bybit_srv(ws):
+        hits["bybit"] += 1
+        try:
+            async for msg in ws:
+                if json.loads(msg).get("op") == "subscribe":
+                    await ws.send("not json at all")
+                    await ws.send(json.dumps({"topic": "allLiquidation.X", "data": [{"s": "X", "S": "Buy"}]}))  # no p / v
+                    await ws.send(json.dumps(BYBIT_DOC))
+        except websockets.ConnectionClosed:
+            pass
+
+    tmp = tempfile.mkdtemp()
+    old = (liq_logger.OUT, dict(liq_logger.URLS), liq_logger.SILENCE_ROTATE_MIN, liq_logger.BINANCE_POLL_S,
+           liq_logger.RECONNECT_MIN_S)
+    servers = [await websockets.serve(h, "127.0.0.1", 0) for h in (market_srv, silent_srv, bybit_srv)]
+    ports = [s.sockets[0].getsockname()[1] for s in servers]
+    try:
+        liq_logger.OUT = tmp
+        liq_logger._PATH_CACHE.clear()
+        liq_logger.STATS.clear()
+        liq_logger.PROVEN.clear()
+        liq_logger.URLS["binance"] = [f"ws://127.0.0.1:{ports[0]}/market/ws/!forceOrder@arr",
+                                      f"ws://127.0.0.1:{ports[1]}/ws/!forceOrder@arr"]
+        liq_logger.URLS["bybit"] = [f"ws://127.0.0.1:{ports[2]}"]
+        liq_logger.SILENCE_ROTATE_MIN, liq_logger.BINANCE_POLL_S, liq_logger.RECONNECT_MIN_S = 5.0, 0.3, 0.05
+        tasks = [asyncio.create_task(liq_logger.forever("binance", liq_logger.binance)),
+                 asyncio.create_task(liq_logger.forever("bybit", liq_logger.bybit))]
+        for _ in range(150):
+            await asyncio.sleep(0.1)
+            if hits["market"] >= 3 and liq_logger.stat("bybit")["rows"]:
+                break
+        for t in tasks:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        assert hits["market"] >= 3 and hits["silent"] == 0, hits            # reconnects go back to the working URL
+        sb = liq_logger.stat("bybit")
+        assert sb["rows"] == 1 and sb.get("bad") == 2 and sb["reconnects"] == 0 and hits["bybit"] == 1, (sb, hits)
+    finally:
+        liq_logger.OUT, urls, liq_logger.SILENCE_ROTATE_MIN, liq_logger.BINANCE_POLL_S, liq_logger.RECONNECT_MIN_S = old
+        liq_logger.URLS.clear()
+        liq_logger.URLS.update(urls)
+        liq_logger._PATH_CACHE.clear()
+        liq_logger.STATS.clear()
+        liq_logger.PROVEN.clear()
+        for s in servers:
+            s.close()
+        shutil.rmtree(tmp)
+    print("ok stub streams: a URL that delivered data is kept after a disconnect; bad frames are skipped, no reconnect")
 
 
 def _cboe_payload(price):
@@ -254,6 +325,7 @@ def main():
     test_parsers()
     test_day_file()
     asyncio.run(_stub_streams())
+    asyncio.run(_stub_sticky_and_bad_frames())
     test_ibit()
     test_hl()
     test_compact()
