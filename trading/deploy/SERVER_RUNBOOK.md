@@ -1,4 +1,4 @@
-DRAFT v0.15 (2026-12-07): do only phases 0 and 1 until this first line says READY.
+DRAFT v0.17 (2026-12-07): do only phases 0 and 1 until this first line says READY.
 
 # Server runbook: exact steps for the server operator
 
@@ -143,7 +143,10 @@ git checkout -B claude/serene-cori-jokmev <full commit id>   # the 40-character 
 git rev-parse HEAD                     # check 1: prints exactly the id he gave
 git tag -l                             # check 2: prints nothing
 git merge-base --is-ancestor HEAD refs/remotes/origin/claude/serene-cori-jokmev && echo on-the-code-branch   # check 3
-git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" verify-commit HEAD   # check 4: exit 0 and Good "git" signature ... SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" verify-commit HEAD   # check 4: exit 0 and Good "git" signature ... SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git rev-parse --is-shallow-repository  # check 4b: prints false (the clone holds the whole history)
+git -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" log --format='%G? %GK' HEAD | sort | uniq -c   # check 4b: ONE line, <N> G SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git rev-list --count HEAD              # check 4b: prints the same <N>
 cd trading && grep -c S_ISREG deploy/tick.py             # 1 or more (section 0)
 ```
 
@@ -160,8 +163,12 @@ cd trading && grep -c S_ISREG deploy/tick.py             # 1 or more (section 0)
 - Check 4, the signature: `verify-commit` must exit 0 and print `Good "git" signature for * with ED25519 key`
   and a fingerprint. Compare that fingerprint with the one written in the PROMPT (rule 10 and section 5, step 3:
   `SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc`), never only with `deploy/cloud_signers` of the clone (whoever wrote the
-  commit wrote that file too), and with the line «Отпечаток ключа облака: `SHA256:...`» if the owner's first
-  message carries one (the cloud session gives it to him with the id): all must be equal. `Good "git" signature
+  commit wrote that file too), and with the line «Отпечаток ключа облака: `SHA256:...`» of the owner's first
+  message (the cloud session gives it to him with the id): all must be equal. A message with the full id but
+  without that line: ask him for it (section 11, D9, the wording for a first message) before you run anything
+  from the clone. `gpg.ssh.program` is always `/usr/bin/ssh-keygen`: if `/usr/bin/ssh-keygen` does not exist,
+  that is the missing `openssh-client` case (D11); never point `gpg.ssh.program` at a relative name or at a file
+  inside the clone (a program of that name in the clone, found through PATH, could print "Good"). `Good "git" signature
   with ... key SHA256:...` followed by `No principal matched.` and exit 1 is a FAILURE: another key signed the
   commit. Another fingerprint, no `Good` line or exit 1: run nothing from the clone, exactly as for checks 1 to 3
   (no inventory script, no `sync_reports.py`, no audit tool: they would be code of the version that failed);
@@ -169,12 +176,23 @@ cd trading && grep -c S_ISREG deploy/tick.py             # 1 or more (section 0)
   `openssh-client`) or an unknown option (git older than 2.34): ask the owner for that package (section 11, D11,
   his command), repeat check 4, and run nothing from the clone until it passes. `$PWD` matters: git reads
   a relative path to that file from the top of the clone, so the command is run from there with the absolute path.
-- Honestly: at the first checkout check 4 is only as independent as the prompt. The owner takes the prompt from
-  the same commit (`OWNER_GUIDE.md`, section 2), so whoever controls that commit controls both. What makes it
-  independent there is the owner's fingerprint line from the cloud chat and the cloud session's own check
-  (`deploy/inbox/README.md`, section 3). From then on the listing of section 5 judges new commits by the key of the
-  version this server already runs.
-- Case B of section 0.1: the kit clone of `trader` is made the same way, with the same four checks, at the
+- Check 4b, the history: check 4 verifies only HEAD, so a commit deeper in the history that another key signed,
+  or nobody, would pass it (recheck4_attack W07). `git rev-parse --is-shallow-repository` must print `false`, and
+  the `log ... | sort | uniq -c` line must print exactly ONE line: a number, `G` and the prompt's fingerprint (rule
+  10), where the number is what `git rev-list --count HEAD` prints (every commit of the branch is signed by the
+  cloud key: 70 of 70 on 2026-12-07). No line, a second line (`N`, `U`, `E`, another fingerprint) or another number
+  is a FAILURE exactly like check 4: run nothing from the clone, stop and tell the owner what it printed (D11).
+  Rehearsed on the real history 2026-12-07: `70 G SHA256:32dP45...`, and `70`.
+- Honestly: at the first checkout check 4 is only as independent as the prompt. The prompt belongs to the same
+  commit (`OWNER_GUIDE.md`, section 2), so whoever controls that commit controls both. The owner's fingerprint line
+  is an additional check: it catches a key swapped in the files of the version, not a forged prompt (a forged prompt
+  does not compare) and not a shared key. What protects the first checkout is the full id and the prompt text of
+  exactly that version from the cloud chat, and the cloud session's own check (`deploy/inbox/README.md`, section 3).
+  Check 4b helps against a mistaken history, not against a forged prompt (that simply leaves it out) or a shared
+  key: a first install relies on the cloud session, so the owner takes the id and the prompt text from the chat
+  where the kit was built (`OWNER_GUIDE.md`, section 2).
+  From then on the listing of section 5 judges new commits by the key of the version this server already runs.
+- Case B of section 0.1: the kit clone of `trader` is made the same way, with the same checks 1 to 4b, at the
   same full commit id (or at a newer one, if the owner has brought one since; then update the workbench to it
   as well, section 5).
 - Later versions arrive only through section 5 (the listing `--pull`, then `--pull --to <full commit id>`).
@@ -195,7 +213,10 @@ git checkout -B claude/serene-cori-jokmev <full commit id>   # the 40-character 
 git rev-parse HEAD                     # check 1: prints exactly the id he gave
 git tag -l                             # check 2: prints nothing
 git merge-base --is-ancestor HEAD refs/remotes/origin/claude/serene-cori-jokmev && echo on-the-code-branch   # check 3
-git -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" verify-commit HEAD   # check 4: exit 0 and Good "git" signature ... SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" verify-commit HEAD   # check 4: exit 0 and Good "git" signature ... SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git rev-parse --is-shallow-repository  # check 4b: prints false (the clone holds the whole history)
+git -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.ssh.allowedSignersFile="$PWD/trading/deploy/cloud_signers" log --format='%G? %GK' HEAD | sort | uniq -c   # check 4b: ONE line, <N> G SHA256:32dP45eSMmVSt/G/CGvcxl/P+MO3Nwj9xeTh/GSA2wc
+git rev-list --count HEAD              # check 4b: prints the same <N>
 ```
 A deploy key belongs to one user. In case B create it for the user that will run the kit (`trader`), make
 the kit clone first and send every report through it from the start (the hand-over of section 0.1 works
@@ -228,7 +249,9 @@ The task file `deploy/inbox/001-first-contact.md` lists the deliverables. Order 
    trading process (the old bot's `.env`, config and key files, `~/.git-credentials`) into
    `deploy/secret_files.local` of the clone you sync from, one path or glob per line (case B: of the
    workbench, see 0.1). The secret scan reads the values from those files into memory in order to block
-   them. Never open those values into the conversation. `~/...` paths work. To find the files without
+   them. Never open those values into the conversation. `~/...` paths work: since v0.16 `~` is the home folder of
+   the syncing user in /etc/passwd, the same for your interactive run and for the scheduler (it gives every job
+   that HOME), even when your shell has another `$HOME`; an absolute path is never ambiguous. To find the files without
    opening them, use the name-only search of `deploy/ZHAO_AUDIT.md`, section 1 (`grep -rlIiE ...`); a
    log file that it lists may go into `secret_files.local` too. Unit files, compose files, crontab copies
    and start scripts of the old bot belong there as well: since v0.13 the scan also learns the values in
@@ -476,8 +499,9 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
   1. `python3 deploy/sync_reports.py --pull` fetches the code branch, lists the new commits and the
      changed files and changes nothing. Its first line is `the code checkout is at <full id> [<signature>]`:
      the FULL id of the version you run, which you tell the owner in every message about an update (D9). The
-     listing checks only NEW commits; the version you run was checked once, by check 4 (section 0.2), and a
-     `NOTE: the version this checkout runs is not signed by a pinned key` means it was taken with the owner's
+     listing checks only NEW commits; the version you run was checked once, by checks 4 and 4b (section 0.2),
+     and a `NOTE: the version this checkout runs is not signed by a pinned key` means it changed
+     `deploy/cloud_signers` itself (a key change the owner approved) or an older kit took it with the owner's
      `--reviewed` (otherwise tell him). Every commit line carries its signature in brackets: `[signed by a
      pinned key SHA256:... (the prompt's key)]`, the same with `(not the prompt's key)`, `[NOT signed]`,
      `[signed by ANOTHER key SHA256:...]` or `[cannot verify: ...]`, judged by `deploy/cloud_signers` as it is
@@ -493,10 +517,23 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
      a commit id, or a replace ref: refs that can make git take another commit; or a graft or shallow file in
      `.git`, which can hide commits) or `REVIEW FIRST` (the update changes what Claude Code loads by itself,
      git modules, the name of a server-only file or `deploy/cloud_signers`, whose line names the ADDED and
-     REMOVED fingerprints and whether each is the prompt's key; or a commit is not signed by a pinned key, or
-     its signature cannot be checked: `ssh-keygen` missing, package `openssh-client`, the owner's decision (an
-     `ssh-keygen` inside the repository or on a relative PATH entry is never used); or git could not list the
-     commits completely), stop and tell the owner what it says; do not go on to step 2 until he has answered.
+     REMOVED fingerprints and whether each is the prompt's key; or it adds a NEW file named like a library
+     module in `trading/`, `deploy/` or `deploy/headless/` (`trading/json.py`: the jobs run from `trading/`, so
+     Python would load it instead of the module), or any NEW top-level name in `trading/` (a new
+     `trading/<name>.py`, or Python files in a new folder `trading/<name>/`: a library may only TRY to import a
+     name, as ccxt does with simplejson, socks and Crypto; a changed existing file is not stopped here, the cloud
+     session judges it); or a commit is not signed by a pinned key, or its signature cannot be checked: `ssh-keygen`
+     missing, package `openssh-client`, the owner's decision (`ssh-keygen` is taken from `/usr/bin`, `/bin` or
+     `/usr/local/bin` first, then from PATH; one inside the repository or on a relative PATH entry is never
+     used); or git could not list the commits completely; or the remote branch no longer contains the version you
+     run: `REVIEW FIRST: origin/... does not contain the version this checkout runs`, the branch was rewritten,
+     no update is possible, D9), stop and tell the owner what it says; do not go on to step 2 until he has
+     answered. A line `NOTE: --reviewed does not apply to the signature lines above` comes with every signature
+     line: such an update cannot be taken at all (step 2). A line `NOTE: this update changes the server Claude's
+     own rules` (a changed `deploy/SERVER_PROMPT.md` or `deploy/SERVER_RUNBOOK.md`) is no stop: read that change
+     before the update (`git diff HEAD <full commit id> -- deploy/SERVER_PROMPT.md deploy/SERVER_RUNBOOK.md`)
+     and tell the owner of any rule that got weaker or was removed, or of a first line that now says READY
+     although he did not hear that the kit was released.
   2. `python3 deploy/sync_reports.py --pull --to <full commit id>` fast-forwards to exactly that commit and
      refuses anything else with exit 8: an id that is not the full 40-character id (lower-case 0-9 a-f),
      an id that is also the name of a tag, a branch or another ref of this clone, an id that git resolves
@@ -507,7 +544,10 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
      commit deletes again still counts), with the words "STOP ... tell the owner". Add `--reviewed` only
      after the owner, told what those lines say, tells you in this session to go ahead with exactly this update:
      `python3 deploy/sync_reports.py --pull --to <full commit id> --reviewed`. `--reviewed` is his
-     decision, never yours, and it never overrides an id that names a ref. "HEAD is detached": the message
+     decision, never yours, and it never overrides an id that names a ref. `--reviewed` never applies to a
+     commit that is not signed by a pinned key (`NOT signed`, `ANOTHER key`, `cannot verify`): the update
+     command refuses it, whatever the owner or the cloud session says (`STOP: --reviewed does not apply to the
+     signature lines above`); tell the owner (D9). "HEAD is detached": the message
      prints the one command that puts HEAD back on the code branch without changing a file. After the
      update it prints `the code checkout is now at <full id>`: the id for your message to the owner (D9).
   3. After it: `python3 deploy/tick.py --check-config`; `bash deploy/install.sh --skip-tests` if
@@ -523,7 +563,7 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
 - Automatic code updates stay OFF. What exists: with `AUTO_PULL=1` in `deploy/server.env` the command
   `sync_reports.py --pull` fast-forwards by itself to the newest commit of the branch, whatever the commit
   touches, also files outside `trading/` (it refuses only updates that change what Claude Code loads by
-  itself, the names of server-only files or `deploy/cloud_signers`, or bring a commit without a verified
+  itself, the names of server-only files or `deploy/cloud_signers`, add a file named like a library module or a new top-level name in `trading/`, or bring a commit without a verified
   signature of a pinned key; a commit signed with that key by somebody else would go through). No job of `deploy/jobs.conf` runs `--pull`, so the variable
   alone updates nothing; together with a scheduled `--pull` every commit on the code branch would run
   here unreviewed, which means: whoever can push to the repository runs code on this server. That is the
@@ -699,6 +739,27 @@ withdrawal. Until then, refuse and offer the paper mode. The commands with `--mo
 
 ## 10. Changelog
 
+- v0.17 DRAFT (2026-12-07): round 4, second pass after the two re-checks of round 4
+  (`trading/results/recheck4_attack.md`, `trading/results/recheck4_operator.md`; change log
+  `trading/results/kit_round4_fix_r2.md`), consistent with prompt v8. B1: `--reviewed` never applies to a commit
+  that no pinned key signed (or whose signature cannot be checked): `--pull --to` refuses it whatever the owner or
+  the cloud session says (section 5, D9). N1: check 4b of section 0.2 checks the signature of the whole history.
+  N2: any NEW top-level name in `trading/` is REVIEW FIRST, not only names of known modules. N3: a change of
+  `SERVER_PROMPT.md` / `SERVER_RUNBOOK.md` is named in a NOTE; read it before the update. G3: a listing whose remote
+  branch no longer holds the running version says so (REVIEW FIRST). G1/G2/G9: after a foreign commit that already
+  ran, the recovery is a NEW user, the old installation stopped first, and the owner revokes what the old user could
+  read (D9). The secret scan also flags the END line of a private key.
+- v0.16 DRAFT (2026-12-07): round 4 after the two re-checks of round 3, second pass
+  (`trading/results/recheck3_attack_r2.md`, `trading/results/recheck3_operator_r2.md`; change log
+  `trading/results/kit_round4_fix.md`), consistent with prompt v7. F1: check 4 names `/usr/bin/ssh-keygen`
+  (absolute; a missing one is the `openssh-client` case of D11) in both blocks of section 0.2; the code takes
+  `ssh-keygen` from the system folders before PATH (N6). F2: the fingerprint line of the owner's first message is
+  required (D9 has the wording to ask for it). N3: that line is an additional check, not the main protection.
+  B2 (code side): a NEW file named like a library module in `trading/`, `deploy/` or `deploy/headless/` is REVIEW
+  FIRST (section 5). F4: after a foreign commit taken with `--reviewed` there is no way back by `--pull --to`;
+  a fresh clone (D9). `~` in `deploy/secret_files.local` is the passwd home folder (section 1). The sync sends no
+  `.csv.gz` that unpacks to more than 16 MB and no PNG with more than 1 MB of text metadata (what the cloud reader
+  reads); an ERROR line comes after the listing.
 - v0.15 DRAFT (2026-12-07): round 3, second pass after the two re-checks of round 3
   (`trading/results/recheck3_attack.md`, `trading/results/recheck3_operator.md`; change log
   `trading/results/kit_round3_fix_r2.md`), consistent with prompt v6. B1: the cloud session takes the server's
@@ -774,6 +835,6 @@ withdrawal. Until then, refuse and offer the paper mode. The commands with `--mo
 | D6 | phase 2 | «Чтобы получать сообщения о китах в Telegram: создайте бота в @BotFather, затем сами откройте файл `live/.env`: в нём уже есть пустые строки `TELEGRAM_BOT_TOKEN=` и `TELEGRAM_CHAT_ID=` — впишите значения сразу после `=` в этих строках. Новые строки внизу файла программа не читает. В чат токен не присылайте. Можно сделать позже: без Telegram всё работает и пишется в журнал.» If he pastes the token into the chat all the same: «Этот токен теперь засвечен в чате. Отзовите его в @BotFather командой `/revoke` и впишите новый в файл сами.» |
 | D7 | phase 3 | «Готово к запуску. Добавлю одну строку в crontab: раз в минуту она запускает планировщик, он ведёт бумажных ботов, сбор данных и раз в час отправку отчёта. Ключи бирж не используются, реальных сделок нет. Остановить всё: `bash deploy/install.sh --uninstall`. Запускать?» |
 | D8 | later, optional | «Две необязательные вещи, обе по умолчанию выключены: (1) автоответы — раз в час Claude сам, без вас, отвечает на простые вопросы облачной сессии; только чтение, расходует ваш лимит Claude, и на сервере хранится вход в ваш аккаунт Claude; (2) Remote Control — вы открываете сессию сервера с телефона. Она работает только под пользователем `trader`, не под root, и тот, кто войдёт в ваш аккаунт claude.ai, получит сессию на сервере: включите двухфакторный вход. Включить что-нибудь?» Then one sentence, not as an offer: «Есть ещё автообновление кода (`AUTO_PULL`). Оно выключено, и включать его мы не советуем: тогда любой, кто получит доступ на запись в репозиторий, сможет запускать свой код на сервере.» |
-| D9 | an update is waiting (`--pull` lists commits), or his first message carried no full commit id (or a shorter one) | Update (the full id is the first line of `--pull`: `the code checkout is at <full id>`): «Сервер сейчас на версии `<полный номер, 40 знаков>`. В репозитории есть новая версия кода: `<N>` изменений (`<папки из списка>`). Обновление запускает новый код на сервере, поэтому мне нужен номер версии от облачного Claude: спросите у него в чате „сервер на версии `<тот же полный номер>`; до какой версии обновить?“ и пришлите мне его номер ПОЛНОСТЬЮ — все 40 букв и цифр (облачный Claude всегда даёт его полностью; это не секрет). Короткий номер я не принимаю: его можно подменить.» If the listing said DANGER or REVIEW FIRST, first: «Список обновления говорит: `<строки DANGER / REVIEW FIRST своими словами>`. Это может быть подмена. Перешлите эти строки облачному Claude и спросите, его ли это изменения. Обновлять до `<номер>`, только если он подтвердит. Решаете вы.» (only his explicit yes → `--reviewed`). If he says the cloud session reported foreign commits («В ветку кода кто-то добавил коммиты не от меня...»): no update, tell him that you wait. After the update (the full id is the line `the code checkout is now at <full id>`): «Обновил. Сервер сейчас на версии `<полный номер, 40 знаков>`; проверка настроек прошла, задачи работают.» First message without a full id: «Мне нужен номер версии кода от облачного Claude: спросите у него в чате „какая версия для сервера? это первый запуск“ и пришлите мне номер полностью — все 40 букв и цифр (облачный Claude всегда даёт его полностью; это не секрет) — и строку „Отпечаток ключа облака: …“, которую он даст вместе с номером. До этого я ничего из скачанного кода не запускаю.» |
+| D9 | an update is waiting (`--pull` lists commits), or his first message carried no full commit id (or a shorter one) | Update (the full id is the first line of `--pull`: `the code checkout is at <full id>`): «Сервер сейчас на версии `<полный номер, 40 знаков>`. В репозитории есть новая версия кода: `<N>` изменений (`<папки из списка>`). Обновление запускает новый код на сервере, поэтому мне нужен номер версии от облачного Claude: спросите у него в чате „сервер на версии `<тот же полный номер>`; до какой версии обновить? Проверь по `trading/deploy/inbox/README.md` версии `<тот же полный номер>`“ и пришлите мне его номер ПОЛНОСТЬЮ — все 40 букв и цифр (облачный Claude всегда даёт его полностью; это не секрет). Короткий номер я не принимаю: его можно подменить.» If the listing said DANGER or REVIEW FIRST, first: «Список обновления говорит: `<строки DANGER / REVIEW FIRST своими словами>`. Это может быть подмена. Перешлите эти строки облачному Claude и спросите, его ли это изменения. Если в строках есть „not signed“, „ANOTHER key“ или „cannot verify“, это обновление невозможно, что бы ни ответил облачный Claude (сервер его не примет; при „ssh-keygen missing“ нужен пакет `openssh-client`, D11). Иначе обновлять до `<номер>`, только если он подтвердит. Решаете вы.» (only his explicit yes → `--reviewed`, and only for lines that are not about signatures). If the listing says the branch does not contain the version this checkout runs: «Ветку кода переписали: в ней больше нет версии, на которой работает сервер (`<N>` коммитов). Так бывает, если облачный Claude восстанавливал ветку после чужого коммита, который уже работал на сервере, или если ветку переписал кто-то чужой. Спросите облачного Claude, переписывал ли он ветку. Обновить этот сервер по такой ветке нельзя.» If he says the cloud session reported foreign commits («В ветку кода кто-то добавил коммиты не от меня...»): no update, tell him that you wait. After the update (the full id is the line `the code checkout is now at <full id>`): «Обновил. Сервер сейчас на версии `<полный номер, 40 знаков>`; проверка настроек прошла, задачи работают.» First message without a full id: «Мне нужен номер версии кода от облачного Claude: спросите у него в чате „какая версия для сервера? это первый запуск“ и пришлите мне номер полностью — все 40 букв и цифр (облачный Claude всегда даёт его полностью; это не секрет) — и строку „Отпечаток ключа облака: …“, которую он даст вместе с номером. До этого я ничего из скачанного кода не запускаю.» First message with the full id but without the fingerprint line: «Пришлите, пожалуйста, ещё строку „Отпечаток ключа облака: …“ из чата облачного Claude (он даёт её вместе с номером). До этого я ничего из скачанного кода не запускаю.» If the server already runs a version with a foreign commit (signed with the cloud key and taken, perhaps after the owner's `--reviewed` for a file line, or taken by an older kit) and the cloud session rebuilt the branch: `--pull --to` cannot go back (it only moves forward), and the foreign code has already run as the kit user, so treat that user as compromised: code it ran can stay in its home folder (for example a `usercustomize.py` under `~/.local`, a crontab line or a shell start file) and runs again from any new clone of the same user; a new folder of the same user is not enough (rehearsal `trading/results/recheck4_operator.md`). In this order: (1) stop the old installation at once with `bash deploy/install.sh --uninstall` in the OLD clone, as that user and never as root, before any new `--cron` (the crontab block is shared: the old clone's uninstall after a new `--cron` removes the new line); then look at that user's `crontab -l` and its processes yourself, on screen only: the foreign code may have changed `install.sh` or added lines of its own; (2) tell the owner to revoke what that user could read: the Telegram token (@BotFather, `/revoke`), the audit key (on the exchange), the deploy key (GitHub, Settings, Deploy keys), the keys of every file in `deploy/secret_files.local` that this user could read (the old bot's keys too, if it could read them) and, if Claude Code ran as that user (case A, level 2 or Remote Control), its Claude login; (3) the new installation runs as a NEW unprivileged user that the owner creates (his command, for example `sudo adduser --disabled-password --gecos "" trader2`), with a new deploy key, cloned as in section 0.2 into that user's `~/research-trading` at the new full id, with checks 1 to 4b; (4) the owner removes the old user, its folder and its crontab afterwards (`sudo crontab -r -u <old user>`, then `sudo userdel -r <old user>`). Case B: if the workbench was updated to that version as well and one of its scripts ran as root, the whole server is compromised: tell the owner so, plainly. The paper journals of the old clone stay in its `live/state/` until then; on the report branch the first sync of the new installation replaces the old one's state, journals and logs. Tell him: «Назад этот сервер не откатывается, и чужой код уже работал под пользователем набора. Я сейчас останавливаю старую установку. Отзовите, пожалуйста, токен Telegram (/revoke в @BotFather), ключ аудита на бирже, deploy key в GitHub и ключи из файлов, которые этот пользователь мог прочитать. Новая установка — под новым пользователем (одна команда администратора: `sudo adduser --disabled-password --gecos "" trader2`) по новому номеру; старого пользователя и его папку потом удалить. Решаете вы.» |
 | D10 | phase 1, the audit key is a Bitunix key (`--check-key` answers "the permissions of this key cannot be verified") | «Bitunix не даёт программе проверить права ключа. Откройте на Bitunix страницу API Management и подтвердите: у ключа для аудита только чтение и привязка к IP сервера. После этого скажите мне прямо: „запускай с флагом --allow-unverified-key“.» Without exactly this answer in this session the flag is not used. Record the answer with the UTC time in `audit.md`. |
-| D11 | check 4 of section 0.2 failed (the first checkout, or the kit clone of case B) | «Проверка подписи версии `<полный номер>` не прошла: `<что напечатано, одной строкой>`. Это может быть подмена. Перешлите эту строку облачному Claude и спросите, его ли это версия и не менялся ли его ключ. Пока он не ответит и вы не принесёте мне новый номер (или новый текст промпта), я ничего из скачанного кода не запускаю.» If the error is that `ssh-keygen` cannot run: «Для проверки подписи на сервере нет программы ssh-keygen (пакет `openssh-client`). Нужна одна команда от администратора: `sudo apt-get install -y openssh-client`. Выполнить? До этого я ничего из скачанного кода не запускаю.» Git older than 2.34: «Для проверки подписи нужен git 2.34 или новее, на сервере `<версия>`. Обновить git — ваше решение; до этого я ничего из скачанного кода не запускаю.» Then repeat check 4. |
+| D11 | check 4 or 4b of section 0.2 failed (the first checkout, or the kit clone of case B) | «Проверка подписи версии `<полный номер>` не прошла: `<что напечатано, одной строкой>`. Это может быть подмена. Перешлите эту строку облачному Claude и спросите, его ли это версия и не менялся ли его ключ. Пока он не ответит и вы не принесёте мне новый номер (или новый текст промпта), я ничего из скачанного кода не запускаю.» If the error is that `ssh-keygen` cannot run: «Для проверки подписи на сервере нет программы ssh-keygen (пакет `openssh-client`). Нужна одна команда от администратора: `sudo apt-get install -y openssh-client`. Выполнить? До этого я ничего из скачанного кода не запускаю.» Git older than 2.34: «Для проверки подписи нужен git 2.34 или новее, на сервере `<версия>`. Обновить git — ваше решение; до этого я ничего из скачанного кода не запускаю.» Then repeat check 4. |

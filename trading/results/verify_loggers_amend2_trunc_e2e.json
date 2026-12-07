@@ -1,0 +1,56 @@
+{
+ "gex": {
+  "numbers_compared": 657,
+  "diff_vs_cut_folder": [],
+  "n_diff_vs_cut_folder": 0,
+  "diff_vs_garbage_prices": [],
+  "n_diff_vs_garbage_prices": 0,
+  "primary": {
+   "G1.conf.p": 0.15584415584415584,
+   "G1.conf.p_floor": 0.000999000999000999,
+   "G1.verdict": "NO_EFFECT",
+   "G4.conf.p": 0.3156843156843157,
+   "G4.conf.p_floor": 0.000999000999000999,
+   "G4.verdict": "NO_EFFECT",
+   "G2.conf.p": 0.84251968503937,
+   "G2.conf.p_floor": 0.003937007874015748,
+   "G2.verdict": "NO_EFFECT",
+   "G3.conf.p": 0.8471528471528471,
+   "G3.conf.p_floor": 0.000999000999000999,
+   "G3.verdict": "NO_EFFECT"
+  },
+  "placebo_p_numbers": 78
+ },
+ "hl": {
+  "numbers_compared": 231,
+  "diff_vs_cut_folder": [],
+  "n_diff_vs_cut_folder": 0,
+  "diff_vs_garbage_prices": [],
+  "n_diff_vs_garbage_prices": 0,
+  "primary": {
+   "W1.conf.p": 0.17777777777777778,
+   "W1.conf.p_floor": 0.022222222222222223,
+   "W1.verdict": "NO_EFFECT",
+   "W2.conf.p": 0.8888888888888888,
+   "W2.conf.p_floor": 0.022222222222222223,
+   "W2.verdict": "NO_EFFECT"
+  },
+  "placebo_p_numbers": 34
+ },
+ "liq": {
+  "numbers_compared": 161,
+  "diff_vs_cut_folder": [],
+  "n_diff_vs_cut_folder": 0,
+  "diff_vs_garbage_prices": [],
+  "n_diff_vs_garbage_prices": 0,
+  "primary": {
+   "L1.conf.p": 0.41358641358641357,
+   "L1.conf.p_floor": 0.001998001998001998,
+   "L1.verdict": "NO_EFFECT",
+   "L2.conf.p": 0.6653346653346653,
+   "L2.conf.p_floor": 0.001998001998001998,
+   "L2.verdict": "NO_EFFECT"
+  },
+  "placebo_p_numbers": 7
+ }
+}

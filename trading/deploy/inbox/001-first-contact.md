@@ -19,7 +19,8 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 
 0. Your checkout must be at the FULL commit id (40 characters) the owner brought, cloned with `--no-tags`,
    and checks 1 to 4 of `trading/deploy/SERVER_RUNBOOK.md`, section 0.2, must have passed (if one failed,
-   run nothing of this task and tell the owner: section 11, D11 of the runbook). Run `id -u`. If it prints 0 you are root: read the
+   run nothing of this task: checks 1 to 3, stop and tell the owner which check failed and what it printed;
+   check 4, section 11, D11 of the runbook). Run `id -u`. If it prints 0 you are root: read the
    runbook, section 0.1, before anything else. The kit never runs as root; the owner decides whether the
    jobs get a dedicated user, and that decides which clone sends the reports. Reports name no users:
    write "root", "the kit user" or "another user".
@@ -59,7 +60,11 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
   an export and without a read-only key work from the bot's database, journal and logs. If you send both an exchange-history audit and a journal audit, use two
   outbox folders (`zhao/` and `zhao_journal/`): the second run would overwrite the first.
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
-  use `.csv.gz` if it is larger than 5 MB), `zhao/equity.csv` if recoverable. Sanitize: no keys, no
+  use `.csv.gz` if it is larger than 5 MB; a `.csv.gz` that unpacks to more than 16 MB is not sent, because
+  the cloud cannot read it: split it by period, for example one file per month, and move the big file out of
+  the outbox, `mv live/state/outbox/zhao/<file> live/state/zhao_raw/`: until then every sync repeats the
+  warning), `zhao/equity.csv` if
+  recoverable. Sanitize: no keys, no
   account identifiers, order ids hashed, no raw log lines.
 - If `trading/deploy/journal_audit.py` exists, do not copy the bot's journal into the outbox by hand.
   Give the RAW file to the tool and let it write the sanitized copy and the report (from `trading/`):
@@ -91,7 +96,8 @@ installation, tests the streams).
 Write `trading/live/state/outbox/inbox/001-first-contact-reply.md` with the template from
 `trading/deploy/inbox/README.md`. In "Facts" give the short answers the cloud session needs first:
 
-1. OS, Python version(s), is `python3 -m venv` usable, git version, root or not, free disk, time zone.
+1. OS, Python version(s), is the venv module usable (`python3 -c "import venv, ensurepip"` exits 0; do not
+   create a test venv), git version, root or not, free disk, time zone.
 2. Is the Zhao bot running, on which exchange and market type, since when, with real funds?
 3. Zhao money facts: period, number of trades, net result, total fees, total funding, and the source of
    each number (exchange history / the bot's own journal / logs).

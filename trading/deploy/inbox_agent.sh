@@ -91,10 +91,21 @@ fi
 "$PY" -I deploy/headless/guard.py --self-test >/dev/null 2>&1 || { say "guard self-test failed; not running"; exit 1; }
 # the kit user must not be able to read the old bot's keys (runbook, section 6, point 1; round 3, recheck_operator L4):
 # every file of deploy/secret_files.local other than live/.env (the kit's own file) must be unreadable for this user.
-# Globs and ~ are expanded as by the secret scan; a path that does not exist is left to the scan (exit 4 there).
+# Globs and ~ are expanded as by the secret scan (~ = the home folder of this user in /etc/passwd, the HOME the scheduler
+# gives its jobs; round 4); a path that does not exist is left to the scan (exit 4 there).
 readable="$("$PY" -I - "$trading" <<'PY' 2>/dev/null
 import glob, os, re, sys
 trading = sys.argv[1]
+def expand_home(path):
+    if path == "~" or path.startswith("~/"):
+        try:
+            import pwd
+            home = pwd.getpwuid(os.getuid()).pw_dir
+        except (ImportError, KeyError, OSError):
+            home = ""
+        if home:
+            return home.rstrip("/") + path[1:] if path != "~" else home
+    return os.path.expanduser(path)
 own = {os.path.realpath(os.path.join(trading, "live", ".env"))}
 try:
     lines = open(os.path.join(trading, "deploy", "secret_files.local"), encoding="utf-8", errors="replace").read().splitlines()
@@ -104,7 +115,7 @@ for line in lines:
     line = line.strip()
     if not line or line.startswith("#"):
         continue
-    pat = os.path.expanduser(line)
+    pat = expand_home(line)
     if not os.path.isabs(pat):
         pat = os.path.join(trading, pat)
     for p in (sorted(glob.glob(pat)) if re.search(r"[*?\[]", pat) else [pat]):

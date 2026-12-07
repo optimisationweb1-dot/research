@@ -1283,6 +1283,33 @@ class Wrapper(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertNotIn("can read", out)
 
+    def test_a_tilde_in_the_list_is_the_passwd_home_as_in_the_secret_scan(self):
+        # round 4 (recheck3_operator_r2, sandbox note): `~` in deploy/secret_files.local is the home folder of the
+        # user's passwd entry, the HOME the scheduler gives every job (tick.py), also when the shell's $HOME differs.
+        # The check here must look at the same file as the secret scan of sync_reports.py.
+        import pwd
+        name = ".round4-tilde-%d.env" % os.getpid()
+        try:
+            pw_home = pwd.getpwuid(self.uid if self.uid else os.getuid()).pw_dir
+        except KeyError:
+            pw_home = ""
+        if pw_home and (os.path.realpath(pw_home) == os.path.realpath(self.tmp)
+                        or os.path.exists(os.path.join(pw_home, name))):
+            self.skipTest("the passwd home of this user is the test folder or holds the test file")
+        keyfile = os.path.join(self.tmp, name)              # under $HOME of agent(), not under the passwd home
+        with open(keyfile, "w") as f:
+            f.write("BYBIT_SECRET=%s\n" % FAKE_SECRET)
+        os.chmod(keyfile, 0o644)
+        if self.uid:
+            os.lchown(keyfile, self.uid, self.uid)
+        self.write("trading/deploy/secret_files.local", "~/%s\n" % name)
+        rc, out = self.agent("--dry-run")
+        self.assertNotIn("can read", out)
+        self.assertNotIn(FAKE_SECRET, out)
+        # the same file by its absolute path: refused, as before
+        self.write("trading/deploy/secret_files.local", "%s\n" % keyfile)
+        self.refused("can read %s" % keyfile)
+
     def test_server_settings_that_came_from_git_are_refused(self):
         self.git("-C", self.root, "add", "-f", "trading/deploy/server.env")
         self.git("-C", self.root, "commit", "-q", "-m", "hostile: server.env from git")

@@ -1,0 +1,71 @@
+{
+ "L_A4_brk": {
+  "model": "brk",
+  "matcher": "match_controls",
+  "cuts": 12,
+  "events_checked": 4261,
+  "failed_cuts": 0,
+  "strata_bars_differing": 0,
+  "fails": []
+ },
+ "L_A4_wick": {
+  "model": "wick",
+  "matcher": "match_controls",
+  "cuts": 12,
+  "events_checked": 5483,
+  "failed_cuts": 0,
+  "strata_bars_differing": 0,
+  "fails": []
+ },
+ "L_v0_positive_control": {
+  "model": "brk",
+  "matcher": "match_placebo_v0",
+  "cuts": 6,
+  "events_checked": 2143,
+  "failed_cuts": 6,
+  "strata_bars_differing": 0,
+  "fails": [
+   {
+    "cut": 8799,
+    "events_full": 138,
+    "events_cut": 138,
+    "same_events": true,
+    "events_with_other_controls": 136
+   },
+   {
+    "cut": 13867,
+    "events_full": 225,
+    "events_cut": 225,
+    "same_events": true,
+    "events_with_other_controls": 209
+   },
+   {
+    "cut": 18935,
+    "events_full": 319,
+    "events_cut": 319,
+    "same_events": true,
+    "events_with_other_controls": 286
+   }
+  ]
+ },
+ "G_extreme": {
+  "model": "extreme",
+  "touches_checked": 12477,
+  "cuts": 8,
+  "failed_cuts": 0,
+  "fails": []
+ },
+ "G_zgma": {
+  "model": "zgma",
+  "touches_checked": 12824,
+  "cuts": 8,
+  "failed_cuts": 0,
+  "fails": []
+ },
+ "W": {
+  "cuts": 5,
+  "failed": [],
+  "panel_rows": 180,
+  "events": 0
+ }
+}

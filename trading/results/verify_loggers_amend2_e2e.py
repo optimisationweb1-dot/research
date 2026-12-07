@@ -48,7 +48,7 @@ def _lv(x, spot):
     return {"level": round(float(x), 1), "pts": round(float(x - spot), 1), "pct": round(100 * float(x - spot) / spot, 2)}
 
 
-def gen(root, start, seed, days, sparse=False):
+def gen(root, start, seed, days, sparse=False, plant=False):
     rng = np.random.default_rng(X.seed_of("e2e", start.isoformat(), seed, days, sparse))
     st, pxd = os.path.join(root, "state"), os.path.join(root, "prices")
     for sub in ("gex", "hl", "liq"):
@@ -64,17 +64,24 @@ def gen(root, start, seed, days, sparse=False):
         return start + pd.Timedelta(days=a) <= t < start + pd.Timedelta(days=b)
     px = {}
     for c in COINS:
-        p = X.px_slice(c, start - pd.Timedelta(days=40), end + pd.Timedelta(days=5)).ffill()
-        px[c] = p
-        o = p[p.index >= start - pd.Timedelta(days=10)].reset_index().rename(columns={"index": "ts"})
-        o["volume"] = 1.0
-        o.to_csv(os.path.join(pxd, f"{c}.csv"), index=False)
+        px[c] = X.px_slice(c, start - pd.Timedelta(days=40), end + pd.Timedelta(days=5)).ffill()
     # ---------------- gex
     ts = pd.date_range(start, end - pd.Timedelta(minutes=15), freq="15min") + pd.Timedelta(seconds=120)
     n = len(ts)
-    model = "mech7" if seed % 2 == 0 else "mechvol"
+    model = "markov" if plant else ("mech7" if seed % 2 == 0 else "mechvol")
     sgn = {"all": X.gamma_sign(model, ts, px["BTC"], rng), "0dte": X.gamma_sign("markov", ts, px["BTC"], rng),
            "1dte": X.gamma_sign("markov", ts, px["BTC"], rng)}
+    if plant:          # POSITIVE CONTROL: BTC 5m returns x 1.6 while the logged gamma is negative (strong G2 effect)
+        q = px["BTC"]
+        si = C.asof_index(ts, q.index)
+        neg = np.where(si >= 0, sgn["all"][np.clip(si, 0, None)] < 0, False)
+        r = np.diff(np.log(q["close"].to_numpy(float)), prepend=np.nan)
+        r = np.where(neg, 1.6 * r, r)
+        px["BTC"] = X._rebuild(q, r)
+    for c in COINS:
+        o = px[c][px[c].index >= start - pd.Timedelta(days=10)].reset_index().rename(columns={"index": "ts"})
+        o["volume"] = 1.0
+        o.to_csv(os.path.join(pxd, f"{c}.csv"), index=False)
     bar = ts.floor("5min") - C.BAR
     lines = {}
     lv = {}
@@ -129,6 +136,9 @@ def gen(root, start, seed, days, sparse=False):
         r3 = np.log(cl / cl.shift(864))
         s3 = np.log(cl).diff().rolling(2016, min_periods=1000).std() * math.sqrt(864)
         tr[c] = np.tanh((r3 / s3).reindex(bar).to_numpy())
+        if plant:      # POSITIVE CONTROL: wallets lean into the NEXT 24h return (planted whale skill, W2/W1)
+            f24 = np.log(cl.shift(-288) / cl)
+            tr[c] = np.tanh(3 * (f24 / (s3 / math.sqrt(3))).reindex(bar).to_numpy())
     closes = {c: px[c]["close"].reindex(bar).to_numpy() for c in COINS}
     dummy = [f"C{i:02d}" for i in range(14)]
     mm_body = ",".join(f'{{"coin": "{d}", "szi": {(-1) ** i * 1000.0}, "value_usd": 60000.0}}' for i, d in enumerate(dummy))
@@ -291,17 +301,17 @@ def sync_until(src_state, dst_state, src_px, dst_px, now):
         d[(t + C.BAR <= now).to_numpy()].to_csv(os.path.join(dst_px, nm), index=False)
 
 
-def daily(days_total=140, step_early=1, seed=4242, start=None):
+def daily(days_total=140, step_early=1, seed=4242, start=None, plant=False, days_list=None):
     s0 = start or pd.Timestamp("2024-03-11", tz="UTC")
-    root = os.path.join(SCR, f"daily{seed}")
-    log_path = os.path.join(HERE, "verify_loggers_amend2_daily.jsonl")
+    root = os.path.join(SCR, f"daily{seed}{'p' if plant else ''}")
+    log_path = os.path.join(HERE, f"verify_loggers_amend2_daily{'_plant' if plant else ''}.jsonl")
     done = set()
     if os.path.exists(log_path):
         for ln in open(log_path):
             done.add(json.loads(ln)["day"])
     src = os.path.join(root, "src")
     if not os.path.exists(os.path.join(src, "state")):
-        gen(src, s0, seed, days_total)
+        gen(src, s0, seed, days_total, plant=plant)
     st, pxd_all = os.path.join(root, "state"), os.path.join(src, "prices")
     pxd = os.path.join(root, "prices")
     for sub in ("gex", "hl", "liq"):
@@ -309,7 +319,7 @@ def daily(days_total=140, step_early=1, seed=4242, start=None):
     os.makedirs(pxd, exist_ok=True)
     frozen_path = os.path.join(st, run_all.FROZEN_NAME)
     prev_raw = open(frozen_path).read() if os.path.exists(frozen_path) else None
-    for d in range(1, days_total + 1, step_early):
+    for d in (days_list or range(1, days_total + 1, step_early)):
         if d in done:
             continue
         now = s0 + pd.Timedelta(days=d, hours=0, minutes=40)      # the job runs daily at 00:40 UTC
@@ -449,7 +459,10 @@ def main():
     ap.add_argument("--daily", action="store_true")
     ap.add_argument("--daily-days", type=int, default=140)
     ap.add_argument("--trunc", action="store_true")
+    ap.add_argument("--daily-plant", action="store_true")
     a = ap.parse_args()
+    if a.daily_plant:
+        daily(140, seed=4343, plant=True, days_list=[1, 20, 40, 60, 80, 100] + list(range(110, 141)))
     if a.trunc:
         trunc()
     if a.daily:

@@ -352,7 +352,9 @@ python3 deploy/sync_reports.py
 ```
 
 Exit code 0: report written (an empty journal also gives a report: INSUFFICIENT-DATA). Exit code 2: the
-input could not be read; the message says what to fix. A file over 5 MB: `gzip -9` it (`fills.csv.gz`).
+input could not be read; the message says what to fix. A file over 5 MB: `gzip -9` it (`fills.csv.gz`); a
+`.csv.gz` that unpacks to more than 16 MB is not sent (the cloud reader reads no more): split it by period and
+move the big file out of the outbox (to `live/state/zhao_raw/`), or every sync repeats the warning.
 
 Read "Качество данных и допущения" at the end of `journal_audit.md` before you trust the verdict. Fix what
 you can (mapping, time zone, missing fills) and run again; re-running overwrites its own output only.

@@ -321,8 +321,9 @@ do_setup() {
         say "RESULT: set-up OK."
     fi
     say "Next steps:"
-    say "  1. Telegram settings (optional): edit live/.env by hand. Do not put exchange keys there for the"
-    say "     paper bots and loggers - they need none."
+    say "  1. Telegram (optional): the owner fills in the existing empty lines TELEGRAM_BOT_TOKEN= and"
+    say "     TELEGRAM_CHAT_ID= of live/.env himself (a second line with the same name is ignored). Do not put"
+    say "     exchange keys there for the paper bots and loggers - they need none."
     say "  2. Look at the job table:        python3 deploy/tick.py --list"
     say "  3. Try one job by hand:          python3 deploy/tick.py --run gex"
     say "  4. Start the automation:         deploy/install.sh --cron"

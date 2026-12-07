@@ -32,6 +32,16 @@ deploy/cloud_signers written out, never the clone's file), and its grep line nam
 update message; OWNER_GUIDE tells the owner to forward the server's full id; a failed check 4 runs nothing from the
 clone (prompt and runbook) and D11 exists in the runbook and OWNER_GUIDE; PROMPT_FINGERPRINT in
 deploy/sync_reports.py is the key of deploy/cloud_signers.
+
+Since round 4 (trading/results/kit_round4_fix.md, prompt v7, runbook v0.16) also: section 3 of deploy/inbox/README.md
+says that no path is harmless (gex_levels.py, a new json.py) instead of listing "what the server runs or loads",
+requires a full (not shallow) clone that holds the last id and a command 1 that exits 0 (N1), forbids re-creating a
+foreign commit (N2), sells the fingerprint line only as an additional check (N3, also in OWNER_GUIDE, the prompt and
+the runbook), calls the longer list cheap but not free (N5) and has the way back after --reviewed (F4); every
+gpg.ssh.program in a document is /usr/bin/ssh-keygen (F1); the prompt and the runbook require the fingerprint line of
+the first message (F2); 001 says what to do when checks 1-3 fail (F3); the venv check is read-only (F5); install.sh
+names the existing empty Telegram lines (F6); the sender's limits for .csv.gz and PNG text are the cloud reader's;
+the runbook's newest changelog entry names the prompt's version.
 """
 from __future__ import print_function
 
@@ -84,7 +94,8 @@ FOREIGN = set("""--format --date --no-optional-locks --disabled-password --gecos
     --no-session-persistence --output-format --keep --secret --label --generate-hashes --require-hashes
     --test-telegram --check --serve --daily --mode --live --compact --state --out --only --no-secondary --all-coins
     --prices --days --effect --no-net --upgrade --quiet --branch --calls_per_decision --max_position_size_usd
-    --porcelain --show-toplevel --count --api-key --end-of-options --exclude-dir --force-with-lease""".split())
+    --porcelain --show-toplevel --count --api-key --end-of-options --exclude-dir --force-with-lease --squash
+    --unshallow --is-shallow-repository --diff-filter""".split())
 FLAG_RE = re.compile(r"(?<![\w-])--[A-Za-z][A-Za-z0-9-]*")
 
 
@@ -185,8 +196,8 @@ def consistency_problems(doc, text):
 
 # ---- round 3 (trading/results/kit_round3_fix.md): signatures and the cloud's rule R1, across documents ----------
 FP_RE = re.compile(r"SHA256:[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/=])")
-CHECK4_RE = re.compile(r'git -c gpg\.ssh\.program=ssh-keygen -c gpg\.ssh\.allowedSignersFile="\$PWD/trading/deploy/'
-                       r'cloud_signers" verify-commit HEAD')
+CHECK4_RE = re.compile(r'git -c gpg\.ssh\.program=/usr/bin/ssh-keygen -c gpg\.ssh\.allowedSignersFile="\$PWD/trading/'
+                       r'deploy/cloud_signers" verify-commit HEAD')
 R1_SENTENCE = "В ветку кода кто-то добавил коммиты не от меня. Сервер не обновляйте, пока мы не разберёмся."
 R1_OWNER = "Номер защищает, только пока облачный Claude не принял в ветку чужие коммиты"
 SIGNERS = "deploy/cloud_signers"
@@ -198,6 +209,59 @@ D9_VERSION = "Сервер сейчас на версии"
 PROMPT_FULL_ID = "the full id you tell the owner in every update message"
 OWNER_FORWARD = "полный номер, на котором сейчас сервер"
 CHECK4_FAIL = "run nothing from the clone"
+# round 4 (recheck3_attack_r2 B2, N1-N5; recheck3_operator_r2 F1-F6; the cloud reader's limits)
+INSTALL = "deploy/install.sh"
+READER = "tools/server_reports.py"
+NO_PATH = "No path is harmless"
+OLD_LIST = "anything the server runs or loads ("
+SHALLOW = "--is-shallow-repository"
+HAS_LAST = "cat-file -e <last id>^{commit}"
+CMD1_EXIT = "Command 1 must exit 0 and list at least the new id"
+NO_RECREATE = "Never re-create a commit you did not make"
+LONGER_LIST = "point 3 applies to every commit in it"
+WAY_BACK = "rebuild from the last id BEFORE that commit"
+ADDITIONAL = "It is an additional check"
+OWNER_ADDITIONAL = "Отпечаток — дополнительная сверка"
+OWNER_OVERSOLD = "а строку из чата облачного Claude — нет"
+OVERSOLD = ("are what make it independent", "What makes it independent there is the owner's fingerprint line")
+OWNER_PROMPT_CHAT = "Лучше всего попросите облачного Claude прислать этот текст в чат"
+OWNER_NO_WAY_BACK = "назад не откатывается"
+GPG_PROGRAM_RE = re.compile(r"gpg\.ssh\.program=(?!/usr/bin/ssh-keygen(?![\w/.-]))\S*")
+KEYGEN_ABS = "never point `gpg.ssh.program` at a relative name"
+FP_REQUIRED = {"deploy/SERVER_PROMPT.md": "but no line «Отпечаток ключа облака», ask him for it",
+               "deploy/SERVER_RUNBOOK.md": "without that line: ask him for it"}
+FP_OPTIONAL = ("if the owner's message carries a line", "if the owner's first message carries one")
+D9_FP_ASK = "Пришлите, пожалуйста, ещё строку „Отпечаток ключа облака"
+FIRST_CHECKS = "checks 1 to 3, stop and tell the owner which check failed"
+VENV_CHECK = 'python3 -c "import venv, ensurepip"'
+VENV_OLD = "is `python3 -m venv` usable"
+TELEGRAM_LINES = "existing empty lines TELEGRAM_BOT_TOKEN= and"
+# round 4, second pass (recheck4_attack B1, N1-N3; recheck4_operator G1-G8; trading/results/kit_round4_fix_r2.md)
+B1_CODE = "STOP: --reviewed does not apply to the signature lines above"
+B1_NEVER = "`--reviewed` never applies to a commit that is not signed by a pinned key"
+B1_D9 = "это обновление невозможно, что бы ни ответил облачный Claude"
+B1_D9_OLD = "Обновлять до `<номер>`, только если он подтвердит. Решаете вы."
+B1_OWNER = "сервер такое обновление не примет вообще"
+B1_ANCHOR = "git show <last id>:trading/deploy/inbox/README.md"
+B1_ANSWER = "the answer is always не обновляйте : the server refuses such an update anyway"
+B1_EVIDENCE = "at or before the last id"
+B1_OLD_WIP = "the orchestrator's WIP commit of a named agent"
+OWNER_ANCHOR = "Проверь по `trading/deploy/inbox/README.md` версии"
+CHECK4B = "| sort | uniq -c"
+CHECK4B_COUNT = "git rev-list --count HEAD"
+NEW_TOP = "NEW top-level name in `trading/`"
+RULES_NOTE = "NOTE: this update changes the server Claude's own rules"
+REWRITTEN = "does not contain the version this checkout runs"
+G1_RUNBOOK = ("NEW unprivileged user", "never as root", "revoke what that user could read")
+G1_README = "installs again as a NEW user"
+G1_OLD_README = "the owner starts a fresh clone at the new id"
+G1_OLD_D9 = "новая папка по новому номеру"
+G1_OWNER = "под новым пользователем по новому номеру"
+G4_BASELINE = "agree on a baseline commit"
+G5_FIRST = "if you have made none yet"
+G6_PUSHED = "merge-base --is-ancestor <new id>"
+G7_WOULD_NOT = "WOULD NOT BE SENT"
+G8_REPEATS = "until then every sync repeats the warning"
 
 
 def key_blobs(text):
@@ -211,9 +275,9 @@ def key_blobs(text):
 
 
 def check4_paragraphs(text):
-    """(line number, the 12 lines from a 'Check 4, the signature' line on)."""
+    """(line number, the 16 lines from a 'Check 4, the signature' line on)."""
     lines = text.splitlines()
-    return [(n, "\n".join(lines[n - 1:n + 11])) for n, l in enumerate(lines, 1) if "Check 4, the signature" in l]
+    return [(n, "\n".join(lines[n - 1:n + 15])) for n, l in enumerate(lines, 1) if "Check 4, the signature" in l]
 
 
 def key_fingerprints(text):
@@ -239,6 +303,163 @@ def key_fingerprints(text):
 
 def flat(text):
     return " ".join(text.replace("«", " ").replace("»", " ").split())
+
+
+def ws_sub(text, phrase, repl):
+    """Replace `phrase` in `text` also where a line break or several spaces stand between its words (for the
+    control: the documents wrap their lines)."""
+    return re.sub(r"\s+".join(re.escape(w) for w in phrase.split()), repl, text)
+
+
+def section(text, start, stop):
+    """The lines from the first line starting with `start` up to (not including) the next line starting with `stop`."""
+    lines = text.splitlines()
+    i = next((n for n, l in enumerate(lines) if l.startswith(start)), None)
+    if i is None:
+        return ""
+    j = next((n for n, l in enumerate(lines) if n > i and l.startswith(stop)), len(lines))
+    return "\n".join(lines[i:j])
+
+
+def newest_changelog_entry(runbook):
+    body = section(runbook, "## 10. Changelog", "## 11.")
+    entries = re.split(r"\n- (?=v\d)", body)
+    return entries[1] if len(entries) > 1 else ""
+
+
+def reader_limit(text, name):
+    m = re.search(r"^%s = (\d+(?: \* \d+)*)(?![\d*])" % name, text or "", re.M)
+    if not m:
+        return None
+    n = 1
+    for factor in m.group(1).split("*"):
+        n *= int(factor)
+    return n
+
+
+def round4_problems(texts):
+    """Round 4 rules (trading/results/kit_round4_fix.md)."""
+    out = []
+    inbox = texts.get("deploy/inbox/README.md", "")
+    s3 = section(inbox, "## 3.", "## 4.")
+    fs3 = flat(s3)
+    if NO_PATH not in fs3 or "gex_levels.py" not in s3:
+        out.append(("deploy/inbox/README.md", 0, "B2: section 3 does not say that no path is harmless (gex_levels.py)"))
+    if OLD_LIST in fs3:
+        out.append(("deploy/inbox/README.md", 0, "B2: section 3 still lists 'anything the server runs or loads'"))
+    if SHALLOW not in s3 or HAS_LAST not in s3 or CMD1_EXIT not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "N1: section 3 lets the check pass on a shallow clone or a git error"))
+    if NO_RECREATE not in fs3 or "git reflog" not in s3:
+        out.append(("deploy/inbox/README.md", 0, "N2: section 3 does not forbid re-creating a foreign commit"))
+    if LONGER_LIST not in fs3 or "costs nothing" in fs3:
+        out.append(("deploy/inbox/README.md", 0, "N5: section 3 says the whole-history list costs nothing"))
+    if WAY_BACK not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "F4: section 3 has no way back after a foreign commit taken with --reviewed"))
+    if ADDITIONAL not in fs3:
+        out.append(("deploy/inbox/README.md", 0, "N3: the fingerprint line is not called an additional check"))
+    owner = flat(texts.get("deploy/OWNER_GUIDE.md", ""))
+    if OWNER_ADDITIONAL not in owner or OWNER_OVERSOLD in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "N3: the fingerprint line is oversold (section 2, step 3)"))
+    if OWNER_PROMPT_CHAT not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "N4: the prompt text from the cloud chat is not the first choice"))
+    if OWNER_NO_WAY_BACK not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "F4: D9 does not say that the server does not go back"))
+    for doc in ("deploy/SERVER_PROMPT.md", "deploy/SERVER_RUNBOOK.md"):
+        t = flat(texts.get(doc, ""))
+        if any(x in t for x in OVERSOLD):
+            out.append((doc, 0, "N3: the fingerprint line is sold as what makes check 4 independent"))
+        if flat(FP_REQUIRED[doc]) not in t or any(x in t for x in FP_OPTIONAL):
+            out.append((doc, 0, "F2: a full id without the fingerprint line is not asked for"))
+        if KEYGEN_ABS not in t:
+            out.append((doc, 0, "F1: check 4 does not say to use only /usr/bin/ssh-keygen"))
+    for doc in DOCS:
+        for n, line in enumerate(texts.get(doc, "").splitlines(), 1):
+            m = GPG_PROGRAM_RE.search(line)
+            if m:
+                out.append((doc, n, "F1: gpg.ssh.program is not the absolute /usr/bin/ssh-keygen: %s" % m.group(0)[:60]))
+    runbook = texts.get("deploy/SERVER_RUNBOOK.md", "")
+    d9 = [l for l in runbook.splitlines() if l.startswith("| D9 |")]
+    if not d9 or D9_FP_ASK not in d9[0]:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "F2: D9 has no wording to ask for the fingerprint line"))
+    if FIRST_CHECKS not in flat(texts.get("deploy/inbox/001-first-contact.md", "")):
+        out.append(("deploy/inbox/001-first-contact.md", 0, "F3: point 0 does not say what to do when checks 1 to 3 fail"))
+    for doc in ("deploy/SERVER_PROMPT.md", "deploy/inbox/001-first-contact.md"):
+        t = texts.get(doc, "")
+        if VENV_CHECK not in t or VENV_OLD in t:
+            out.append((doc, 0, "F5: the venv check is not the read-only import"))
+    if TELEGRAM_LINES not in flat(texts.get(INSTALL, "")):
+        out.append((INSTALL, 0, "F6: 'Next steps' does not name the existing empty Telegram lines"))
+    code, reader = texts.get(CODE, ""), texts.get(READER)
+    if reader is not None:
+        for mine, theirs in (("CLOUD_GZ_EXPANDED", "MAX_GZ_EXPANDED"), ("CLOUD_PNG_TEXT", "MAX_PNG_TEXT")):
+            a, b = reader_limit(code, mine), reader_limit(reader, theirs)
+            if a is None or a != b:
+                out.append((CODE, 0, "limit: %s (%s) is not the cloud reader's %s (%s)" % (mine, a, theirs, b)))
+    m = re.search(r"^# SERVER PROMPT (v\d+)", texts.get("deploy/SERVER_PROMPT.md", ""), re.M)
+    if not m or ("prompt %s." % m.group(1)) not in flat(newest_changelog_entry(runbook)):
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "the newest changelog entry does not name the prompt's version (%s)"
+                    % (m.group(1) if m else "?")))
+    return out
+
+
+def round4r2_problems(texts):
+    """Round 4, second pass (trading/results/kit_round4_fix_r2.md)."""
+    out = []
+    code = texts.get(CODE, "")
+    prompt, runbook = texts.get("deploy/SERVER_PROMPT.md", ""), texts.get("deploy/SERVER_RUNBOOK.md", "")
+    owner, inbox = flat(texts.get("deploy/OWNER_GUIDE.md", "")), texts.get("deploy/inbox/README.md", "")
+    s3 = section(inbox, "## 3.", "## 4.")
+    fs3 = flat(s3)
+    if B1_CODE not in code:
+        out.append((CODE, 0, "B1: pull_to does not refuse a signature line with --reviewed"))
+    for doc, text in (("deploy/SERVER_PROMPT.md", prompt), ("deploy/SERVER_RUNBOOK.md", runbook)):
+        if B1_NEVER not in flat(text):
+            out.append((doc, 0, "B1: no sentence that --reviewed never applies to an unsigned commit"))
+        if NEW_TOP not in flat(text):
+            out.append((doc, 0, "N2: a NEW top-level name in trading/ is not named as REVIEW FIRST"))
+        if RULES_NOTE not in flat(text):
+            out.append((doc, 0, "N3: the NOTE for a change of the server Claude's own rules is not explained"))
+        if REWRITTEN not in flat(text):
+            out.append((doc, 0, "G3: the line for a rewritten branch is not explained"))
+    for what, phrase in (("N3", RULES_NOTE), ("G3", REWRITTEN)):
+        if phrase not in code:
+            out.append((CODE, 0, "%s: the code no longer prints the line the documents explain (%s)" % (what, phrase)))
+    d9 = [l for l in runbook.splitlines() if l.startswith("| D9 |")]
+    d9 = d9[0] if d9 else ""
+    if B1_D9 not in d9 or B1_D9_OLD in d9:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "B1: D9 lets the cloud session's word decide on a signature line"))
+    if OWNER_ANCHOR not in d9 or OWNER_ANCHOR not in owner:
+        out.append(("deploy/OWNER_GUIDE.md" if OWNER_ANCHOR not in owner else "deploy/SERVER_RUNBOOK.md", 0,
+                    "B1: the owner's question does not name the README version to check by"))
+    if B1_OWNER not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "B1: section 1 does not say that an unsigned commit is never taken"))
+    if B1_ANCHOR not in s3 or flat(B1_ANSWER) not in fs3 or B1_EVIDENCE not in fs3 or B1_OLD_WIP in fs3:
+        out.append(("deploy/inbox/README.md", 0, "B1: section 3 is not anchored at the last id, or takes in-range "
+                                                 "text as evidence, or has no answer to forwarded signature lines"))
+    for doc, text, window in (("deploy/SERVER_PROMPT.md", prompt, 40), ("deploy/SERVER_RUNBOOK.md", runbook, 9)):
+        lines = text.splitlines()
+        lo, hi = changelog_span(doc, lines)
+        pins = [n for n, l in enumerate(lines, 1) if "git checkout -B claude/serene-cori-jokmev <" in l
+                and not (lo <= n <= hi)]
+        for n in pins:
+            block = "\n".join(lines[n:n + window])
+            if CHECK4B not in block or CHECK4B_COUNT not in block or "--is-shallow-repository" not in block:
+                out.append((doc, n, "N1: the pin is not followed by check 4b (the whole history)"))
+    if not all(x in flat(d9) for x in G1_RUNBOOK) or G1_OLD_D9 in d9:
+        out.append(("deploy/SERVER_RUNBOOK.md", 0, "G1: D9 recovery is not a new user with the old installation "
+                                                   "stopped and the keys revoked"))
+    if G1_README not in fs3 or G1_OLD_README in fs3:
+        out.append(("deploy/inbox/README.md", 0, "G1: the recovery is a fresh clone of the same user"))
+    if G1_OWNER not in owner:
+        out.append(("deploy/OWNER_GUIDE.md", 0, "G1: D9 recovery is not a new user"))
+    for what, phrase in (("G4", G4_BASELINE), ("G5", G5_FIRST), ("G6", G6_PUSHED)):
+        if phrase not in fs3:
+            out.append(("deploy/inbox/README.md", 0, "%s: section 3 lacks '%s'" % (what, phrase)))
+    if G7_WOULD_NOT not in section(inbox, "## 2.", "## 3."):
+        out.append(("deploy/inbox/README.md", 0, "G7: section 2 says exit 0 = clean without the WOULD NOT BE SENT case"))
+    if G8_REPEATS not in flat(texts.get("deploy/inbox/001-first-contact.md", "")):
+        out.append(("deploy/inbox/001-first-contact.md", 0, "G8: the big .csv.gz is not moved out of the outbox"))
+    return out
 
 
 def cross_problems(texts):
@@ -310,7 +531,7 @@ def cross_problems(texts):
     m = re.search(r'^PROMPT_FINGERPRINT = "([^"]*)"', code, re.M)
     if fp and (not m or m.group(1) != fp):
         out.append((CODE, 0, "PROMPT_FINGERPRINT is not the key of deploy/cloud_signers"))
-    return out
+    return out + round4_problems(texts) + round4r2_problems(texts)
 
 
 CONTROL = """DRAFT x
@@ -329,7 +550,7 @@ git rev-parse HEAD
 
 def read_texts():
     texts = {}
-    for doc in DOCS + [SIGNERS, CODE]:
+    for doc in DOCS + [SIGNERS, CODE, INSTALL, READER]:
         path = os.path.join(TRADING, doc)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -387,6 +608,86 @@ def control():
                                                                "x\n«Обновил до `<первые 10 знаков>…`»\n")),
         ("code fingerprint", "PROMPT_FINGERPRINT is not the key", planted(
             CODE, lambda t: re.sub(r'^PROMPT_FINGERPRINT = "[^"]*"', 'PROMPT_FINGERPRINT = "%s"' % other_fp, t, flags=re.M))),
+        # round 4
+        ("B2 no path", "B2: section 3 does not say that no path is harmless", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, NO_PATH, "Some paths are harmless"))),
+        ("B2 old list", "B2: section 3 still lists", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, "One change you cannot match makes the commit foreign",
+                                                          "A change you cannot match in anything the server runs or "
+                                                          "loads (`trading/deploy/`) makes the commit foreign"))),
+        ("N1 shallow", "N1: section 3 lets the check pass", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, SHALLOW, "--is-bare-repository"))),
+        ("N2 re-create", "N2: section 3 does not forbid", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, NO_RECREATE, "You may re-create a commit"))),
+        ("N5 longer list", "N5: section 3 says the whole-history list costs nothing", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, LONGER_LIST, "so the longer list costs nothing"))),
+        ("F4 way back", "F4: section 3 has no way back", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, WAY_BACK, "rebuild from the last id"))),
+        ("N3 README", "N3: the fingerprint line is not called an additional check", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, ADDITIONAL, "It is the main check"))),
+        ("N3 owner", "N3: the fingerprint line is oversold", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, OWNER_ADDITIONAL, "Отпечаток нужен потому, что подделавший "
+                                                                          "версию мог подделать и отпечаток в промпте, "
+                                                                          + OWNER_OVERSOLD))),
+        ("N3 prompt", "N3: the fingerprint line is sold as", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t + "\nthe owner's fingerprint line and the cloud check are what make it "
+                                                     "independent\n")),
+        ("N4 owner", "N4: the prompt text from the cloud chat", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, OWNER_PROMPT_CHAT, "Или попросите облачного Claude"))),
+        ("F4 owner", "F4: D9 does not say that the server does not go back", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, OWNER_NO_WAY_BACK, "откатывается"))),
+        ("F1 relative", "F1: gpg.ssh.program is not the absolute", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, "gpg.ssh.program=/usr/bin/ssh-keygen", "gpg.ssh.program=ssh-keygen"))),
+        ("F1 sentence", "F1: check 4 does not say", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, KEYGEN_ABS, "use any ssh-keygen"))),
+        ("F2 optional", "F2: a full id without the fingerprint line", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, FP_REQUIRED["deploy/SERVER_PROMPT.md"], "and nothing else"))),
+        ("F2 D9", "F2: D9 has no wording", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, D9_FP_ASK, "Пришлите номер"))),
+        ("F3 001", "F3: point 0 does not say", planted(
+            "deploy/inbox/001-first-contact.md", lambda t: ws_sub(t, "which check failed", "what failed"))),
+        ("F5 venv", "F5: the venv check is not the read-only import", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: t + "\n" + VENV_OLD + "\n")),
+        ("F6 install", "F6: 'Next steps' does not name", planted(
+            INSTALL, lambda t: ws_sub(t, "existing empty lines", "lines"))),
+        ("limit gz", "limit: CLOUD_GZ_EXPANDED", planted(
+            CODE, lambda t: re.sub(r"^CLOUD_GZ_EXPANDED = .*$", "CLOUD_GZ_EXPANDED = 64 * 1024 * 1024", t, flags=re.M))),
+        ("limit png", "limit: CLOUD_PNG_TEXT", planted(
+            READER, lambda t: re.sub(r"^MAX_PNG_TEXT = \d+(?: \* \d+)*", "MAX_PNG_TEXT = 2 * 1024 * 1024", t, flags=re.M))),
+        # round 4, second pass
+        ("B1 code", "B1: pull_to does not refuse", planted(CODE, lambda t: t.replace(B1_CODE, "STOP: the lines above"))),
+        ("B1 prompt", "B1: no sentence that --reviewed never applies", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, B1_NEVER, "`--reviewed` applies to every line"))),
+        ("B1 D9", "B1: D9 lets the cloud session's word decide", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, B1_D9, "так решите"))),
+        ("B1 owner anchor", "B1: the owner's question does not name the README version", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, OWNER_ANCHOR, "Проверь"))),
+        ("B1 owner", "B1: section 1 does not say that an unsigned commit", planted(
+            "deploy/OWNER_GUIDE.md", lambda t: ws_sub(t, B1_OWNER, "сервер решит сам"))),
+        ("B1 README anchor", "B1: section 3 is not anchored", planted(
+            "deploy/inbox/README.md", lambda t: t.replace(B1_ANCHOR, "git show HEAD:README.md"))),
+        ("B1 README WIP", "B1: section 3 is not anchored", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, B1_EVIDENCE, "anywhere, " + B1_OLD_WIP))),
+        ("N1 4b", "N1: the pin is not followed by check 4b", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: t.replace(CHECK4B, "| head", 1))),
+        ("N2 docs", "N2: a NEW top-level name in trading/ is not named", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: ws_sub(t, NEW_TOP, "new file"))),
+        ("N3 code", "N3: the code no longer prints", planted(CODE, lambda t: t.replace(RULES_NOTE, "NOTE: rules"))),
+        ("G3 runbook", "G3: the line for a rewritten branch", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, REWRITTEN, "is old"))),
+        ("G1 D9", "G1: D9 recovery is not a new user", planted(
+            "deploy/SERVER_RUNBOOK.md", lambda t: ws_sub(t, "NEW unprivileged user", "new folder"))),
+        ("G1 README", "G1: the recovery is a fresh clone", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, G1_README, G1_OLD_README))),
+        ("G4 baseline", "G4: section 3 lacks", planted(
+            "deploy/inbox/README.md", lambda t: ws_sub(t, G4_BASELINE, "pick a commit"))),
+        ("G7 scan-only", "G7: section 2 says exit 0", planted(
+            "deploy/inbox/README.md", lambda t: t.replace(G7_WOULD_NOT, "would not go", 1))),
+        ("G8 outbox", "G8: the big .csv.gz", planted(
+            "deploy/inbox/001-first-contact.md", lambda t: ws_sub(t, G8_REPEATS, "fine"))),
+        ("changelog version", "the newest changelog entry does not name", planted(
+            "deploy/SERVER_PROMPT.md", lambda t: re.sub(r"^# SERVER PROMPT v(\d+)", lambda m: "# SERVER PROMPT v%d"
+                                                        % (int(m.group(1)) + 1), t, count=1, flags=re.M))),
     ]
     for _name, kind, problems in plants:
         kinds.append(kind)
