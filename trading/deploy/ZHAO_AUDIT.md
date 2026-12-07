@@ -354,7 +354,8 @@ python3 deploy/sync_reports.py
 Exit code 0: report written (an empty journal also gives a report: INSUFFICIENT-DATA). Exit code 2: the
 input could not be read; the message says what to fix. A file over 5 MB: `gzip -9` it (`fills.csv.gz`); a
 `.csv.gz` that unpacks to more than 16 MB is not sent (the cloud reader reads no more): split it by period with
-the kit's own options (`zhao_fetch_history.py --since/--until`), never by bytes or lines (`split -b` / `split -l`): a
+the kit's own options (`zhao_fetch_history.py --since/--until`; an owner's CSV export or a bot journal that is too
+big: ask the owner for one export per month), never by bytes or lines (`split -b` / `split -l`): a
 cut inside a record can hide a secret from the scan, which reads each file alone; never give a part a name that ends
 with .part or .tmp (the sync never sends such a file; it names it in a NOTE). Then move the big file out of the
 outbox (to `live/state/zhao_raw/`), or every sync repeats the warning.

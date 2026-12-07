@@ -62,7 +62,8 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
   use `.csv.gz` if it is larger than 5 MB; a `.csv.gz` that unpacks to more than 16 MB is not sent, because
   the cloud cannot read it: split it by period, for example one file per month, with the kit's own options
-  (`zhao_fetch_history.py --since/--until`), never by bytes or lines (`split -b` / `split -l`): a cut inside a
+  (`zhao_fetch_history.py --since/--until`; an owner's CSV export or a bot journal that is too big: ask the owner
+  for one export per month), never by bytes or lines (`split -b` / `split -l`): a cut inside a
   record can hide a secret from the scan, which reads each file alone; never give a part a name that ends with
   .part or .tmp; and move the big file out of the outbox, `mv live/state/outbox/zhao/<file> live/state/zhao_raw/`:
   until then every sync repeats the warning), `zhao/equity.csv` if

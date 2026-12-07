@@ -24,6 +24,7 @@ MIN_TOUCH = {"total": 100, "exp": 60, "conf": 40, "conf_days": 15}
 MIN_REGIME_DAYS, MIN_REGIME_SHARE = 45, 0.15
 ECON_TOUCH, ECON_RV, ECON_AC = 0.0020, 0.14, 0.10
 STEP_S = 900
+HIST_PAD = pd.Timedelta(days=9)          # A9.8: price history before T0 for the 7-day controls (not logger data)
 
 
 # ------------------------------------------------------------------ loading
@@ -374,8 +375,9 @@ def touch_test(tid, label, ev, t0, t1, col="y1h", kinds=None, primary=True):
 
 # ------------------------------------------------------------------ gamma regime
 
-def regime_frame(df, px, col, hz):
-    """Grid every hz bars (aligned to UTC midnight): neg flag at the grid bar, forward/backward realized variance."""
+def regime_frame(df, px, col, hz, hist=None):
+    """Grid every hz bars (aligned to UTC midnight): neg flag at the grid bar, forward/backward realized variance.
+    hist: longer price history (from T0 - 9 days) for the 7-day price controls of A9.8 (rv_b7d, below7); default px."""
     idx, o, _h, _l, c = C.price_arrays(px)
     if len(idx) < 300 or col not in df:
         return pd.DataFrame()
@@ -391,11 +393,14 @@ def regime_frame(df, px, col, hz):
     sec = (C.ns(idx) // 10 ** 9) % 86400
     on_grid = (sec % (hz * C.BAR_S)) == 0
     g = np.flatnonzero(on_grid)
-    ma7 = pd.Series(c).rolling(2016, min_periods=1000).mean().shift(1).to_numpy()   # A9.7: price-only regime, past-only
+    # A9.7 / A9.8 (F8): price-only weekly regime, past bars only: mean close and mean squared 5m log return over the
+    # 2016 bars (7 days) BEFORE the bar (>= 1000 bars), from the longer history when given
+    rv7, ma7 = _week_controls(hist if hist is not None and len(hist) else px, idx)
     with np.errstate(invalid="ignore"):
         below = np.where(np.isfinite(ma7) & np.isfinite(o), (o < ma7).astype(float), np.nan)
     out = pd.DataFrame({"t": idx[g], "net": net[g], "rv_f": rv_f[g], "rv_b": rv_b[g], "rv_b24": rv_b24[g],
-                        "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g], "below7": below[g]})
+                        "slot": (sec[g] // (hz * C.BAR_S)).astype(int), "open": o[g], "below7": below[g],
+                        "rv_b7d": rv7[g]})
     out["neg"] = np.where(np.isfinite(out["net"]), (out["net"] < 0).astype(float), np.nan)
     win = max(int(14 * 288 / hz), 10)
     prev = out["net"].shift(1)
@@ -404,10 +409,29 @@ def regime_frame(df, px, col, hz):
     return out
 
 
+WEEK_BARS, WEEK_MIN_BARS = 2016, 1000
+
+
+def _week_controls(src, idx):
+    """(rv7, ma7) at the bars `idx`: mean squared 5m log return and mean close over the 2016 bars before each bar
+    (bar itself excluded; >= 1000 bars), computed on `src` put on a complete 5m grid. Past-only by construction."""
+    if src is None or len(src) == 0:
+        return np.full(len(idx), np.nan), np.full(len(idx), np.nan)
+    s = src[~src.index.duplicated(keep="last")].sort_index()
+    grid = pd.date_range(s.index[0], s.index[-1], freq="5min")
+    cs = s["close"].astype(float).reindex(grid)
+    r = np.log(cs).diff()
+    rv7 = (r ** 2).rolling(WEEK_BARS, min_periods=WEEK_MIN_BARS).mean().shift(1)
+    ma7 = cs.rolling(WEEK_BARS, min_periods=WEEK_MIN_BARS).mean().shift(1)
+    return rv7.reindex(idx).to_numpy(float), ma7.reindex(idx).to_numpy(float)
+
+
 def _rv_prep(fr, col="neg"):
     with np.errstate(divide="ignore", invalid="ignore"):
         y = np.log(fr["rv_f"].to_numpy(float))
         rest = [np.log(fr["rv_b"].to_numpy(float)), np.log(fr["rv_b24"].to_numpy(float))]
+        if "rv_b7d" in fr:                     # A9.8 (F8): weekly volatility regime and weekly price trend
+            rest += [np.log(fr["rv_b7d"].to_numpy(float)), fr["below7"].to_numpy(float)]
     slots = sorted(fr["slot"].unique())[1:]
     rest += [(fr["slot"].to_numpy() == s).astype(float) for s in slots]
     rest = np.column_stack(rest)
@@ -470,10 +494,11 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="ne
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= econ_thr
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
     if fit is _rv_prep and res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
-        # amendment A9.7: under the price-only null 'gamma < 0 <=> price below its 7-day mean' the RV test confirms in a
-        # few % of windows - a verdict is not separable from the price trend / volatility regime that the sign tracks
-        res["why"] += "; A9.7: not separable from the price trend (compare with 'price below its 7-day mean')"
-        res["attribution"] = "gamma sign or the price trend / volatility regime it tracks"
+        # amendments A9.7 / A9.8: the RV regression controls past RV over 4 h, 24 h and 7 days and the weekly price trend
+        # (below7); other features of the price path are not controlled
+        res["why"] += ("; A9.8: beyond past RV 4h/24h/7d and the weekly price trend (below7); other price-path features "
+                       "not controlled")
+        res["attribution"] = "gamma sign beyond past RV (4h, 24h, 7d) and the weekly trend, or other price-path features"
     res["trend_phi"] = _phi(fr["neg"], fr.get("below7"))
     res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=stats["full"]["n"],
                mde=C.mde(stats["conf"]["n"], stats["conf"].get("sd", float("nan"))), good_days=good_days)
@@ -559,8 +584,10 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
     if start is not None:
         inv["good_days"] = C.coverage(df.index[df.index >= t0], f"{STEP_S}s").get("good_days", 0)
     pad = pd.Timedelta(days=2)
-    px = {}
+    px, hist = {}, {}
     for coin in ("BTC", "ETH"):
+        # A9.8: price history from T0 - 9 days for the 7-day controls (asked first, so the second call is a cache hit)
+        hist[coin] = prices.get(coin, t0_all - HIST_PAD, t1 + pd.Timedelta(hours=5))
         px[coin] = prices.get(coin, t0_all - pad, t1 + pd.Timedelta(hours=5))
     if len(px["BTC"]) < 300:
         msg = "insufficient data: no BTC prices for the logger period"
@@ -591,8 +618,8 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
     walls = ("call_wall", "put_wall")
     out["tests"].append(touch_test("G1", prim[0][1], sel(eb, walls), t0, t1))
     out["tests"].append(touch_test("G4", prim[1][1], sel(eb, ("zero_gamma",)), t0, t1))
-    fr4 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 48), False)
-    fr1 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 12), False)
+    fr4 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 48, hist=hist["BTC"]), False)
+    fr1 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 12, hist=hist["BTC"]), False)
     out["tables"].update(fr4=fr4, fr1=fr1)
     out["tests"].append(regime_test("G2", prim[2][1], fr4, t0, t1, _rv_prep, ECON_RV, 48))
     out["tests"].append(regime_test("G3", prim[3][1], fr1, t0, t1, _ac_prep, ECON_AC, 12))
@@ -648,28 +675,28 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
                                _ac_prep, ECON_AC, 12, primary=False, col="zneg"))
         for b in ("0dte", "1dte"):
             sec.append(regime_test(f"g.rv.deribit_BTC.{b}.4h", f"neg gamma {b} -> RV 4h",
-                                   window(regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48), False), t0, t1,
+                                   window(regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48, hist=hist["BTC"]), False), t0, t1,
                                    _rv_prep, ECON_RV, 48,
                                    primary=False))
         sec.append(regime_test("g.rv.deribit_BTC.all.1h", "neg gamma all -> RV 1h", fr1, t0, t1, _rv_prep, ECON_RV, 12,
                                primary=False))
         sec.append(regime_test("g.rv.deribit_BTC.all.24h", "neg gamma all -> RV 24h",
-                               window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288), False), t0, t1,
+                               window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288, hist=hist["BTC"]), False), t0, t1,
                                _rv_prep, ECON_RV, 288,
                                primary=False))
         sec.append(regime_test("g.rv.ibit.all.4h", "neg gamma IBIT -> RV 4h",
-                               window(regime_frame(df, px["BTC"], "ibit.all.net", 48), False), t0, t1, _rv_prep,
+                               window(regime_frame(df, px["BTC"], "ibit.all.net", 48, hist=hist["BTC"]), False), t0, t1, _rv_prep,
                                ECON_RV, 48,
                                primary=False))
         sec.append(regime_test("g.ac.deribit_BTC.all.4h", "neg gamma all -> 4h return autocorrelation", fr4, t0, t1,
                                _ac_prep, ECON_AC, 48, primary=False))
         if len(px["ETH"]) >= 300:
             sec.append(regime_test("g.rv.deribit_ETH.all.4h", "ETH neg gamma all -> RV 4h",
-                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48), False), t0, t1,
+                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48, hist=hist["ETH"]), False), t0, t1,
                                    _rv_prep, ECON_RV, 48,
                                    primary=False))
             sec.append(regime_test("g.ac.deribit_ETH.all.1h", "ETH neg gamma all -> 1h return autocorrelation",
-                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12), False), t0, t1,
+                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12, hist=hist["ETH"]), False), t0, t1,
                                    _ac_prep, ECON_AC, 12,
                                    primary=False))
         out["secondary"] = sec

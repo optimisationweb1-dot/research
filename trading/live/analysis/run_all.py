@@ -11,8 +11,11 @@ Writes  live/state/analysis_report.md  (< 150 lines, safe to paste into chat: no
         live/state/analysis_confirmatory.json (final verdicts, written once per scheduled look - amendment A7)
 Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07, A3-A9). A test gets ONE confirmatory
 verdict, on data up to day 120 of collection (180 / 240 if its minimum is not met earlier); every other number in
-the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look). Each look freezes
-the sha256 of the prereg and of the analysis code next to its verdicts. Nothing here places orders or needs API keys.
+the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look; A9.12: the numbers of
+the last 40% are hidden from 10 days before the look). Each look freezes the sha256 of the prereg and of the analysis
+code and the rules marker (A9r2) next to its verdicts; a look frozen without the marker is recomputed (A9.10).
+A9.9: a CONFIRMED_STAT / CANDIDATE of the look is final only after one replication look on the next 120 days.
+Nothing here places orders or needs API keys.
 """
 import argparse
 import json
@@ -138,7 +141,8 @@ def _lag_lines(q):
 def build_report(res, conf, prices, args, elapsed, now):
     L = []
     L.append(f"# Отчёт по логгерам — {pd.Timestamp(now):%Y-%m-%d %H:%M} UTC")
-    L.append("Протокол: `trading/research/loggers_prereg.md` с поправками от 07.12.2026 (A3–A9). **Вердикт по каждому "
+    L.append("Протокол: `trading/research/loggers_prereg.md` с поправками от 07.12.2026 (A3–A9, второй раунд A9r2). "
+             "**Вердикт по каждому "
              f"тесту выносится один раз** — по данным до дня {C.LOOK_DAYS[0]} сбора (если данных мало — до дня "
              f"{C.LOOK_DAYS[1]}, затем {C.LOOK_DAYS[2]}); пороги вердикта — только в разделе 2. "
              "Всё остальное в отчёте — **разведка, не результат**. Исследование, не сигнал к торговле.")
@@ -177,40 +181,59 @@ def build_report(res, conf, prices, args, elapsed, now):
     L.append("")
 
     # ---- confirmatory verdicts (final)
-    L.append("## 2. Окончательные вердикты (один взгляд на тест)")
+    L.append("## 2. Окончательные вердикты (один взгляд на тест, положительный — только после повтора)")
+    base = C.baseline_hashes()
+    now_h = C.code_hashes()
+    diff = C.hash_diff(now_h, base) if base else ["нет файла A9_BASELINE.sha256"]
+    L.append(f"- Правила анализа: **{C.RULES}** (поправка A9, второй раунд); текущий код = база A9r2: "
+             + ("да" if not diff else "**нет** (" + ", ".join(d.split("/")[-1] for d in diff) + ")"))
     for fam, name in FAMILIES:
         L.append(f"- {fam}: {conf['status'].get(fam, 'нет данных')}")
-    fin = [(fam, tid, r) for fam, _ in FAMILIES for tid, r in (conf["frozen"].get("families", {}).get(fam, {})
-                                                                 .get("tests", {}).items())]
+    fams = conf["frozen"].get("families", {})
+    fin = [(fam, tid, r) for fam, _ in FAMILIES for tid, r in (fams.get(fam, {}).get("tests", {}).items())]
     if fin:
-        L.append("| id | взгляд | n | оценка CONF | t CONF (порог A9) | p плацебо (пол) | MDE | вердикт | повтор |")
-        L.append("|---|---|---|---|---|---|---|---|---|")
+        L.append("| id | взгляд | n | оценка CONF | t CONF (порог при взгляде) | p плацебо (пол) | MDE | вердикт взгляда | "
+                 "повтор | окончательно |")
+        L.append("|---|---|---|---|---|---|---|---|---|---|")
         for fam, tid, r in fin:
             u = r.get("unit", "ret")
             cf = r.get("conf") or {}
-            tc, which = C.decision_t(cf)
-            t_conf, _t_cand, _g = C.t_crit(cf, which)
+            cr = r.get("crit") or {}
+            tc, which = cr.get("t", C.decision_t(cf)[0]), cr.get("which", C.decision_t(cf)[1])
+            t_conf = cr.get("t_confirm")
+            t_s = "n/a" if tc is None or not np.isfinite(tc) else (
+                f"{tc:+.2f} ({which}" + (f", ≥ {t_conf:.2f})" if t_conf is not None and np.isfinite(t_conf) else ")"))
             mde = r.get("mde", float("nan"))
             mde_s = "n/a" if mde is None or not np.isfinite(mde) else (f"{100 * mde:.2f}%" if u.startswith("ret") else f"{mde:.2f}")
             rep = r.get("replication") or {}
-            rep_s = rep.get("verdict", f"с {rep['due'][:10]}" if rep.get("due") else "—")
+            if "verdict" in rep:
+                rcf = rep.get("conf") or {}
+                rep_s = f"{rep['verdict']} ({_est(rcf, u)}, t {_t(rcf)}; до {str(rep.get('cutoff'))[:10]})"
+            elif rep.get("due"):
+                rep_s = f"расчёт после {rep['due'][:10]}"
+            else:
+                rep_s = "—"
+            fv = r.get("final") or {}
+            fin_s = "ждёт повтора" if fv.get("pending") else f"**{fv.get('verdict', r['verdict'])}**"
             fl = cf.get("p_floor")
             L.append(f"| {tid}{'' if r.get('primary', True) else ' (втор.)'} | день {r['look_day']} (до {r['cutoff'][:10]}) | "
-                     f"{_n(cf)} | {_est(cf, u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which}, ≥ {t_conf:.2f})'} | {_p(cf)}"
-                     f"{'' if fl is None or not np.isfinite(fl) else f' ({fl:.4f})'} | {mde_s} | **{r['verdict']}** | {rep_s} |")
+                     f"{_n(cf)} | {_est(cf, u)} | {t_s} | {_p(cf)}"
+                     f"{'' if fl is None or not np.isfinite(fl) else f' ({fl:.4f})'} | {mde_s} | {r['verdict']} | {rep_s} | "
+                     f"{fin_s} |")
         L.append(f"Пороги (A9): CONFIRMED_STAT — |t| ≥ max({C.T_STAR}; t Стьюдента(G−1, 0,9985)), p плацебо ≤ {C.P_STAR} "
                  "(если «пол» плацебо выше 0,003 — p равен полу, решает t), знак EXP = CONF, эффект больше порога издержек; "
-                 f"CANDIDATE — |t| ≥ max({C.T_CAND}; t(G−1, 0,975)), p ≤ {C.P_CAND}. CONFIRMED_STAT разрешает только "
-                 "замороженную стратегию на бумаге; CANDIDATE — не результат, решает повтор (колонка «повтор»).")
-        n_cand = sum(1 for fam, tid, r in fin if r.get("primary", True) and r["verdict"] == "CANDIDATE")
+                 f"CANDIDATE — |t| ≥ max({C.T_CAND}; t(G−1, 0,975)), p ≤ {C.P_CAND}. A9.9: CONFIRMED_STAT и CANDIDATE "
+                 "взгляда — не результат, решает повтор на новых 120 днях (CONFIRMED_STAT остаётся, если повтор дал "
+                 "CANDIDATE или CONFIRMED_STAT того же знака). Окончательный CONFIRMED_STAT разрешает только "
+                 "замороженную стратегию на бумаге.")
+        n_cand = sum(1 for fam, tid, r in fin if r.get("primary", True) and (r.get("final") or {}).get("pending"))
         if n_cand:
-            L.append(f"- CANDIDATE среди 8 первичных: {n_cand}. Без всякого эффекта хотя бы один CANDIDATE из 8 бывает в "
-                     "~10–25% случаев (A9.6) — это не результат, ждать повтора.")
+            L.append(f"- Ждут повтора (CONFIRMED_STAT/CANDIDATE взгляда) среди 8 первичных: {n_cand}. Без всякого эффекта "
+                     "хотя бы один CANDIDATE из 8 бывает примерно в 12% случаев (10–25%, A9.11) — это не результат.")
         g2a = [tid for fam, tid, r in fin if r.get("attribution") and fam == "gex"]
         if g2a:
-            L.append(f"- {', '.join(g2a)}: при нулевой модели «гамма < 0, когда цена ниже 7-дневной средней» такой тест "
-                     "подтверждается в нескольких процентах окон (A9.7) — сначала сравнить с этим ценовым правилом.")
+            L.append(f"- {', '.join(g2a)}: эффект гаммы сверх RV за 4 ч, 24 ч и 7 суток и недельного тренда цены (A9.8); "
+                     "другие черты пути цены не контролируются — перед стратегией сравнить с ценовыми правилами.")
         attr = [tid for fam, tid, r in fin if r.get("attribution") and fam == "liq"]
         if attr:
             L.append(f"- {', '.join(attr)}: эффект любого знака сверх движения самого бара (плацебо-перестановка "
@@ -219,25 +242,32 @@ def build_report(res, conf, prices, args, elapsed, now):
     else:
         L.append("Окончательных вердиктов пока нет — когда и по каким данным будет взгляд, написано в строках выше. "
                  "Когда появятся: «кандидат» — не результат (без всякого эффекта хотя бы один кандидат из 8 тестов "
-                 "бывает в ~10–25% случаев), «подтверждено» — только повод для бумажной проверки (поправка A9.6).")
+                 "бывает примерно в 12% случаев, 10–25% в зависимости от рынка), «подтверждено» на взгляде — тоже ещё "
+                 "не результат: окончательно — только после повтора на новых 120 днях (A9.9), и даже тогда — только "
+                 "повод для бумажной проверки.")
     hl = []
-    now_h = C.code_hashes()
     for fam, _ in FAMILIES:
-        for day, lk in sorted((conf["frozen"].get("families", {}).get(fam, {}).get("looks") or {}).items()):
+        fzf = fams.get(fam, {})
+        for day, lk in sorted((fzf.get("looks") or {}).items()):
             hs = lk.get("hashes") or {}
-            if hs:
-                code = [v for k, v in sorted(hs.items()) if k != "loggers_prereg.md"]
-                same = hs == now_h
-                hl.append(f"{fam} день {day}: prereg {hs.get('loggers_prereg.md', 'n/a')[:12]}, код "
-                          f"{_digest(code)[:12]}{'' if same else ' — **код или протокол с тех пор изменён** (A9.5)'}")
+            dif = C.hash_diff(hs, base) if base else ["base?"]
+            hl.append(f"{fam} день {day}: {lk.get('rules', 'без маркера')}, prereg {hs.get('loggers_prereg.md', 'n/a')[:12]}, "
+                      f"код {_digest([v for k, v in sorted(hs.items()) if k != 'loggers_prereg.md'])[:12]}"
+                      + ("" if not dif else " — **код взгляда отличается от базы A9r2** (A9.10; записать в «Отклонения»)"))
+        for sp in fzf.get("superseded") or []:
+            olds = ", ".join(f"{tid} {r.get('verdict')}" for tid, r in (sp.get("tests") or {}).items())
+            L.append(f"- {fam}: взгляд(ы) дня {', '.join(sorted(sp.get('looks') or {}))} посчитаны кодом до {C.RULES} "
+                     f"(правила A7/A8 или первый раунд A9) — **не действуют**, пересчитаны текущим кодом на те же срезы "
+                     f"(A9.10); прежние вердикты: {olds or 'нет'}")
     if hl:
-        L.append("- Версия при взгляде (sha256, A9.5): " + "; ".join(hl))
+        L.append("- Версия при взгляде (sha256, A9.5/A9.10): " + "; ".join(hl))
     L.append("")
 
     # ---- exploratory
     L.append("## 3. Разведка по всем данным на сегодня — НЕ результат")
     L.append("Числа пересчитываются каждый день на скользящем делении 60/40. Решения по ним не принимаются: "
-             "при ежедневном пересмотре случайный «эффект» появляется в ~5% случаев (поправка A7).")
+             "при ежедневном пересмотре случайный «эффект» появляется в ~5% случаев (поправка A7). За 10 дней до "
+             "взгляда числа последних 40% скрыты до его расчёта (A9.12).")
     L.append("| id | n | оценка (всё) | t_day | t_week | EXP | посл. 40% | t посл. 40% (разведка) | MDE | статус |")
     L.append("|---|---|---|---|---|---|---|---|---|---|")
     why = []
@@ -248,14 +278,19 @@ def build_report(res, conf, prices, args, elapsed, now):
             mde = t.get("mde", float("nan"))
             mde_s = "n/a" if mde is None or not np.isfinite(mde) else (f"{100 * mde:.2f}%" if u.startswith("ret") else f"{mde:.2f}")
             st = "разведка" if t["verdict"] == C.EXPLORATORY else t["verdict"]
-            L.append(f"| {t['id']} | {_n(t.get('full'))} | {_est(t.get('full'), u)} | {_t(t.get('full'))} | "
-                     f"{_t(t.get('full'), 't_week')} | {_est(t.get('exp'), u)} | {_est(t.get('conf'), u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which})'} | {mde_s} | {st} |")
+            if t.get("hidden_conf"):                                       # A9.12 (F12): all parts hidden
+                cells = [HIDDEN_CELL] * 6
+            else:
+                cells = [_est(t.get('full'), u), _t(t.get('full')), _t(t.get('full'), 't_week'), _est(t.get('exp'), u),
+                         _est(t.get('conf'), u), 'n/a' if not np.isfinite(tc) else f'{tc:+.2f} ({which})']
+            L.append(f"| {t['id']} | {_n(t.get('full'))} | " + " | ".join(cells) + f" | {mde_s} | {st} |")
             if t["verdict"] == "INSUFFICIENT":
                 why.append(f"- {t['id']}: {t.get('label', '')}. {t.get('why', '')}")
             else:
                 why.append(f"- {t['id']}: {t.get('label', '')}. разведка, не результат")
     L += why
+    if any(t.get("hidden_conf") for fam, _ in FAMILIES for t in res[fam]["tests"]):
+        L.append(f"«{HIDDEN_CELL}» — {HIDDEN}: за 10 дней до взгляда оценки и t не показываются ни здесь, ни в JSON.")
     L.append("Единицы: G1, G4, L1, L2 — разница доходности «событие минус контроль» (>0 = отскок/разворот); "
              "G2 — коэффициент при «гамма < 0» в ln RV; G3 — добавка к автокорреляции при гамма < 0; "
              "W1, W2 — доходность за 24 ч на 1σ сигнала. MDE — минимальный эффект, который такая выборка "
@@ -321,16 +356,23 @@ def build_report(res, conf, prices, args, elapsed, now):
             L.append(f"- {n}")
     L.append("")
     sec = select_secondary(res)
-    if sec:
+    n_hid = sum(1 for f, _ in FAMILIES for x in res[f].get("secondary", []) if x.get("hidden_conf"))
+    if n_hid:
+        L.append(f"## 5. Вторичные варианты: {n_hid} скрыты до взгляда (A9.12)" + (
+            "; остальные — в JSON" if sec else ""))
+        L.append("")
+    elif sec:
         L.append("## 5. Вторичные варианты (разведка: 3 лучших на семейство по EXP, прочитаны на CONF — не результат)")
         L.append("| id | n EXP | EXP | t_day EXP | q (BH) | посл. 40% | t посл. 40% (разведка) |")
         L.append("|---|---|---|---|---|---|---|")
         for s in [x for x in sec if x.get("selected")]:
             u = s.get("unit", "ret")
             tc, which = C.decision_t(s.get("conf") or {})
-            L.append(f"| {s['id']} | {_n(s.get('exp'))} | {_est(s.get('exp'), u)} | {_t(s.get('exp'))} | "
-                     f"{C.fmt(s.get('q_exp'), 3)} | {_est(s.get('conf'), u)} | "
-                     f"{'n/a' if not np.isfinite(tc) else f'{tc:+.2f}'} |")
+            hid = s.get("hidden_conf")
+            L.append(f"| {s['id']} | {_n(s.get('exp'))} | {HIDDEN_CELL if hid else _est(s.get('exp'), u)} | "
+                     f"{HIDDEN_CELL if hid else _t(s.get('exp'))} | {C.fmt(s.get('q_exp'), 3)} | "
+                     f"{HIDDEN_CELL if hid else _est(s.get('conf'), u)} | "
+                     f"{HIDDEN_CELL if hid else ('n/a' if not np.isfinite(tc) else f'{tc:+.2f}')} |")
         n_all = sum(len(res[f].get("secondary", [])) for f, _ in FAMILIES)
         L.append(f"Всего вторичных вариантов посчитано: {n_all}; с достаточной выборкой: {len(sec)}. Остальные — в JSON.")
         L.append("")
@@ -390,8 +432,8 @@ def _summary(t, look_day, cutoff, kind="look"):
                                           "placebo_t_mean", "n_events", "n_real", "n_plac") if k in st}
     tc, which = C.decision_t(r["conf"])
     t_conf, t_cand, g = C.t_crit(r["conf"], which)
-    r["crit"] = {"which": which, "clusters": g, "t_confirm": t_conf, "t_candidate": t_cand}
-    r.update(look_day=look_day, cutoff=pd.Timestamp(cutoff).isoformat(), kind=kind,
+    r["crit"] = {"which": which, "clusters": g, "t_confirm": t_conf, "t_candidate": t_cand, "t": tc}
+    r.update(look_day=look_day, cutoff=pd.Timestamp(cutoff).isoformat(), kind=kind, rules=C.RULES,
              computed_at=C.utcnow().isoformat(timespec="seconds"))
     return r
 
@@ -426,9 +468,41 @@ def _prices_reach(prices, coins, until):
     return ok
 
 
+def _rep_due(cutoff, rep_day):
+    return (pd.Timestamp(cutoff) + pd.Timedelta(days=rep_day) + C.LOOK_SETTLE).isoformat()
+
+
+def _set_final(sm):
+    """A9.9: (re)compute the final verdict of a frozen test summary from its look and replication."""
+    rp = sm.get("replication") or {}
+    rep = (rp["verdict"], (rp.get("conf") or {}).get("est")) if "verdict" in rp else None
+    v, why, pending = C.final_verdict((sm["verdict"], (sm.get("conf") or {}).get("est")), rep)
+    sm["final"] = {"verdict": v, "why": why, "pending": pending}
+    if pending:
+        sm["final"]["due"] = rp.get("due")
+    return sm
+
+
+def _supersede(fz, now, warns, fam):
+    """A9.10: looks frozen by code without the current rules marker are not looks under this protocol - keep them under
+    'superseded' (printed, not used) and let the current code recompute every due look on the same cutoffs."""
+    old = {k: lk for k, lk in (fz.get("looks") or {}).items() if lk.get("rules") != C.RULES}
+    if not old:
+        return False
+    fz.setdefault("superseded", []).append({"moved_at": pd.Timestamp(now).isoformat(), "looks": fz.get("looks", {}),
+                                            "tests": fz.get("tests", {}),
+                                            "secondary_read": fz.get("secondary_read", [])})
+    fz["looks"], fz["tests"], fz["secondary_read"] = {}, {}, []
+    warns.append(f"{fam}: look(s) {', '.join(sorted(old))} were frozen by code without rules {C.RULES} - superseded and "
+                 "recomputed on the same cutoffs (A9.10)")
+    return True
+
+
 def confirmatory(res, evaluate, state, prices, now, secondary=True):
-    """Compute every due scheduled look once, freeze the verdicts, return {frozen, status, warnings}.
-    res: exploratory results (for T0 of each folder); evaluate(fam, cutoff, start) -> family result."""
+    """Compute every due scheduled look and replication once, freeze the verdicts, return {frozen, status, warnings}.
+    res: exploratory results (for T0 of each folder); evaluate(fam, cutoff, start) -> family result.
+    A9.9: every CONFIRMED_STAT / CANDIDATE of a look gets one replication look on (cutoff, cutoff + 120 d] (180 / 240 if
+    its minimum is not met); the final verdict is in sm['final']. A9.10: looks without the rules marker are superseded."""
     path = os.path.join(state, FROZEN_NAME)
     frozen = _load_frozen(path)
     status, warns = {}, []
@@ -446,6 +520,7 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
             warns.append(f"{fam}: T0 changed from {fz['t0'][:16]} to {t0.isoformat()[:16]} (folder edited?) - the frozen "
                          "schedule is kept")
             t0 = pd.Timestamp(fz["t0"])
+        changed |= _supersede(fz, now, warns, fam)
         sched = C.look_schedule(t0)
         prim_ids = PRIMARY[fam]
         notes = []
@@ -470,38 +545,41 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
                 warns.append(f"{fam}: scheduled look day {day} failed technically ({r['technical_fail']}) - not frozen")
                 break
             last = day == C.LOOK_DAYS[-1]
+            new = []
             for t in r["tests"]:
                 if t["id"] in todo and (t["verdict"] != "INSUFFICIENT" or last):
                     sm = _summary(t, day, cutoff)
                     if t["verdict"] == "INSUFFICIENT":
                         sm["why"] = f"final: minimum not met by day {day} - {t.get('why', '')}"
-                    if sm["verdict"] == "CANDIDATE":
-                        sm["replication"] = {"due": (cutoff + pd.Timedelta(days=C.REPLICATION_DAYS) + C.LOOK_SETTLE).isoformat()}
                     fz["tests"][t["id"]] = sm
+                    new.append(sm)
             if secondary and sec_left > 0:
                 _ranked, chosen = rank_secondary(r.get("secondary", []), exclude=fz["secondary_read"], k=sec_left)
                 by_id = {x["id"]: x for x in r.get("secondary", [])}
                 for sid in chosen:
                     sm = _summary(by_id[sid], day, cutoff)
-                    if sm["verdict"] == "CANDIDATE":
-                        sm["replication"] = {"due": (cutoff + pd.Timedelta(days=C.REPLICATION_DAYS) + C.LOOK_SETTLE).isoformat()}
                     fz["tests"][sid] = sm
                     fz["secondary_read"].append(sid)
+                    new.append(sm)
+            for sm in new:                                   # A9.9: CONFIRMED_STAT and CANDIDATE are replicated
+                if sm["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
+                    sm["replication"] = {"due": _rep_due(cutoff, C.REP_DAYS[0]), "rep_day": C.REP_DAYS[0]}
+                _set_final(sm)
             fz["looks"][key] = {"cutoff": cutoff.isoformat(), "computed_at": C.utcnow().isoformat(timespec="seconds"),
                                 "finalized": [i for i in fz["tests"] if fz["tests"][i]["look_day"] == day],
-                                "hashes": C.code_hashes()}                         # A9.5 (F6)
+                                "hashes": C.code_hashes(), "rules": C.RULES}      # A9.5 (F6), A9.10
             changed = True
-        # replication looks for CANDIDATE verdicts (one per original cutoff)
+        # replication looks (A9.9): one evaluation per (original cutoff, replication length)
         reps = {}
         for tid, sm in fz["tests"].items():
             rp = sm.get("replication")
             if rp and "verdict" not in rp:
-                reps.setdefault(sm["cutoff"], []).append(tid)
-        for cut_s, ids in reps.items():
+                reps.setdefault((sm["cutoff"], int(rp.get("rep_day", C.REP_DAYS[0]))), []).append(tid)
+        for (cut_s, rday), ids in sorted(reps.items()):
             start = pd.Timestamp(cut_s)
-            rcut = start + pd.Timedelta(days=C.REPLICATION_DAYS)
+            rcut = start + pd.Timedelta(days=rday)
             if now < rcut + C.LOOK_SETTLE or not _prices_reach(prices, PRICE_COINS[fam], rcut + C.LOOK_SETTLE):
-                notes.append(f"повтор CANDIDATE {', '.join(ids)}: данные {start:%Y-%m-%d}…{rcut:%Y-%m-%d}, "
+                notes.append(f"повтор {', '.join(ids)}: данные {start:%Y-%m-%d}…{rcut:%Y-%m-%d}, "
                              f"расчёт после {rcut + C.LOOK_SETTLE:%Y-%m-%d}")
                 continue
             r = evaluate(fam, rcut, start)
@@ -511,19 +589,32 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
             by_id = {x["id"]: x for x in r["tests"] + r.get("secondary", [])}
             for tid in ids:
                 t = by_id.get(tid)
-                if t is None:
+                if t is None:                 # e.g. a secondary while this run has --no-secondary: stays pending
                     continue
-                rs = _summary(t, C.REPLICATION_DAYS, rcut, kind="replication")
-                fz["tests"][tid]["replication"] = {"verdict": rs["verdict"], "why": rs.get("why"), "start": start.isoformat(),
-                                                   "cutoff": rcut.isoformat(), "conf": rs["conf"], "full": rs["full"],
-                                                   "crit": rs["crit"], "attribution": rs.get("attribution"),
-                                                   "computed_at": rs["computed_at"], "hashes": C.code_hashes()}
+                rs = _summary(t, rday, rcut, kind="replication")
+                rp = fz["tests"][tid]["replication"]
+                if rs["verdict"] == "INSUFFICIENT" and rday != C.REP_DAYS[-1]:
+                    nxt = C.REP_DAYS[C.REP_DAYS.index(rday) + 1]
+                    rp.setdefault("tries", {})[str(rday)] = rs.get("why")
+                    rp.update(rep_day=nxt, due=_rep_due(cut_s, nxt))
+                else:
+                    rp.update({"verdict": rs["verdict"], "why": rs.get("why"), "start": start.isoformat(),
+                               "cutoff": rcut.isoformat(), "rep_day": rday, "conf": rs["conf"], "full": rs["full"],
+                               "crit": rs["crit"], "attribution": rs.get("attribution"),
+                               "computed_at": rs["computed_at"], "hashes": C.code_hashes(), "rules": C.RULES})
+                _set_final(fz["tests"][tid])
             changed = True
         n_now = _day_n(t0, now)
         done = [i for i in prim_ids if i in fz["tests"]]
         head = f"сбор с {t0:%Y-%m-%d} (T0), сегодня день {n_now}"
-        if done:
-            head += "; окончательно: " + ", ".join(f"{i} {fz['tests'][i]['verdict']}" for i in done)
+        fin = [i for i in done if not (fz["tests"][i].get("final") or {}).get("pending")]
+        wait = [i for i in done if (fz["tests"][i].get("final") or {}).get("pending")]
+        if fin:
+            head += "; окончательно: " + ", ".join(f"{i} {_final_v(fz['tests'][i])}" for i in fin)
+        if wait:
+            head += "; ждут повтора (A9.9, пока не результат): " + ", ".join(
+                f"{i} {fz['tests'][i]['verdict']} (расчёт после {str((fz['tests'][i].get('final') or {}).get('due'))[:10]})"
+                for i in wait)
         status[fam] = head + ("; " + "; ".join(notes) if notes else "")
     if changed:
         try:
@@ -531,6 +622,11 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
         except OSError as e:
             warns.append(f"cannot write {FROZEN_NAME}: {type(e).__name__} - verdicts will be recomputed next run")
     return {"frozen": frozen, "status": status, "warnings": warns}
+
+
+def _final_v(sm):
+    """Final verdict of a frozen summary (A9.9); looks frozen before A9.9 fall back to the look verdict."""
+    return (sm.get("final") or {}).get("verdict", sm.get("verdict"))
 
 
 PRICE_COINS = {"gex": ["BTC"], "hl": C.PRIMARY_COINS, "liq": C.PRIMARY_COINS}
@@ -568,6 +664,44 @@ def _jsonable(o):
     if isinstance(o, np.ndarray):
         return _jsonable(o.tolist())
     return o
+
+
+HIDDEN = "скрыто до взгляда (A9.12)"
+HIDDEN_CELL = "скрыто"
+# A9.12: the CONF numbers, and also those of the full sample and EXP (CONF could be approximated by subtraction)
+CONF_HIDE = ("est", "t", "t_day", "t_week", "p", "p_floor", "placebo_t_mean", "sd")
+HIDE_PARTS = ("full", "exp", "conf")
+HIDE_EXTRA = ("real_vs0", "follow_full", "rev_real", "rev_plac", "q_exp")
+
+
+def hide_before_look(res, conf, now, secondary=True):
+    """A9.12 (F12): from day D - 10 after T0 until the look of day D is frozen (D = the family's next look with tests
+    still open), the exploratory pass shows no CONF estimate / t / p of the tests not yet frozen (JSON and report)."""
+    hidden = {}
+    for fam, _ in FAMILIES:
+        fz = conf["frozen"].get("families", {}).get(fam)
+        if fam not in res or not fz or not fz.get("t0"):
+            continue
+        done = set(fz.get("tests") or {})
+        open_prim = [i for i in PRIMARY[fam] if i not in done]
+        nxt = [d for d in C.LOOK_DAYS if str(d) not in (fz.get("looks") or {})]
+        if not nxt or not (open_prim or (secondary and len(fz.get("secondary_read") or []) < 3)):
+            continue
+        if _day_n(fz["t0"], now) < nxt[0] - C.HIDE_DAYS:
+            continue
+        n = 0
+        for t in res[fam].get("tests", []) + res[fam].get("secondary", []):
+            if t.get("id") in done or not isinstance(t.get("conf"), dict):
+                continue
+            for part in HIDE_PARTS:
+                for k in CONF_HIDE:
+                    (t.get(part) or {}).pop(k, None)
+            for k in HIDE_EXTRA:
+                t.pop(k, None)
+            t["hidden_conf"] = True
+            n += 1
+        hidden[fam] = {"look_day": nxt[0], "tests": n}
+    return hidden
 
 
 def run(state=None, out=None, prices_src="auto", coins=None, secondary=True, only=None, quiet=False, now=None,
@@ -610,6 +744,7 @@ def run(state=None, out=None, prices_src="auto", coins=None, secondary=True, onl
                 t["why"] = EXPLORE_WHY
                 t.pop("attribution", None)
     conf = confirmatory({f: r for f, r in res.items() if f in only}, evaluate, state, prices, now, secondary)
+    conf["hidden"] = hide_before_look(res, conf, now, secondary) if explore else {}
 
     class A:
         pass
@@ -625,7 +760,8 @@ def run(state=None, out=None, prices_src="auto", coins=None, secondary=True, onl
         json.dump(_jsonable({"generated": C.utcnow().isoformat(timespec="seconds"), "state": state,
                              "prices_used": prices.used, "price_notes": prices.notes,
                              "exploratory_results": slim, "confirmatory": conf["frozen"],
-                             "schedule_status": conf["status"]}), f, indent=1)
+                             "schedule_status": conf["status"], "rules": C.RULES,
+                             "hidden_before_look": conf.get("hidden", {})}), f, indent=1)
     if not quiet:
         print(text)
         print(f"[written: {out}]", file=sys.stderr)

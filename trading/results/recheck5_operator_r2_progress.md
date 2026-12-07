@@ -1,0 +1,8 @@
+- 17:20 start: no prior progress file; reading reports; plan reuse recheck5_operator sandbox helpers in new dir scratchpad/recheck5_operator_r2
+- 17:22 sandbox /tmp/claude-0/s/914018208470/scratchpad/recheck5_operator_r2 built: worlds A (cloudK swapped, A0 DRAFT, A1 READY), B (real signers), C (key swapped, unsigned root); ids.env
+- 17:24 steps 001-012 done: B check4 fail, C 4b fail (1 G + 1 N), A pass; phase0/1 sync public rc9, offline rc5, envvar rc9, optin WARNING pushed, private pushed. fake401 running. Suites t1 running bg.
+- 17:28 cloud a (C1 kit chat), rejected push C2/H1, recovery R1, K1/K2 transient .claude REVIEW FIRST rc8, H2 shared-key tick.py payload PULLED by mistake 17:27, RAN-H2 at 17:28 tick. cloud b, c played. ids in ids.env
+- 17:36 phase3 10-min check ok (PERSIST only from interactive tick --list); sched sync public exit 9. users simtrader2 (30034) simtrader3 (30035) created for recovery A/B
+- 17:48 recovery A (simtrader2 at R2, install, level2 stub) and case B (H4 on simtrader2 -> uninstall, simtrader3 at R3, userdel simtrader2) done; leak check next; simtrader3 cron loop 4 min
+- 17:52 final leak check 9 commits/79 blobs 0 hits; cleanup done (fake401, zhao, simtrader3, simtrader2 removed); kit sha unchanged; next: report
+- 17:55 report written: trading/results/recheck5_operator_r2.md (GO; R1 MEDIUM, R3 R4 R5 R8 R9 LOW, R2 LOW, R6 R7 R10 R11 R12 INFO). DONE.

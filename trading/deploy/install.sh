@@ -6,6 +6,9 @@
 
 set -u
 set -o pipefail
+# No Python started by this script loads the user's own site-packages (~/.local): a usercustomize.py planted there by
+# foreign code would otherwise run in every check, the set-up and the uninstall (recheck5_operator S7).
+export PYTHONNOUSERSITE=1
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 TRADING="$(dirname -- "$SCRIPT_DIR")"
@@ -385,9 +388,11 @@ cron_line() {
     # never sends mail. The error output of cd and mkdir is CLOSED (2>&-), not sent to /dev/null: the line must
     # also work on a server where /dev/null is broken for this user (seen in the install rehearsal: with
     # "2>/dev/null" the shell then refused the whole line and no job ran). % is special in crontab and must be
-    # escaped.
+    # escaped. "-s": the scheduler itself never loads the user's own site-packages (~/.local): a usercustomize.py that
+    # foreign code planted there would otherwise run every minute inside tick.py (recheck5_operator S7; the jobs get
+    # PYTHONNOUSERSITE=1 from tick.py since round 5).
     local line
-    line="* * * * * cd $(sh_quote "$TRADING") 2>&- && mkdir -p live/state/logs 2>&- && $(sh_quote "$SYS_PY") deploy/tick.py >> live/state/logs/cron.out 2>&1"
+    line="* * * * * cd $(sh_quote "$TRADING") 2>&- && mkdir -p live/state/logs 2>&- && $(sh_quote "$SYS_PY") -s deploy/tick.py >> live/state/logs/cron.out 2>&1"
     printf '%s\n' "${line//%/\\%}"
 }
 

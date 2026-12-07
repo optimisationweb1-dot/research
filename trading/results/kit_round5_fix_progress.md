@@ -17,5 +17,7 @@ run_suites.sh, run_scripts.sh, base.sh, final.sh; srv/before/repo = kit at start
       INBOX_MODE_PROMPT
 - [x] doccheck: round5_problems + 34 plants (100/100); new rules on start docs: 73 problems, on new docs 0
 - [x] kit_round5_fix_text.py: before ATTACK1 NOTE2 SAFE2, after SAFE5
-- [ ] final.sh running (before5 suites with new tests, after5 suites + scripts, e2e, real history)
-- [ ] report kit_round5_fix.md
+- [x] final.sh: before5 test_sync 142 (10F+2E), test_tick 62 (1F); after5 all OK (384 tests, guard 64); scripts final2
+      (after last README edits): r4r2 ATTACK1 NOTE1 SAFE4, text5 SAFE5, doccheck 739/0, control 100/100, others as base;
+      e2e 0/19; real history c7d2bca->3bd4a1d no REVIEW FIRST; sha_end: 14 files changed, STATUS/CLAUDE/cloud_signers same
+- [x] report kit_round5_fix.md

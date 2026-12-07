@@ -33,6 +33,8 @@ they are tightened as follows, and a guard program enforces most of it:
      `status: expired`. If it needs the owner or an interactive session, write no reply at all
      (the task stays pending for the next interactive session) unless the task is impossible under
      the rules, in which case reply `status: refused` with the rule.
+   - a task that a newer task in THIS checkout names in its `supersedes:` line: reply `status: refused`
+     with the line `superseded by <the newer id>`, and do nothing else for it.
    - otherwise do exactly what it asks, with the allowed tools only.
 3. Write each reply to `live/state/outbox/inbox/NNN-<slug>-reply.md` using the reply template in
    `deploy/inbox/README.md`: status, facts, every command you ran with its real output (trim long

@@ -973,7 +973,9 @@ class Ctx(object):
 
     # -- detached runner
     def spawn_runner(self, job, slot=None):
-        cmd = [sys.executable, self.script, "--root", self.root, "--exec", job.name]
+        # "-s": the runner never loads the user's own site-packages (~/.local), whatever started the scheduler; a
+        # usercustomize.py planted there would run in every runner (recheck5_operator S7, kit_round5_fix_r2)
+        cmd = [sys.executable, "-s", self.script, "--root", self.root, "--exec", job.name]
         if slot is not None:
             cmd += ["--slot", str(slot)]
         if self.skew:

@@ -194,6 +194,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import stat
 import struct
 import subprocess
@@ -400,9 +401,38 @@ def read_env_file(path):
 
 # ----------------------------------------------------------------------------------------------- processes
 
+def descendants(pid):
+    """The process ids below `pid` (children, grandchildren, ...), read from /proc; [] where there is no /proc."""
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return []
+    kids = {}
+    for d in names:
+        if not d.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % d, "rb") as f:
+                ppid = int(f.read().rsplit(b")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        kids.setdefault(ppid, []).append(int(d))
+    out, todo = [], [pid]
+    while todo:
+        for c in kids.get(todo.pop(), ()):
+            if c not in out:
+                out.append(c)
+                todo.append(c)
+    return out
+
+
 def run_cmd(cmd, cwd=None, timeout=60, env=None, data=None):
     """Run a command without a shell. Returns (returncode, stdout, stderr) as text; never raises for
-    a failing command. rc 124 = timeout, rc 127 = could not start."""
+    a failing command. rc 124 = timeout, rc 127 = could not start.
+    On a time-out the WHOLE process tree of the command is killed, not only the command: `git` leaves the network to a
+    helper (git-remote-https, ssh) that holds the same output pipes, and killing `git` alone left communicate() waiting
+    for that helper as long as the server kept the connection open (recheck5_attack N2-r5 / V03d: 30 s with a time-out
+    of 3 s). The tree stays in the job's process group, so the scheduler's own stop still reaches every part of it."""
     try:
         p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -412,8 +442,22 @@ def run_cmd(cmd, cwd=None, timeout=60, env=None, data=None):
         out, err = p.communicate(data, timeout=timeout)
         rc = p.returncode
     except subprocess.TimeoutExpired:
+        for pid in descendants(p.pid):            # collected while the command still lives: its children are named
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
         p.kill()
-        out, err = p.communicate()
+        try:
+            out, err = p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:          # something outside the tree still holds a pipe: stop reading
+            for f in (p.stdout, p.stderr):
+                try:
+                    f.close()
+                except (OSError, ValueError):
+                    pass
+            p.wait()
+            out, err = b"", b""
         rc = 124
         err = (err or b"") + b"\ntimed out after %d s" % int(timeout)
     return rc, (out or b"").decode("utf-8", "replace"), (err or b"").decode("utf-8", "replace")
@@ -2681,13 +2725,6 @@ PRIVATE_MARKERS = ("could not read username", "could not read password", "termin
 PUBLIC_OPT_IN = "ALLOW_PUBLIC_REPORTS"
 
 
-def remote_url_raw(ctx):
-    """The URL the push goes to as it is configured (pushurl first), before any url.*.insteadOf rewriting."""
-    g = ctx.git
-    return (g.out("config", "--get", "remote.%s.pushurl" % ctx.remote)
-            or g.out("config", "--get", "remote.%s.url" % ctx.remote) or "")
-
-
 def remote_kind(url):
     """('github', 'owner/repo') | ('local', path) | ('http', url without a login) | ('other', url) | ('none', '')."""
     url = (url or "").strip()
@@ -2715,25 +2752,65 @@ def anonymous_ls_remote(url):
         env.update({"HOME": tmp, "XDG_CONFIG_HOME": tmp, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "/bin/false", "SSH_ASKPASS": "/bin/false",
                     "GIT_CEILING_DIRECTORIES": os.path.dirname(tmp)})
+        # a server that accepts the connection and then sends nothing: git gives up by itself after a few seconds
+        # (low-speed limit), and run_cmd() kills git AND its http helper at the time-out (recheck5_attack N2-r5)
         cmd = ["git", "-c", "credential.helper=", "-c", "http.extraHeader=", "-c", "protocol.allow=never",
-               "-c", "protocol.https.allow=always", "-c", "protocol.http.allow=always", "ls-remote", "--heads", url]
+               "-c", "protocol.https.allow=always", "-c", "protocol.http.allow=always",
+               "-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=%d" % max(5, PUBLIC_PROBE_TIMEOUT_S - 5),
+               "ls-remote", "--heads", url]
         return run_cmd(cmd, cwd=tmp, timeout=PUBLIC_PROBE_TIMEOUT_S, env=env)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def push_urls(ctx):
+    """Every URL that `git push <remote>` sends to: all pushurl values of the remote (or, without one, all url values)
+    as they are configured, and as git rewrites them (url.<base>.insteadOf / pushInsteadOf, `git remote get-url --push
+    --all`). git pushes to EACH of them (recheck5_attack N3-r5: V05 two pushurls, V06 a local path rewritten to a
+    public URL; the check used to read one raw value)."""
+    g = ctx.git
+    raw = [u for u in g.out("config", "--get-all", "remote.%s.pushurl" % ctx.remote).splitlines() if u.strip()]
+    if not raw:
+        raw = [u for u in g.out("config", "--get-all", "remote.%s.url" % ctx.remote).splitlines() if u.strip()]
+    rewritten = [u for u in g.out("remote", "get-url", "--push", "--all", ctx.remote).splitlines() if u.strip()]
+    out = []
+    for u in raw + rewritten:
+        if u.strip() not in out:
+            out.append(u.strip())
+    return out
+
+
+VISIBILITY_RANK = {"public": 4, "unknown": 3, "offline": 2, "private": 1, "local": 0}
+
+
 def repo_visibility(ctx):
-    """('public' | 'private' | 'local' | 'offline' | 'unknown', what was asked, why). 'offline': a network error or a
-    time-out, so nobody can tell; 'unknown': the check cannot tell for another reason. Never raises."""
+    """('public' | 'private' | 'local' | 'offline' | 'unknown', what was asked, why), the WORST verdict over every URL a
+    push goes to (push_urls()). 'offline': a network error or a time-out, so nobody can tell; 'unknown': the check
+    cannot tell for another reason. Never raises."""
     try:
-        url = remote_url_raw(ctx)
+        urls = push_urls(ctx)
     except Exception:                                    # noqa: the check must never crash the sync
-        url = ""
+        urls = []
+    if not urls:
+        return "unknown", "remote '%s'" % ctx.remote, "the remote '%s' has no URL" % ctx.remote
+    worst = None
+    for url in urls:
+        v = url_visibility(url)
+        if worst is None or VISIBILITY_RANK[v[0]] > VISIBILITY_RANK[worst[0]]:
+            worst = v
+    if len(urls) > 1:
+        worst = (worst[0], worst[1], "%s; the worst of the %d URLs a push to '%s' goes to" % (worst[2], len(urls),
+                                                                                              ctx.remote))
+    return worst
+
+
+def url_visibility(url):
+    """repo_visibility() for one push URL."""
     kind, what = remote_kind(url)
     if kind == "local":
         return "local", "a folder of this server", "the remote is a path on this server: nobody on the internet reads it"
     if kind == "none":
-        return "unknown", "remote '%s'" % ctx.remote, "the remote '%s' has no URL" % ctx.remote
+        return "unknown", "an empty URL", "a push URL is empty"
     if kind == "other":
         return "unknown", what, "a remote that is neither github.com nor http(s) cannot be checked without a login"
     probe = (PUBLIC_PROBE_BASE + what + ".git") if kind == "github" else what
@@ -3657,7 +3734,8 @@ def mode_inbox(args):
                 flags.append("differs from the copy in this checkout: it waits for an update to the full commit id the "
                              "owner brings (--pull --to <full commit id>)")
         if num in queued:
-            print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it)" % name)
+            print("  QUEUED   %s  (the reply is in the outbox; the next sync sends it, unless the sync answers exit 9: "
+                  "the repository can be read by anyone, D12)" % name)
             continue
         pending += 1
         expires = meta.get("expires", "").strip()
@@ -3873,6 +3951,40 @@ def pull_risks(names, prefix, added=(), modules=None, known_top=None, removed=()
         elif n.startswith(live) and base.startswith(".env") and base not in (".env.example", ".env.sample", ".env.template"):
             out.append((n, "the name of a secret file"))
     return out
+
+
+CLAUDE_LOADED_NAMES = ("claude.md", "claude.local.md", ".mcp.json", "agents.md")
+
+
+def claude_loaded(path):
+    """True for a path that Claude Code (or another coding agent) loads by itself: anything in or named .claude
+    (settings with hooks, skills, agents), CLAUDE.md, CLAUDE.local.md, .mcp.json, AGENTS.md."""
+    parts = [x.lower() for x in path.strip().strip('"').split("/")]
+    return ".claude" in parts or parts[-1] in CLAUDE_LOADED_NAMES
+
+
+def transient_risks(ctx, start, end, net_names):
+    """[(path, why)] for files that Claude Code loads by itself which a commit INSIDE start..end added or changed and a
+    later commit took out again, so that the net change of the range does not show them (recheck5_attack B1-r5 / H01:
+    a foreign commit's SessionStart hook ran in the cloud session that was started on it, hid that commit from its git,
+    and removed itself again). The server itself never checks such a commit out; the line is a tripwire for a cloud
+    check that was fooled."""
+    rc, out, _err = ctx.git("log", "--no-renames", "--name-only", "--format=", "-m", "%s..%s" % (start, end))
+    if rc != 0:
+        return [("(every commit of the range)", "git could not list the files of each commit, so a Claude Code file that "
+                                                "a commit inside the range added and a later one removed would not show")]
+    net = set(net_names)
+    risks = []
+    for n in out.splitlines():
+        n = n.strip()
+        if n and n not in net and claude_loaded(n):
+            net.add(n)
+            risks.append((n, "a file that Claude Code loads by itself (settings and hooks, instructions, MCP servers), "
+                             "added or changed by a commit INSIDE this range and taken out again by a later one: the net "
+                             "change does not show it, but a cloud session started on that commit ran it before it read "
+                             "anything (trading/results/recheck5_attack.md, H01). Ask the cloud session which commit "
+                             "that is and why"))
+    return risks
 
 
 FULL_COMMIT_RE = re.compile(r"^[0-9a-f]{40}\Z")
@@ -4299,6 +4411,7 @@ def pull_to(ctx, wanted, ref, branch, detached, reviewed=False, stop_lines=()):
     own_risky = pull_risks(own, ctx_prefix(ctx), added=own_new,
                            modules=importable_modules(getattr(ctx, "trading", None) or TRADING_DIR),
                            known_top=known_top_level(ctx, "HEAD"), removed=own_gone)
+    own_risky += transient_risks(ctx, "HEAD", full, own)
     sig = commit_signatures(ctx, "HEAD", full)
     sig_problems = sig.problems()
     say("this update: %d commit(s), %s" % (len(sig.rows), sig.summary()))
@@ -4406,6 +4519,7 @@ def mode_pull(args):
             if n.strip()]
     risky = pull_risks(names, ctx.prefix, added=new_names, modules=importable_modules(ctx.trading),
                        known_top=known_top_level(ctx, base), removed=gone)
+    risky += transient_risks(ctx, "HEAD", ref, names)
     outside = [n for n in names if ctx.prefix and not n.startswith(ctx.prefix + "/")]
     if outside:
         say("NOTE: %d changed file(s) are outside %s/ (first: %s). Look at them before you update."
@@ -4434,10 +4548,11 @@ def mode_pull(args):
         auto = False
     if auto and (risky or sig_problems):
         raise SyncError(EXIT_PULL_REFUSED, "AUTO_PULL is on, but this update needs a person (listed above as "
-                                           "REVIEW FIRST: %d file(s) with instructions or settings for Claude Code, git "
-                                           "modules, names of server-only files or the pinned key, new files named like "
-                                           "a library module or new top-level names in trading/, or commits without a "
-                                           "verified signature of a pinned key). Nothing was pulled. Tell the "
+                                           "REVIEW FIRST: %d file(s) with instructions or settings for Claude Code (also "
+                                           "inside the range), git modules, names of server-only files or the pinned "
+                                           "key, new files named like a library module or new top-level names in "
+                                           "trading/, compiled code, or commits without a verified signature of a pinned "
+                                           "key). Nothing was pulled. Tell the "
                                            "owner. The update itself is only ever:  python3 deploy/sync_reports.py "
                                            "--pull --to <full commit id>  with the id he brings from the cloud "
                                            "session's chat (never git pull or git merge by hand)." % len(risky))

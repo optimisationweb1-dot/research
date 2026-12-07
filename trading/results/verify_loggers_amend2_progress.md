@@ -19,3 +19,8 @@
 - [x] daily replay POSITIVE CONTROL (e2e --daily-plant, seed 4343: planted G2 vol effect + whales leaning into next 24h): 0 verdict rows up to day 122, look frozen day 123 -> G2, W1, W2 CONFIRMED_STAT (+ secondaries); no leaks in JSON/md before.
 - [x] g2fix (step 4, 200/model): F8 controls (below7 + ln RV7d) cut G2 mech7 1%->0, mechvol mean t +0.79->+0.27, 0/200 CONFIRMED; BLK (3-day clusters) does not help; power unchanged (planted in prices: A9 3.0%, F8 3.5% CONFIRMED at b=0.25).
 - [x] power g,w (107 windows each): G1 0.2% 21.5% / 0.3% 59.8%; G2 b=.14 0%, .25 3.7%; G3 .1 0%, .2 22.4%; W1 .25% 0.9%, .5% 6.5%. power l running.
+- 16:32 chain C killed by the 2h limit during L d180 (75 runs saved). Chain E started: studp.py (studentized shift placebo for G2/G3, F9), then L brk,wick d180 step40 / d240 step60. Chain B3 still on g23 d240 -> g14 d180/240.
+- done: power l (58 windows/size, brk, placebo always): L1 0.2% 13.8% / 0.3% 36.2% CONFIRMED; L2 1.7% / 17.2%. e2e batch 24 full + 10 sparse (fallback looks at 180 work). L trend3d/brk4h/own d120 step24.
+- 17:20 ALL RUNS DONE (11 446 null runs; e2e 24+10; daily 140 + plant; trunc; power; g2fix 319/model; studp 214). Report written: results/verify_loggers_amend2.md
+  (template + fill script in scratchpad v2/report_template.md, v2/fill.py; tables from results/verify_loggers_amend2_summary.txt).
+  Verdict: NOT confirmed (G2 0.51% pooled / 0.94% mech7, UB 0.89%; G3 worst 0.47%, d180 0.62%); no look-ahead; no leak; owner summary misses mandatory server update before day 123 and pre-A9 frozen-look display issue.

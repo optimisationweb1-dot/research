@@ -454,6 +454,61 @@ def code_hashes():
     return out
 
 
+# Amendment A9, second round (A9.9-A9.12, 2026-12-07). RULES is stored with every look and replication; a frozen look
+# without it was computed by older code (rules A7/A8 or A9 round 1) and is recomputed once on the same cutoff (A9.10).
+RULES = "A9r2"
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "A9_BASELINE.sha256")
+REP_DAYS = (120, 180, 240)                  # A9.9: replication window (cutoff, cutoff + d]; 180 / 240 only if the minimum
+HIDE_DAYS = 10                              # A9.12: CONF numbers of the exploratory pass are hidden from look day - 10
+
+
+def baseline_hashes(path=None):
+    """A9.10: the frozen sha256 of the prereg and the five analysis files (sha256sum format, paths relative to trading/),
+    keyed like code_hashes(). {} when the file is missing or unreadable."""
+    out = {}
+    try:
+        with open(path or BASELINE) as f:
+            for line in f:
+                parts = line.strip().split()
+                if len(parts) != 2 or len(parts[0]) != 64:
+                    continue
+                name = parts[1].lstrip("*")
+                out["loggers_prereg.md" if name.endswith("loggers_prereg.md") else name] = parts[0]
+    except OSError:
+        return {}
+    return out
+
+
+def hash_diff(hashes, ref):
+    """Names whose sha256 differs between two code_hashes()-like dicts (missing keys count as different)."""
+    keys = sorted(set(hashes) | set(ref))
+    return [k for k in keys if hashes.get(k) != ref.get(k)]
+
+
+def final_verdict(look, rep=None):
+    """A9.9 (F9): final verdict of one test. look: (verdict, CONF estimate) of the scheduled look; rep: (verdict, CONF
+    estimate) of its replication look, or None while the replication is pending. Returns (verdict, why, pending)."""
+    v, est = look
+    if v not in ("CONFIRMED_STAT", "CANDIDATE"):
+        return v, "final at the look", False
+    if rep is None:
+        return v, "look verdict - waits for the replication look (A9.9)", True
+    rv, rest = rep
+    same = est is not None and rest is not None and np.isfinite(est) and np.isfinite(rest) and est != 0 and \
+        np.sign(rest) == np.sign(est)
+    if rv == "INSUFFICIENT":
+        return "INSUFFICIENT", "replication minimum not met by day 240 after the cutoff (A9.9)", False
+    if v == "CONFIRMED_STAT":
+        if rv in ("CONFIRMED_STAT", "CANDIDATE") and same:
+            return "CONFIRMED_STAT", f"replicated: {rv} with the same sign on new data (A9.9)", False
+        return "NO_EFFECT", f"not replicated: replication {rv}{'' if same else ', other sign'} (A9.9)", False
+    if rv == "CONFIRMED_STAT" and same:
+        return "CONFIRMED_STAT", "CANDIDATE confirmed on new data with the same sign (A9.9)", False
+    if rv == "CANDIDATE" and same:
+        return "CANDIDATE", "CANDIDATE again on new data - not a result (A9.9)", False
+    return "NO_EFFECT", f"not replicated: replication {rv}{'' if same else ', other sign'} (A9.9)", False
+
+
 def explore_label(verdict):
     """A7: before the scheduled look a run can say INSUFFICIENT or EXPLORATORY - never CANDIDATE / CONFIRMED_STAT."""
     return verdict if verdict == "INSUFFICIENT" else EXPLORATORY

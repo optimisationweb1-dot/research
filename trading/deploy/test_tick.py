@@ -1520,6 +1520,40 @@ class InstallTest(unittest.TestCase):
         with open(os.path.join(self.trading, "deploy", "install.sh")) as f:
             self.assertNotIn("ALLOW_ROOT", f.read())
 
+    def test_the_cron_line_never_loads_the_users_own_site_packages(self):
+        # recheck5_operator S7 / recheck5_attack N6-r5: a usercustomize.py that foreign code planted in ~/.local ran
+        # every minute inside tick.py itself (the jobs have PYTHONNOUSERSITE=1 since round 5; the scheduler had not)
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.tmp}
+        r = subprocess.run([sys.executable, "-c", "import site; print(site.ENABLE_USER_SITE); "
+                                                  "print(site.getusersitepackages())"],
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        enabled, usersite = r.stdout.decode().split("\n")[:2]
+        if enabled != "True":
+            self.skipTest("this python has no user site-packages (a venv?): nothing to plant")
+        marker = os.path.join(self.tmp, "usercustomize ran")
+        os.makedirs(usersite)
+        with open(os.path.join(usersite, "usercustomize.py"), "w") as f:
+            f.write("import os\nwith open(%r, 'a') as f:\n    f.write('ran %%d\\n' %% os.getpid())\n" % marker)
+        # control: without -s the planted file runs (so the plant itself works)
+        subprocess.run([sys.executable, os.path.join(self.trading, "deploy", "tick.py"), "--help"], env=env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+        self.assertTrue(os.path.exists(marker), "the planted usercustomize.py did not run without -s")
+        os.remove(marker)
+        self.fake_venv()
+        rc, out = self.install("--cron")
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(os.path.exists(marker), "install.sh ran the user's own site-packages")
+        line = [l for l in self.cron_text().splitlines() if "deploy/tick.py" in l][0]
+        self.assertIn(" -s deploy/tick.py >> live/state/logs/cron.out 2>&1", line)
+        command = line.split(None, 5)[5].replace("\\%", "%")
+        r = subprocess.run(["/bin/sh", "-c", command], cwd="/", env=env, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        self.assertEqual((r.returncode, r.stdout), (0, b""))
+        self.assertTrue(os.path.exists(os.path.join(self.trading, "live", "state", "logs", "tick.log")))
+        self.assertFalse(os.path.exists(marker), "the crontab line ran the user's own site-packages")
+        rc, out = self.install("--status")
+        self.assertIn("installed, runs deploy/tick.py every minute from this directory", out)
+
     def test_help_and_wrong_usage(self):
         rc, out = self.install("--help")
         self.assertEqual(rc, 0)
