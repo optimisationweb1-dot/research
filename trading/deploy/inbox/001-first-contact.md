@@ -17,11 +17,16 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 
 ## Before you send anything
 
+0. Run `id -un`. If you are root, read `trading/deploy/SERVER_RUNBOOK.md`, section 0.1, before anything
+   else: the owner decides whether the jobs get a dedicated user, and that decides which clone sends the
+   reports. Everything below is done in the clone you send from (as root with a dedicated user: your own
+   clone, the "workbench", as long as the kit is not installed).
 1. Find where secrets live on this server (file PATHS and variable NAMES only; never open a value into
    the conversation). Write the paths of every `.env` / config / key file of the Zhao bot and of any
    other trading process into `trading/deploy/secret_files.local`, one path or glob per line. Add
    `~/.git-credentials` if it exists. This file is not in git; the secret scan reads the values from the
-   listed files into memory so that it can block them.
+   listed files into memory so that it can block them. List only files that the user who runs the sync
+   can read: an unreadable or missing path stops the sync with exit 4.
 2. Try the bridge without sending: `python3 deploy/sync_reports.py --dry-run` (from `trading/`).
 
 ## Deliverable A: inventory
@@ -46,9 +51,13 @@ Follow `trading/deploy/ZHAO_AUDIT.md`. If that file is not in your checkout, fol
   session, and only read-only endpoints. Otherwise work from its database, journal and logs.
 - Put the results into the outbox folder `zhao/`: `zhao/audit.md`, `zhao/trades.csv` (or `fills.csv`;
   use `.csv.gz` if it is larger than 5 MB), `zhao/equity.csv` if recoverable. Sanitize: no keys, no
-  account identifiers, order ids hashed.
-- If `trading/deploy/journal_audit.py` exists, run it on the exported journal and attach its report as
-  `zhao/journal_audit.md`.
+  account identifiers, order ids hashed, no raw log lines.
+- If `trading/deploy/journal_audit.py` exists, do not copy the bot's journal into the outbox by hand.
+  Give the RAW file to the tool and let it write the sanitized copy and the report (from `trading/`):
+  `python3 deploy/journal_audit.py <raw journal> --show-mapping`, then
+  `python3 deploy/journal_audit.py <raw journal> --export-dir live/state/outbox/zhao --out-dir live/state/outbox/zhao --quiet`
+  It writes `zhao/trades.csv` (fixed columns, no order ids), `zhao/journal_audit.md` and
+  `zhao/journal_audit.json`.
 
 ## Deliverable C: which outbound endpoints answer from this server
 
@@ -93,7 +102,9 @@ How to read it: `200` = reachable. Any other number = the host answers but refus
 Binance or Bybit means a geo-block of this server's location). A word instead of a number
 (`URLError`, `timeout`) = no answer at all. Report what you see and do not try to get around a block
 (no VPN, no proxy). For Telegram any number (200, 302, 404) means "reachable"; do not call it with a
-bot token for this check.
+bot token for this check. The whole script takes a few seconds; a blocked REST endpoint does not always
+mean that the websocket stream of the same exchange is blocked (`live.whales.monitor --check`, after the
+installation, tests the streams).
 
 ## Deliverable D: the reply
 
@@ -118,4 +129,6 @@ python3 deploy/sync_reports.py
 
 Done means: `server_reports/000-inventory.md`, `server_reports/zhao/audit.md` and
 `server_reports/inbox/001-first-contact-reply.md` are on branch `server-sync`. If the audit needs more
-than one session, send the inventory and a reply with `status: partial` first.
+than one session, send the inventory and a reply with `status: partial` first. After that reply the task
+no longer shows as PENDING in `--inbox`: remember it yourself, and when the audit is complete write the
+same reply file again with `status: done`.

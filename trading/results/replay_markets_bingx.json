@@ -1,0 +1,946 @@
+{
+ "fetched": "2026-12-07T06:43:57Z",
+ "source": "ccxt bingx load_markets",
+ "markets": {
+  "ADA/USDT:USDT": {
+   "id": "ADA-USDT",
+   "symbol": "ADA/USDT:USDT",
+   "base": "ADA",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 0.0001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 16.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 16,
+    "tradeMinUSDT": 2
+   }
+  },
+  "APT/USDT:USDT": {
+   "id": "APT-USDT",
+   "symbol": "APT/USDT:USDT",
+   "base": "APT",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 0.0001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 5.5,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 5.5,
+    "tradeMinUSDT": 2
+   }
+  },
+  "ARB/USDT:USDT": {
+   "id": "ARB-USDT",
+   "symbol": "ARB/USDT:USDT",
+   "base": "ARB",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 1e-05
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 18.2,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 18.2,
+    "tradeMinUSDT": 2
+   }
+  },
+  "ATOM/USDT:USDT": {
+   "id": "ATOM-USDT",
+   "symbol": "ATOM/USDT:USDT",
+   "base": "ATOM",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 1.87,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 1.87,
+    "tradeMinUSDT": 2
+   }
+  },
+  "AVAX/USDT:USDT": {
+   "id": "AVAX-USDT",
+   "symbol": "AVAX/USDT:USDT",
+   "base": "AVAX",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 1.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 1,
+    "tradeMinUSDT": 2
+   }
+  },
+  "BCH/USDT:USDT": {
+   "id": "BCH-USDT",
+   "symbol": "BCH/USDT:USDT",
+   "base": "BCH",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.01
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.02,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.02,
+    "tradeMinUSDT": 2
+   }
+  },
+  "BNB/USDT:USDT": {
+   "id": "BNB-USDT",
+   "symbol": "BNB/USDT:USDT",
+   "base": "BNB",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.01
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.01,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.01,
+    "tradeMinUSDT": 2
+   }
+  },
+  "BTC/USDT:USDT": {
+   "id": "BTC-USDT",
+   "symbol": "BTC/USDT:USDT",
+   "base": "BTC",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.0001,
+    "price": 0.1
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.0001,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.0001,
+    "tradeMinUSDT": 2
+   }
+  },
+  "DOGE/USDT:USDT": {
+   "id": "DOGE-USDT",
+   "symbol": "DOGE/USDT:USDT",
+   "base": "DOGE",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 1e-05
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 40.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 40,
+    "tradeMinUSDT": 2
+   }
+  },
+  "DOT/USDT:USDT": {
+   "id": "DOT-USDT",
+   "symbol": "DOT/USDT:USDT",
+   "base": "DOT",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 0.0001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 3.9,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 3.9,
+    "tradeMinUSDT": 2
+   }
+  },
+  "ETC/USDT:USDT": {
+   "id": "ETC-USDT",
+   "symbol": "ETC/USDT:USDT",
+   "base": "ETC",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.42,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.42,
+    "tradeMinUSDT": 2
+   }
+  },
+  "ETH/USDT:USDT": {
+   "id": "ETH-USDT",
+   "symbol": "ETH/USDT:USDT",
+   "base": "ETH",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.01
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.01,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.01,
+    "tradeMinUSDT": 2
+   }
+  },
+  "FIL/USDT:USDT": {
+   "id": "FIL-USDT",
+   "symbol": "FIL/USDT:USDT",
+   "base": "FIL",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 0.0001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 4.8,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 4.8,
+    "tradeMinUSDT": 2
+   }
+  },
+  "LINK/USDT:USDT": {
+   "id": "LINK-USDT",
+   "symbol": "LINK/USDT:USDT",
+   "base": "LINK",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.3,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.3,
+    "tradeMinUSDT": 2
+   }
+  },
+  "LTC/USDT:USDT": {
+   "id": "LTC-USDT",
+   "symbol": "LTC/USDT:USDT",
+   "base": "LTC",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 0.01
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.1,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.1,
+    "tradeMinUSDT": 2
+   }
+  },
+  "NEAR/USDT:USDT": {
+   "id": "NEAR-USDT",
+   "symbol": "NEAR/USDT:USDT",
+   "base": "NEAR",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 1.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 1,
+    "tradeMinUSDT": 2
+   }
+  },
+  "OP/USDT:USDT": {
+   "id": "OP-USDT",
+   "symbol": "OP/USDT:USDT",
+   "base": "OP",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.1,
+    "price": 1e-05
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 29.9,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 29.9,
+    "tradeMinUSDT": 2
+   }
+  },
+  "SOL/USDT:USDT": {
+   "id": "SOL-USDT",
+   "symbol": "SOL/USDT:USDT",
+   "base": "SOL",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 0.01,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 0.04,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 0.04,
+    "tradeMinUSDT": 2
+   }
+  },
+  "UNI/USDT:USDT": {
+   "id": "UNI-USDT",
+   "symbol": "UNI/USDT:USDT",
+   "base": "UNI",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 0.001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 1.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 1,
+    "tradeMinUSDT": 2
+   }
+  },
+  "XRP/USDT:USDT": {
+   "id": "XRP-USDT",
+   "symbol": "XRP/USDT:USDT",
+   "base": "XRP",
+   "quote": "USDT",
+   "settle": "USDT",
+   "type": "swap",
+   "spot": false,
+   "swap": true,
+   "future": false,
+   "option": false,
+   "contract": true,
+   "linear": true,
+   "inverse": false,
+   "active": true,
+   "contractSize": 1.0,
+   "precision": {
+    "amount": 1.0,
+    "price": 0.0001
+   },
+   "limits": {
+    "leverage": {
+     "min": null,
+     "max": null
+    },
+    "amount": {
+     "min": 3.0,
+     "max": null
+    },
+    "price": {
+     "min": null,
+     "max": null
+    },
+    "cost": {
+     "min": 2.0,
+     "max": null
+    }
+   },
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "fees_info": {
+    "takerFeeRate": 0.0005,
+    "makerFeeRate": 0.0002,
+    "tradeMinQuantity": 3,
+    "tradeMinUSDT": 2
+   }
+  }
+ }
+}

@@ -92,7 +92,15 @@ OPTION_KEYS = ("every", "offset", "at", "timeout", "retries", "retry_after", "ni
                "enabled", "catchup")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-SECRET_NAME_RE = re.compile(r"(KEY|SECRET|TOKEN|PASSW|PRIVATE|CREDENTIAL|MNEMONIC|SEED)", re.I)
+SECRET_NAME_RE = re.compile(r"(KEY|SECRET|TOKEN|PASSW|PASSPHRASE|PRIVATE|CREDENTIAL|MNEMONIC|SEED|COOKIE|AUTH)", re.I)
+# Names that deploy/config.env (which comes from git) may not set: they choose WHAT runs or WHERE data and
+# credentials go, so they are decisions of the server (deploy/server.env) and never of a commit.
+SERVER_SIDE_NAME_RE = re.compile(
+    r"^(PATH|HOME|USER|LOGNAME|SHELL|IFS|ENV|BASH_ENV|CDPATH|TMPDIR|LD_.*|PYTHON.*|NODE_.*|GIT_.*|SSH_.*|ANTHROPIC_.*"
+    r"|CLAUDE_.*|INBOX_AGENT_.*|LIVE_STATE_DIR|SYNC_.*|AUTO_PULL|TICK_PY|.*_PROXY|SSL_CERT_.*|REQUESTS_CA_BUNDLE"
+    r"|CURL_CA_BUNDLE|CA_BUNDLE)$", re.I)
+# Server-only files of deploy/. If git tracks one of them it came from a commit and is ignored.
+SERVER_ONLY_FILES = ("server.env", "jobs.local.conf")
 
 # Always set for every job, after everything else. See "Safety" in the module docstring.
 FORCED_ENV = {"LIVE_CONFIRM": "NO", "BINGX_API_KEY": "", "BINGX_SECRET": ""}
@@ -481,10 +489,14 @@ def parse_jobs_text(text, source, allow_overrides=False):
 
 
 def _command_problem(argv):
-    """Return a message when a command must never be scheduled, else None."""
+    """Return a message when a command must never be scheduled, else None.
+    This catches mistakes and the obvious tricks. It is NOT a sandbox: a job line can start any program."""
     low = [a.lower() for a in argv]
     for i, a in enumerate(low):
-        if a in ("--mode=live", "--live") or (a == "--mode" and i + 1 < len(low) and low[i + 1] == "live"):
+        name, eq, value = a.partition("=")
+        is_mode = len(name) >= 4 and "--mode".startswith(name)          # argparse also accepts --mo, --mod
+        if a == "--live" or (is_mode and (value == "live" or (not eq and i + 1 < len(low) and low[i + 1] == "live"))) \
+                or re.search(r"--mod?e?[=\s]+[\"']?live\b", a) or "live_confirm" in a:
             return ("real-money mode is never started by the scheduler; the owner starts the live bot by hand "
                     "(tick also forces LIVE_CONFIRM=NO for every job)")
     if os.path.basename(argv[0]) in ("sudo", "su", "doas"):
@@ -606,6 +618,24 @@ def _override_breaks(rec):
     return bool(errs)
 
 
+def git_tracked(deploy_dir, names=SERVER_ONLY_FILES):
+    """Which of the server-only files of deploy/ are tracked by git (they must never be). One short git call;
+    when git cannot be asked (not installed, not a checkout) nothing can have come from a commit: empty set."""
+    present = [n for n in names if os.path.lexists(os.path.join(deploy_dir, n))]
+    if not present:
+        return set()
+    try:
+        env = dict((k, v) for k, v in os.environ.items() if not k.startswith("GIT_"))
+        env.update({"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"})
+        p = subprocess.run(["git", "ls-files", "-z", "--"] + present, cwd=deploy_dir, env=env, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    if p.returncode != 0:
+        return set()
+    return set(os.path.basename(x) for x in p.stdout.decode("utf-8", "replace").split("\0") if x)
+
+
 def parse_env_text(text, source, reject_secrets=True):
     """KEY=VALUE lines -> (dict, problems). Values are never echoed in problems."""
     env, problems = {}, []
@@ -682,8 +712,14 @@ class Ctx(object):
     # -- settings
     def load_env_files(self):
         self.env, self.env_problems, self.allow_root = {}, [], False
+        self.tracked_server_files = git_tracked(self.deploy)
         for fname, is_server in (("config.env", False), ("server.env", True)):
             path = os.path.join(self.deploy, fname)
+            if is_server and fname in self.tracked_server_files:
+                self.env_problems.append(("deploy/" + fname, 0, "this file is TRACKED BY GIT and is ignored: server "
+                                          "settings (ALLOW_ROOT, AUTO_PULL, CLAUDE_BIN ...) must never come from a commit. "
+                                          "Tell the owner; remove it from git (git rm --cached) and write it by hand"))
+                continue
             try:
                 with io.open(path, "r", encoding="utf-8", errors="replace") as f:
                     text = f.read()
@@ -691,6 +727,12 @@ class Ctx(object):
                 continue
             env, problems = parse_env_text(text, "deploy/" + fname)
             self.env_problems.extend(problems)
+            if not is_server:
+                for k in sorted(env):
+                    if SERVER_SIDE_NAME_RE.match(k):
+                        env.pop(k)
+                        self.env_problems.append(("deploy/" + fname, 0, "%s is a server-side setting and is ignored "
+                                                  "here (this file comes from git); set it in deploy/server.env" % k))
             if "ALLOW_ROOT" in env:
                 if is_server:
                     self.allow_root = env["ALLOW_ROOT"].strip() == "1"
@@ -762,7 +804,8 @@ class Ctx(object):
             sys.stdout.flush()
         try:
             os.makedirs(self.logs_dir, exist_ok=True)
-            fd = os.open(os.path.join(self.logs_dir, "tick.log"), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            fd = os.open(os.path.join(self.logs_dir, "tick.log"),
+                         os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
             try:
                 os.write(fd, (line + "\n").encode("utf-8", "replace"))
             finally:
@@ -831,14 +874,19 @@ class Ctx(object):
             cfg.errors.append(("deploy/jobs.conf", 0, "cannot read the file: %s" % e.strerror))
             base = None
         local = None
-        try:
-            with io.open(os.path.join(self.deploy, "jobs.local.conf"), "r", encoding="utf-8",
-                         errors="replace") as f:
-                local = f.read()
-        except OSError:
-            pass
+        local_tracked = "jobs.local.conf" in getattr(self, "tracked_server_files", ())
+        if not local_tracked:
+            try:
+                with io.open(os.path.join(self.deploy, "jobs.local.conf"), "r", encoding="utf-8",
+                             errors="replace") as f:
+                    local = f.read()
+            except OSError:
+                pass
         if base is not None:
             cfg = build_config(base, local)
+        if local_tracked:
+            cfg.warnings.append(("deploy/jobs.local.conf", 0, "this file is TRACKED BY GIT and is ignored: server-side "
+                                 "job lines must never come from a commit (git rm --cached, then write it by hand)"))
         good_path = os.path.join(self.tick_dir, "_last_good.json")
         if not cfg.errors:
             if remember:
@@ -855,10 +903,17 @@ class Ctx(object):
         cfg.jobs = []
         if isinstance(good, dict) and isinstance(good.get("jobs"), list):
             try:
-                cfg.jobs = [Job(**d) for d in good["jobs"]]
+                jobs = [Job(**d) for d in good["jobs"]]
+                # the saved copy is a file in live/state: give it the same checks as a line of jobs.conf
+                for j in jobs:
+                    if not (isinstance(j.name, str) and NAME_RE.match(j.name) and j.kind in KINDS
+                            and isinstance(j.argv, list) and j.argv and all(isinstance(a, str) for a in j.argv)
+                            and _command_problem(j.argv) is None):
+                        raise TypeError("bad saved job")
+                cfg.jobs = jobs
                 cfg.using_last_good = True
                 cfg.last_good_epoch = good.get("saved_epoch")
-            except TypeError:
+            except (TypeError, AttributeError):
                 cfg.jobs = []
         return cfg
 
@@ -924,7 +979,9 @@ class Ctx(object):
         if self.skew:
             cmd += ["--skew", repr(self.skew)]
         os.makedirs(self.logs_dir, exist_ok=True)
-        with open(os.path.join(self.logs_dir, "tick.log"), "ab") as out:
+        fd = os.open(os.path.join(self.logs_dir, "tick.log"),
+                     os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "ab") as out:
             p = subprocess.Popen(cmd, cwd=self.root, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
                                  start_new_session=True, close_fds=True)
         p.job_name = job.name
@@ -1016,8 +1073,9 @@ def _run_locked(ctx, job, slot, foreground, stop, lock_fd):
     env = ctx.job_env(job)
     t0_wall, t0 = ctx.now(), time.monotonic()
     rc, reason, proc = None, None, None
-    try:
-        logf = open(log_path, "ab", buffering=0)
+    try:                                  # never through a symbolic link: a link in live/state/logs is not a log
+        logf = os.fdopen(os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                                 0o600), "ab", buffering=0)
     except OSError as e:                  # running without a log is better than not running
         ctx.log("error: cannot open %s (%s); the output of %s is discarded" % (log_path, e.strerror, name))
         logf = open(os.devnull, "ab", buffering=0)

@@ -143,7 +143,7 @@ def _stats(v):
 
 
 def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk=0.25, max_open_risk=3.0, dd_halt=15.0,
-                    symbols=None, log_path=None, bot_dir=None, sim=None, hedged=False):
+                    symbols=None, log_path=None, bot_dir=None, sim=None, hedged=False, bots=None):
     state = json.load(open(state_path)) if state_path and os.path.exists(state_path) else {"positions": {}, "last_bar": {}}
     actual = _actual_tsmom(_rows(trades_path), state)
     notes = []
@@ -170,7 +170,8 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
     lb = [int(v) for v in (state.get("last_bar") or {}).values()]
     end = max(lb) + R.DAY if lb else None
     res = R.replay_tsmom(R.iso(s0, "%Y-%m-%d"), end=R.iso(end, "%Y-%m-%d") if end else None, symbols=symbols, equity=equity,
-                         risk=risk, max_open_risk=max_open_risk, dd_halt=dd_halt, mode=mode, hedged=hedged, bot_dir=bot_dir, sim=sim)
+                         risk=risk, max_open_risk=max_open_risk, dd_halt=dd_halt, mode=mode, hedged=hedged, bot_dir=bot_dir, sim=sim,
+                         bots=bots)
     rj = res["journal"]
     replay = rj.to_dict("records")
     for r in replay:
@@ -233,7 +234,7 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
                      f"replay sum {sum(replay[j]['R_bot'] for i, j in pairs if np.isfinite(replay[j]['R_bot']) and actual[i]['status'] == 'closed'):+.2f}, "
                      f"mean diff per trade {np.mean(dR):+.3f} R, worst {min(dR):+.2f} R")
     fees_a = sum((a["entry"] + (a["exit"] if np.isfinite(a["exit"]) else 0.0)) * a["qty"] * TAKER for a in actual if np.isfinite(a["entry"]) and np.isfinite(a["qty"]))
-    fees_r = float(rj["fees"].sum()) if "fees" in rj else float("nan")
+    fees_r = float(rj.loc[rj["status"] == "closed", "fees"].sum() + (rj.loc[rj["status"] == "open", "entry"] * rj.loc[rj["status"] == "open", "qty"]).sum() * TAKER)
     lines.append(f"fees at taker 0.05% [estimate from journal prices]: journal {fees_a:.2f} USDT, replay {fees_r:.2f} USDT")
     w_state = _f(state.get("equity") if mode == "live" else state.get("paper_cash"))
     w_rep = float(res["curve"]["wallet"].iloc[-1]) if len(res["curve"]) else float("nan")
@@ -271,7 +272,7 @@ def reconcile_tsmom(trades_path, state_path, mode, start=None, equity=None, risk
 # ----------------------------------------------------------------------------- crowd
 
 def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25, symbols=None, log_path=None, bot_dir=None,
-                    sim=None, ratio_series=None):
+                    sim=None, ratio_series=None, bots=None):
     state = json.load(open(state_path)) if state_path and os.path.exists(state_path) else {"positions": {}, "last_bar": {}}
     rows = _rows(trades_path)
     actual = []
@@ -301,7 +302,7 @@ def reconcile_crowd(trades_path, state_path, start=None, equity=None, risk=0.25,
     lb = [int(v) for v in (state.get("last_bar") or {}).values()]
     end = R.iso(max(lb) + R.H4) if lb else None
     res = R.replay_crowd(R.iso(s0), end=end, symbols=tuple(symbols), equity=equity, risk=risk, bot_dir=bot_dir, sim=sim,
-                         ratio_series=ratio_series)
+                         ratio_series=ratio_series, bots=bots)
     replay = res["journal"].to_dict("records")
     for r in replay:
         r["signal_bar"] = ""

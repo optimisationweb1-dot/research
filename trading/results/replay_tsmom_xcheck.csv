@@ -1,0 +1,103 @@
+scenario,symbol,side,entry_time,status,entry_replay,entry_engine,exit_replay,exit_engine,reason_replay,reason_engine,R_replay,R_engine
+btc_eth,ETH,long,2026-10-01 00:07,matched,2685.2069,2685.2069,2522.1255,2522.126,stop(exchange),stop,-1.0191,-1.0191
+btc_eth,ETH,long,2026-10-09 00:07,matched,2474.3848,2474.3848,2319.2761,2319.2773,stop(exchange),stop,-1.0185,-1.0185
+btc_eth,ETH,long,2026-10-16 00:07,matched,2441.3382,2441.3382,2293.8811,2293.8793,stop(exchange),stop,-1.0192,-1.0192
+btc_eth,BTC,long,2026-10-01 00:07,matched,83595.616,83595.616,78785.14,78785.147,stop(exchange),stop,-1.0202,-1.0202
+btc_eth,ETH,long,2026-10-25 00:07,matched,2358.0315,2358.0315,2249.2901,2249.2903,stop(exchange),stop,-1.0254,-1.0254
+btc_eth,ETH,long,2026-10-30 00:07,matched,2252.8505,2252.8505,2242.9513,2242.9513,z_flip,exit_signal,-0.1061,-0.1061
+btc_eth,BTC,long,2026-10-30 00:07,matched,77978.793,77978.793,78293.938,78293.938,z_flip,exit_signal,0.0762,0.0762
+btc_eth,ETH,short,2026-11-02 00:07,matched,2273.6552,2273.6552,2389.7579,2389.7589,stop(exchange),stop,-1.0243,-1.0243
+btc_eth,ETH,short,2026-11-07 00:07,matched,2237.1125,2237.1125,1328.91,1328.91,OPEN (marked to market),end,5.972,5.972
+btc_eth,BTC,short,2026-11-13 00:07,matched,71414.814,71414.814,43061.1,43061.1,OPEN (marked to market),end,7.9089,7.9089
+all20,BNB,long,2026-10-01 00:07,matched,769.26382,769.26382,722.98537,722.98592,stop(exchange),stop,-1.0193,-1.0193
+all20,DOGE,long,2026-10-01 00:07,matched,0.0945189,0.0945189,0.084193158,0.084192627,stop(exchange),stop,-1.0103,-1.0103
+all20,DOT,long,2026-10-01 00:07,matched,1.2228445,1.2228445,1.0415916,1.0415633,stop(exchange),stop,-1.0074,-1.0074
+all20,ETH,long,2026-10-01 00:07,matched,2685.2069,2685.2069,2522.1255,2522.126,stop(exchange),stop,-1.0191,-1.0191
+all20,LINK,long,2026-10-01 00:07,matched,14.362872,14.362872,12.685462,12.685657,stop(exchange),stop,-1.0096,-1.0096
+all20,SOL,long,2026-10-01 00:07,matched,118.06761,118.06761,107.63547,107.63503,stop(exchange),stop,-1.0129,-1.0129
+all20,XRP,long,2026-10-01 00:07,matched,1.4895979,1.4895979,1.3381323,1.338168,stop(exchange),stop,-1.0111,-1.0111
+all20,LTC,long,2026-10-01 00:07,matched,67.21344,67.21344,60.277942,60.275672,stop(exchange),stop,-1.0109,-1.0109
+all20,ADA,long,2026-10-01 00:07,matched,0.2465493,0.2465493,0.22015596,0.22020232,stop(exchange),stop,-1.0105,-1.0105
+all20,BCH,long,2026-10-01 00:07,matched,306.14122,306.14122,257.06858,257.06494,stop(exchange),stop,-1.0068,-1.0068
+all20,ETH,long,2026-10-09 00:07,matched,2474.3848,2474.3848,2319.2761,2319.2773,stop(exchange),stop,-1.0185,-1.0185
+all20,AVAX,long,2026-10-01 00:07,matched,10.934186,10.934186,9.3301336,9.3297666,stop(exchange),stop,-1.0075,-1.0075
+all20,LINK,long,2026-10-09 00:07,matched,12.70154,12.70154,11.305738,11.305473,stop(exchange),stop,-1.0102,-1.0102
+all20,SOL,long,2026-10-09 00:07,matched,109.61192,109.61192,99.718052,99.718065,stop(exchange),stop,-1.0126,-1.0126
+all20,ETH,long,2026-10-16 00:07,matched,2441.3382,2441.3382,2293.8811,2293.8793,stop(exchange),stop,-1.0192,-1.0192
+all20,ARB,long,2026-10-01 00:07,matched,0.20284056,0.20284056,0.15234952,0.15235016,stop(exchange),stop,-1.0041,-1.0041
+all20,BTC,long,2026-10-01 00:07,matched,83595.616,83595.616,78785.14,78785.147,stop(exchange),stop,-1.0202,-1.0202
+all20,BNB,long,2026-10-09 00:07,matched,735.70711,735.70711,697.31051,697.3119,stop(exchange),stop,-1.0224,-1.0224
+all20,DOT,long,2026-10-09 00:07,matched,1.0893178,1.0893178,0.95220952,0.95216814,stop(exchange),stop,-1.0088,-1.0088
+all20,XRP,long,2026-10-09 00:07,matched,1.3795759,1.3795759,1.244751,1.2447706,stop(exchange),stop,-1.0116,-1.0116
+all20,ETH,long,2026-10-25 00:07,matched,2358.0315,2358.0315,2249.2901,2249.2903,stop(exchange),stop,-1.0254,-1.0254
+all20,SOL,long,2026-10-25 00:07,matched,102.35447,102.35447,96.677661,96.677484,stop(exchange),stop,-1.021,-1.021
+all20,ETH,long,2026-10-30 00:07,matched,2252.8505,2252.8505,2242.9513,2242.9513,z_flip,exit_signal,-0.1061,-0.1061
+all20,XRP,long,2026-10-30 00:07,matched,1.2369473,1.2369473,1.2508498,1.2508498,z_flip,exit_signal,0.1667,0.1668
+all20,BCH,long,2026-10-16 00:07,matched,278.13562,278.13562,284.38311,284.38311,z_flip,exit_signal,0.1338,0.1337
+all20,BTC,long,2026-10-30 00:07,matched,77978.793,77978.793,78293.938,78293.938,z_flip,exit_signal,0.0762,0.0762
+all20,ETC,long,2026-10-30 00:07,matched,7.0924182,7.0924182,7.1425712,7.1425712,z_flip,exit_signal,0.0907,0.0908
+all20,SOL,long,2026-10-30 00:07,matched,95.626121,95.626121,91.913614,91.913614,z_flip,exit_signal,-0.6842,-0.6842
+all20,BNB,long,2026-10-30 00:07,matched,697.73952,697.73952,698.05036,698.05036,z_flip,exit_signal,-0.0097,-0.0097
+all20,ETH,short,2026-11-02 00:07,matched,2273.6552,2273.6552,2389.7579,2389.7589,stop(exchange),stop,-1.0243,-1.0243
+all20,XRP,short,2026-11-02 00:07,matched,1.2500499,1.2500499,1.3279655,1.3279705,stop(exchange),stop,-1.02,-1.02
+all20,LTC,long,2026-10-30 00:07,matched,54.930984,54.930984,51.029792,51.026248,stop(exchange),stop,-1.0162,-1.0162
+all20,DOT,long,2026-10-30 00:07,matched,0.90888174,0.90888174,0.83923212,0.83923212,z_flip,exit_signal,-0.7075,-0.7076
+all20,ARB,long,2026-10-30 00:07,matched,0.15422084,0.15422084,0.13437312,0.13437288,stop(exchange),stop,-1.0086,-1.0086
+all20,NEAR,long,2026-11-09 00:07,matched,3.5847168,3.5847168,2.9864026,2.9859507,stop(exchange),stop,-1.0065,-1.0065
+all20,XRP,short,2026-11-05 00:07,matched,1.304639,1.304639,0.7376,0.7376,OPEN (marked to market),end,6.8558,6.8525
+all20,ETH,short,2026-11-07 00:07,matched,2237.1125,2237.1125,1328.91,1328.91,OPEN (marked to market),end,5.972,5.972
+all20,SOL,short,2026-11-07 00:07,matched,90.072982,90.072982,56.585,56.585,OPEN (marked to market),end,5.5952,5.5949
+all20,BTC,short,2026-11-13 00:07,matched,71414.814,71414.814,43061.1,43061.1,OPEN (marked to market),end,7.9089,7.9089
+all20,APT,short,2026-11-15 00:07,matched,0.44881022,0.44881022,0.3247,0.3247,OPEN (marked to market),end,2.0353,2.034
+all20,ATOM,short,2026-11-15 00:07,matched,1.2587482,1.2587482,0.991,0.991,OPEN (marked to market),end,2.1458,2.145
+all20,BNB,short,2026-11-15 00:07,matched,581.41369,581.41369,424.94,424.94,OPEN (marked to market),end,3.811,3.8112
+all20,LINK,short,2026-11-15 00:07,matched,8.8752246,8.8752246,7.273,7.273,OPEN (marked to market),end,1.7856,1.7855
+all20,LTC,short,2026-11-15 00:07,matched,44.451108,44.451108,32.24,32.24,OPEN (marked to market),end,3.0826,3.082
+all20,APT,long,2026-10-16 00:07,replay only (late entry after the cap freed up),0.83456688,,0.69206156,,stop(exchange),,-1.0063,
+all20,ATOM,long,2026-10-09 00:07,replay only (late entry after the cap freed up),1.760352,,1.5716856,,stop(exchange),,-1.0105,
+all20,LTC,long,2026-10-16 00:07,replay only (late entry after the cap freed up),61.032204,,54.569084,,stop(exchange),,-1.0107,
+all20,DOGE,long,2026-10-25 00:07,replay only (late entry after the cap freed up),0.077655528,,0.072725452,,stop(exchange),,-1.0183,
+all20,AVAX,long,2026-10-26 00:07,replay only (late entry after the cap freed up),8.9247846,,8.073385,,stop(exchange),,-1.0119,
+all20,FIL,long,2026-10-31 00:07,replay only (late entry after the cap freed up),0.86957388,,0.74675062,,stop(exchange),,-1.0078,
+all20,NEAR,long,2026-10-31 00:07,replay only (late entry after the cap freed up),4.2918582,,3.4613076,,stop(exchange),,-1.0055,
+all20,UNI,long,2026-11-01 00:07,replay only (late entry after the cap freed up),7.0794156,,6.1317734,,stop(exchange),,-1.0083,
+all20,AVAX,long,2026-10-31 00:07,replay only (late entry after the cap freed up),8.5397076,,7.7424512,,stop(exchange),,-1.0122,
+all20,ETC,short,2026-11-02 00:07,replay only (late entry after the cap freed up),7.1425712,,4.311,,OPEN (marked to market),,5.7975,
+all20,DOGE,short,2026-11-03 00:07,replay only (late entry after the cap freed up),0.074175162,,0.04453,,OPEN (marked to market),,6.0567,
+all20,ADA,short,2026-11-04 00:07,replay only (late entry after the cap freed up),0.189962,,0.122,,OPEN (marked to market),,3.9565,
+all20,DOGE,long,2026-10-10 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.085337064,,0.076339573,,stop,,-1.0107
+all20,DOGE,long,2026-10-21 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.081846366,,0.073601076,,stop,,-1.0112
+all20,DOGE,short,2026-11-02 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.075474902,,0.04453,,end,,6.2218
+all20,ADA,long,2026-10-22 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.225045,,0.20308059,,stop,,-1.0116
+all20,ADA,long,2026-10-27 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.20664132,,0.1880937,,stop,,-1.0127
+all20,ADA,short,2026-11-02 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.19286142,,0.122,,end,,3.7995
+all20,AVAX,long,2026-10-19 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,9.7739544,,8.2456186,,stop,,-1.007
+all20,AVAX,long,2026-10-30 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,8.2756548,,7.5080507,,stop,,-1.0123
+all20,AVAX,short,2026-11-30 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,6.3847228,,5.351,,end,,1.4888
+all20,LINK,long,2026-10-25 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,11.619323,,10.580561,,stop,,-1.0127
+all20,LTC,long,2026-10-14 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,61.152228,,54.668825,,stop,,-1.0106
+all20,APT,long,2026-10-04 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.80306058,,0.68075024,,stop,,-1.0072
+all20,APT,long,2026-10-28 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.69603918,,0.6053546,,stop,,-1.0085
+all20,ARB,short,2026-11-17 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.13122375,,0.10132,,end,,1.8081
+all20,ATOM,long,2026-10-05 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,1.75035,,1.5331662,,stop,,-1.009
+all20,BCH,short,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,201.05978,,218.61481,,stop,,-1.0145
+all20,BCH,short,2026-11-30 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,210.31793,,157.84,,end,,3.086
+all20,DOT,short,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.7058588,,0.5091,,end,,2.6515
+all20,ETC,long,2026-10-01 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,8.8897776,,7.8940121,,stop,,-1.01
+all20,ETC,long,2026-10-09 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,8.0456088,,7.1892893,,stop,,-1.0106
+all20,ETC,short,2026-11-03 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,6.953609,,7.4332283,,stop,,-1.0182
+all20,ETC,short,2026-11-08 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,6.908618,,4.311,,end,,5.076
+all20,FIL,long,2026-10-01 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,1.0429085,,0.8644711,,stop,,-1.0063
+all20,FIL,long,2026-10-30 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.82596516,,0.74375122,,exit_signal,,-0.7277
+all20,FIL,short,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.6168766,,0.3957,,end,,3.1137
+all20,NEAR,long,2026-10-01 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,5.3420682,,4.3312062,,stop,,-1.0056
+all20,NEAR,long,2026-10-09 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,4.4628924,,3.4909968,,stop,,-1.0048
+all20,NEAR,long,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,3.0276054,,2.6038234,,stop,,-1.0079
+all20,NEAR,long,2026-11-27 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,3.0486096,,2.9664066,,exit_signal,,-0.1847
+all20,NEAR,short,2026-11-30 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,2.9614076,,3.3465986,,stop,,-1.0099
+all20,NEAR,short,2026-12-02 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,3.144371,,2.817,,end,,0.7798
+all20,OP,long,2026-10-01 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.1295459,,0.10826674,,stop,,-1.0066
+all20,OP,short,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,0.079744048,,0.06169,,end,,1.5235
+all20,UNI,long,2026-10-01 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,8.876775,,7.2750096,,stop,,-1.006
+all20,UNI,long,2026-10-09 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,7.1134224,,5.8826935,,stop,,-1.0062
+all20,UNI,short,2026-11-15 00:00,"engine only (bot skipped: risk cap, or it entered on another day)",,4.879024,,3.749,,end,,1.6045

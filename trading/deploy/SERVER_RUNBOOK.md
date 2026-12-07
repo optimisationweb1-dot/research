@@ -56,7 +56,8 @@ B. You ARE root. The scheduler refuses to start jobs as root. Ask the owner (wor
      The old bot's key files are listed in the WORKBENCH's `deploy/secret_files.local` (root can read
      them). In the KIT's `deploy/secret_files.local` list only files that `trader` can read (normally
      none: `live/.env` is read automatically). A listed file that the syncing user cannot read stops every
-     sync with exit 4.
+     sync with exit 4. Never change the permissions of the old bot's files and never copy them anywhere
+     to make the scan work.
      Before the kit is installed you may sync from the workbench (phases 0 and 1). Once the kit's
      scheduler runs, NEVER run a plain `sync_reports.py` in the workbench: it replaces the kit's status,
      journals and logs on the branch with the workbench's empty ones until the kit's next hourly sync
@@ -66,7 +67,7 @@ B. You ARE root. The scheduler refuses to start jobs as root. Ask the owner (wor
      # in the workbench (root): scan with the exact values of the old bot's keys
      cd ~/research-trading/trading && python3 deploy/sync_reports.py --scan-only live/state/outbox
      # exit 0: hand the files to the kit user (root reads, trader writes), then sync from the kit
-     tar -C live/state/outbox -cf - . | su - trader -c 'tar -C ~/research-trading/trading/live/state/outbox -xf -'
+     tar -C live/state/outbox -cf - . | su - trader -c 'mkdir -p ~/research-trading/trading/live/state/outbox && tar -C ~/research-trading/trading/live/state/outbox -xf -'
      su - trader -c 'cd ~/research-trading/trading && python3 deploy/sync_reports.py'
      # kit sync exit 0: move the workbench copies away so that they are not handed over twice
      mkdir -p live/state/outbox_sent/handed-over && mv live/state/outbox/* live/state/outbox_sent/handed-over/
@@ -217,6 +218,9 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
    - `crowd_paper.log` with `data error: HTTP Error 451` for every coin means Binance blocks this
      server's location; the job still exits 0 and the crowd bot never trades. Report it.
    - `gex.log` with `ibit HTTP Error 403` means the CBOE source refuses this server; Deribit still works.
+   - `tsmom_paper.log` with `data error` for some coins (seen once: BingX answered "retry later" when the
+     job was started twice within minutes): the job exits 0 and those coins get no decision for that
+     day. Report which coins and how often.
    - `live.status` shows liquidation rows per exchange (`{'binance': .., 'bybit': .., 'okx': ..}`): all
      three should appear within minutes. Its line "heartbeat-файла нет (логгер v1)" is normal during the
      first five minutes.
@@ -257,8 +261,10 @@ Follow `deploy/ZHAO_AUDIT.md` (private working copies go to `live/state/zhao_raw
 - More than a day without a new commit on `server-sync` means the sync is blocked: read
   `live/state/logs/sync_reports.log`. `sync_reports` with exit 3 in `tick.py --list` is a secret
   finding; it blocks ALL pushes until it is fixed (that is deliberate):
-  1. The log names the file and the line, never the value. Your own outbox file: remove the secret from
-     it and sync again.
+  1. The log names the outgoing file and the line, never the value. `logs/NAME.log.tail.txt:34` means
+     line 34 of the staged copy `live/state/_sync/staging/logs/NAME.log.tail.txt`, which is the tail of
+     `live/state/logs/NAME.log` (or `live/state/NAME.log`). Your own outbox file: remove the secret
+     from it and sync again.
   2. A job log or a state file: a real key has been written where it should not be. Tell the owner
      first; he revokes that key or token at its source (`deploy/SECRETS_POLICY.md`, section 3) and puts
      the new one into `live/.env` himself.

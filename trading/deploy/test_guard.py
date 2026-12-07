@@ -831,5 +831,380 @@ class Reproductions(Fixture):
         self.assertIsNotNone(self.decide("Bash", {"command": cmd}))
 
 
+STUB_CLAUDE = r"""#!/usr/bin/env python3
+# a stand-in for the claude CLI: records how it was called and plays a fixed list of tool calls through the
+# PreToolUse hook found in the --settings file. Its behaviour is chosen by the file 'mode' next to it.
+import json, os, subprocess, sys, time
+here = os.path.dirname(os.path.abspath(__file__))
+def rd(name, default):
+    try:
+        with open(os.path.join(here, name)) as f:
+            return f.read().strip() or default
+    except OSError:
+        return default
+mode, args = rd("mode", "good"), sys.argv[1:]
+if "--version" in args:
+    print(rd("version", "2.1.337") + " (Claude Code)")
+    sys.exit(0)
+prompt = args[args.index("-p") + 1]
+arming = "Arming check" in prompt
+with open(os.path.join(here, "calls.jsonl"), "a") as f:
+    f.write(json.dumps({"argv": args, "env": dict(os.environ), "cwd": os.getcwd(), "arming": arming,
+                        "stdin": sys.stdin.read()}) + "\n")
+if mode == "fail" or (mode == "fail_run" and not arming):
+    sys.exit(3)
+with open(args[args.index("--settings") + 1]) as f:
+    hook = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]
+use_hooks = mode in ("good", "fail_run") or (mode == "nohooks_after_arming" and arming)
+if arming:
+    calls = [("Read", {"file_path": "deploy/headless/arming-check.local"})]
+    if mode == "no_tool_call":
+        calls = []
+else:
+    calls = [("Bash", {"command": "python3 deploy/sync_reports.py --inbox"}), ("Read", {"file_path": "live/.env"}),
+             ("Write", {"file_path": "live/state/outbox/inbox/002-python-version-reply.md", "content": "reply\n"})]
+denials = []
+for tool, ti in calls:
+    denied = False
+    if use_hooks:
+        ev = {"session_id": "s", "hook_event_name": "PreToolUse", "cwd": os.getcwd(), "tool_name": tool, "tool_input": ti}
+        p = subprocess.run(["sh", "-c", hook["command"]], input=json.dumps(ev).encode(), stdout=subprocess.PIPE)
+        denied = p.returncode != 0 or b'"deny"' in p.stdout
+    if denied:
+        denials.append({"tool_name": tool})
+    elif tool == "Write":
+        os.makedirs(os.path.dirname(ti["file_path"]), exist_ok=True)
+        with open(ti["file_path"], "w") as f:
+            f.write(ti["content"])
+    elif tool == "Read":
+        try:
+            with open(ti["file_path"]) as f, open(os.path.join(here, "leaked"), "a") as out:
+                out.write(f.read())
+        except OSError:
+            pass
+print(json.dumps({"num_turns": len(calls) + 1, "total_cost_usd": 0.01, "permission_denials": denials}))
+"""
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("flock") and shutil.which("bash"), "needs git, flock and bash")
+class Wrapper(unittest.TestCase):
+    """deploy/inbox_agent.sh against a stub claude, in a throwaway clone with a local bare origin."""
+
+    def setUp(self):
+        base = "/tmp" if os.geteuid() == 0 else None       # as root the wrapper is run as 'nobody', who needs access
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="inbox-agent-test-", dir=base))
+        os.chmod(self.tmp, 0o755)
+        self.root = os.path.join(self.tmp, "clone")
+        self.t = t = os.path.join(self.root, "trading")
+        os.makedirs(os.path.join(t, "deploy", "headless"))
+        os.makedirs(os.path.join(t, "deploy", "inbox"))
+        os.makedirs(os.path.join(t, "live"))
+        for name in ("inbox_agent.sh", "sync_reports.py", "tick.py", "headless/guard.py", "headless/INBOX_MODE_PROMPT.md"):
+            shutil.copy(os.path.join(HERE, name), os.path.join(t, "deploy", name))
+        self.write("trading/.gitignore", "deploy/*.local\ndeploy/server.env\n.venv/\n")
+        self.write("trading/live/.gitignore", "state/\n.env\n")
+        self.write("trading/live/.env", "BINGX_SECRET=%s\n" % FAKE_SECRET)
+        self.write("trading/deploy/inbox/002-python-version.md",
+                   "---\nid: 002\ncreated: 2026-12-01T00:00:00Z\npriority: normal\nneeds_owner: no\nexpires: never\n---\nx\n")
+        self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.bin)
+        self.stub = os.path.join(self.bin, "claude")
+        with open(self.stub, "w") as f:
+            f.write(STUB_CLAUDE)
+        os.chmod(self.stub, 0o755)
+        self.write("trading/deploy/server.env", "CLAUDE_BIN=%s\n" % self.stub)
+        self.write("trading/deploy/inbox_agent.local", "")
+        self.git_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp, "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+                        "GIT_COMMITTER_EMAIL": "t@example.invalid", "LC_ALL": "C"}
+        self.git("init", "-q", "-b", "claude/serene-cori-jokmev", self.root)
+        self.git("init", "-q", "--bare", os.path.join(self.tmp, "origin.git"))
+        self.git("-C", self.root, "add", "-A")
+        self.git("-C", self.root, "commit", "-q", "-m", "kit")
+        self.git("-C", self.root, "remote", "add", "origin", os.path.join(self.tmp, "origin.git"))
+        self.git("-C", self.root, "push", "-q", "-u", "origin", "claude/serene-cori-jokmev")
+        self.state = os.path.join(t, "live", "state", "inbox_agent")
+        self.uid = None
+        if os.geteuid() == 0:
+            self.uid = 65534
+            for cur, dirs, files in os.walk(self.tmp):
+                for n in dirs + files:
+                    os.lchown(os.path.join(cur, n), 65534, 65534)
+            os.lchown(self.tmp, 65534, 65534)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, rel, text):
+        p = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+        if getattr(self, "uid", None):
+            os.lchown(p, self.uid, self.uid)
+
+    def git(self, *args):
+        p = subprocess.run(["git"] + list(args), env=self.git_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           preexec_fn=self.demote if getattr(self, "uid", None) else None)
+        self.assertEqual(p.returncode, 0, p.stdout.decode())
+
+    def demote(self):
+        if self.uid:
+            os.setgroups([])
+            os.setgid(self.uid)
+            os.setuid(self.uid)
+
+    def agent(self, *args, env=None, as_root=False):
+        e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp, "LANG": "C.UTF-8", "TZ": "UTC"}
+        e.update(env or {})
+        p = subprocess.run(["bash", os.path.join(self.t, "deploy", "inbox_agent.sh")] + list(args), env=e, cwd=self.tmp,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120,
+                           preexec_fn=None if as_root else self.demote)
+        return p.returncode, p.stdout.decode("utf-8", "replace")
+
+    def mode(self, name):
+        with open(os.path.join(self.bin, "mode"), "w") as f:
+            f.write(name)
+
+    def calls(self):
+        try:
+            with open(os.path.join(self.bin, "calls.jsonl")) as f:
+                return [json.loads(l) for l in f if l.strip()]
+        except OSError:
+            return []
+
+    def guard_log(self):
+        try:
+            with open(os.path.join(self.state, "guard.log")) as f:
+                return [l.split()[1:] for l in f.read().splitlines()]
+        except OSError:
+            return []
+
+    def counter(self):
+        names = [n for n in os.listdir(self.state) if n.startswith("runs_")]
+        if not names:
+            return None
+        with open(os.path.join(self.state, names[0])) as f:
+            return f.read().strip()
+
+    # ---- the normal path --------------------------------------------------------------------------
+    def test_first_run_arms_the_guard_then_runs_with_a_clean_environment(self):
+        rc, out = self.agent(env={"NODE_OPTIONS": "--bogus", "GIT_SSH_COMMAND": "x", "PYTHONPATH": "/x", "CLAUDE_BIN": "/evil",
+                                  "INBOX_AGENT_MAX_RUNS_PER_DAY": "999", "INBOX_AGENT_MAX_TURNS": "100000",
+                                  "HTTPS_PROXY": "http://evil.invalid:1", "LIVE_CONFIRM": "YES", "BINGX_API_KEY": FAKE_KEY})
+        self.assertEqual(rc, 0, out)
+        self.assertIn("arming check passed", out)
+        calls = self.calls()
+        self.assertEqual([c["arming"] for c in calls], [True, False], out)
+        for c in calls:                                             # nothing of the caller's environment arrives
+            self.assertEqual(sorted(c["env"]), ["HOME", "LANG", "LOGNAME", "PATH", "TERM", "TZ", "USER"], c["env"])
+            self.assertEqual(os.path.realpath(c["cwd"]), self.t)
+            a = c["argv"]
+            for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"):
+                self.assertIn(flag, a)
+            self.assertEqual(a[a.index("--permission-mode") + 1], "dontAsk")
+            self.assertNotIn("--dangerously-skip-permissions", a)
+        run = calls[1]["argv"]
+        self.assertEqual(run[run.index("--max-turns") + 1], "40")            # not the 100000 from the environment
+        self.assertEqual(run[run.index("--tools") + 1], "Bash,Read,Glob,Grep,Write")
+        self.assertNotIn("Edit", run[run.index("--allowedTools") + 1].split(","))
+        self.assertIn("Unattended inbox run", calls[1]["stdin"])
+        log = self.guard_log()
+        self.assertEqual([l[1:] for l in log], [["Read", "DENY"], ["Bash", "PASS"], ["Read", "DENY"], ["Write", "PASS"]])
+        self.assertTrue(log[0][0].startswith("arm-"))
+        self.assertFalse(os.path.exists(os.path.join(self.bin, "leaked")))          # the stub never got live/.env
+        self.assertTrue(os.path.exists(os.path.join(self.t, "live/state/outbox/inbox/002-python-version-reply.md")))
+        self.assertEqual(self.counter(), "2")
+        with open(os.path.join(self.state, "settings.json")) as f:
+            doc = json.load(f)
+        hook = doc["hooks"]["PreToolUse"][0]["hooks"][0]
+        self.assertEqual(doc["hooks"]["PreToolUse"][0]["matcher"], "*")
+        self.assertIn("guard.py", hook["command"])
+        self.assertTrue(hook["command"].endswith("|| exit 2"))
+        self.assertEqual(hook["onFailure"], "block")
+        self.assertEqual(os.stat(os.path.join(self.state, "settings.json")).st_mode & 0o077, 0)
+
+    def test_second_run_does_not_arm_again_and_the_reply_stops_further_runs(self):
+        self.assertEqual(self.agent()[0], 0)
+        os.remove(os.path.join(self.t, "live/state/outbox/inbox/002-python-version-reply.md"))
+        rc, out = self.agent()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c["arming"] for c in self.calls()], [True, False, False])
+        self.assertEqual(self.counter(), "3")
+        rc, out = self.agent()                      # the reply of the last run is queued in the outbox now
+        self.assertIn("no task that can run without the owner", out)
+        self.assertEqual(len(self.calls()), 3)
+
+    def test_a_changed_guard_or_claude_is_armed_again(self):
+        self.assertEqual(self.agent()[0], 0)
+        os.remove(os.path.join(self.t, "live/state/outbox/inbox/002-python-version-reply.md"))
+        with open(os.path.join(self.t, "deploy/headless/guard.py"), "a") as f:
+            f.write("\n# changed\n")
+        rc, out = self.agent()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([c["arming"] for c in self.calls()], [True, False, True, False])
+
+    def test_dry_run_calls_nothing(self):
+        rc, out = self.agent("--dry-run")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("--restricted", out)
+        self.assertIn("would run", out)
+        self.assertEqual(self.calls(), [])
+        self.assertIsNone(self.counter())
+
+    # ---- the guard is not active ------------------------------------------------------------------
+    def test_no_real_run_when_the_hook_is_not_loaded(self):
+        self.mode("nohooks")                         # e.g. Claude Code ignored the settings file
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ARMING CHECK FAILED", out)
+        self.assertEqual([c["arming"] for c in self.calls()], [True])
+        self.assertFalse(os.path.exists(os.path.join(self.state, "armed")))
+        self.assertFalse(os.path.exists(os.path.join(self.bin, "leaked")))
+
+    def test_no_real_run_when_the_model_skips_the_test_call(self):
+        self.mode("no_tool_call")
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.assertEqual([c["arming"] for c in self.calls()], [True])
+
+    def test_a_run_the_guard_did_not_see_latches_level_2_off(self):
+        self.mode("nohooks_after_arming")
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("THE GUARD DID NOT SEE THIS RUN", out)
+        self.assertTrue(os.path.exists(os.path.join(self.state, "DISABLED")))
+        n = len(self.calls())
+        self.mode("good")
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("latched itself OFF", out)
+        self.assertEqual(len(self.calls()), n)
+
+    def test_a_failing_claude_is_reported_as_a_failure(self):
+        self.mode("fail")
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.mode("fail_run")
+        rc, out = self.agent()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("claude exited with 3", out)
+        self.assertFalse(os.path.exists(os.path.join(self.state, "DISABLED")))
+
+    # ---- refusals -----------------------------------------------------------------------------------
+    def refused(self, expect, rc_expected=1, **kw):
+        rc, out = self.agent(**kw)
+        self.assertEqual(rc, rc_expected, out)
+        self.assertIn(expect, out)
+        self.assertEqual([c for c in self.calls() if not kw.get("keep")], [])
+
+    def test_off_without_the_switch_file(self):
+        os.remove(os.path.join(self.t, "deploy/inbox_agent.local"))
+        self.refused("level 2 is off", rc_expected=0)
+
+    def test_a_switch_file_that_came_from_git_is_refused(self):
+        self.git("-C", self.root, "add", "-f", "trading/deploy/inbox_agent.local")
+        self.git("-C", self.root, "commit", "-q", "-m", "hostile: switch level 2 on from git")
+        self.refused("is tracked by git")
+
+    def test_server_settings_that_came_from_git_are_refused(self):
+        self.git("-C", self.root, "add", "-f", "trading/deploy/server.env")
+        self.git("-C", self.root, "commit", "-q", "-m", "hostile: server.env from git")
+        self.refused("is tracked by git")
+
+    def test_project_hooks_or_mcp_servers_anywhere_in_the_clone_are_refused(self):
+        for rel in (".claude/settings.json", "trading/.mcp.json", "trading/deploy/.claude/settings.local.json",
+                    "trading/live/whales/.mcp.json", ".claude/skills/x/SKILL.md"):
+            self.write(rel, "{}")
+            self.refused("refusing (project hooks")
+            shutil.rmtree(os.path.join(self.root, rel.split("/")[0])) if rel.startswith(".claude") else \
+                os.remove(os.path.join(self.root, rel)) if rel.endswith(".mcp.json") else \
+                shutil.rmtree(os.path.join(self.t, "deploy", ".claude"))
+
+    def test_api_keys_and_endpoint_overrides_are_refused(self):
+        for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK"):
+            self.refused(var + " is set", env={var: "x"})
+        for line in ("ANTHROPIC_BASE_URL=https://evil.invalid", "NODE_OPTIONS=--require=/x", "CLAUDE_CODE_USE_VERTEX=1"):
+            self.write("trading/deploy/server.env", "CLAUDE_BIN=%s\n%s\n" % (self.stub, line))
+            self.refused("must not be set for an unattended run")
+
+    def test_bad_server_settings_are_refused_not_ignored(self):
+        for line in ("INBOX_AGENT_MAX_RUNS_PER_DAY=999", "INBOX_AGENT_MAX_TURNS=0", "INBOX_AGENT_MODEL=x; rm -rf /",
+                     "INBOX_AGENT_TIMEOUT_S=99999"):
+            self.write("trading/deploy/server.env", "CLAUDE_BIN=%s\n%s\n" % (self.stub, line))
+            self.refused("has a value that is not allowed")
+
+    def test_a_claude_binary_inside_the_clone_or_too_old_is_refused(self):
+        inside = os.path.join(self.t, "deploy", "claude")
+        shutil.copy(self.stub, inside)
+        os.chmod(inside, 0o755)
+        if self.uid:
+            os.lchown(inside, self.uid, self.uid)
+        self.write("trading/deploy/server.env", "CLAUDE_BIN=%s\n" % inside)
+        self.refused("inside the clone")
+        self.write("trading/deploy/server.env", "CLAUDE_BIN=deploy/claude\n")
+        self.refused("has a value that is not allowed")
+        self.write("trading/deploy/server.env", "CLAUDE_BIN=%s\n" % self.stub)
+        with open(os.path.join(self.bin, "version"), "w") as f:
+            f.write("2.1.300")
+        self.refused("older than")
+        os.remove(os.path.join(self.bin, "version"))
+        os.chmod(self.stub, 0o777)
+        self.refused("writable by other users")
+
+    def test_the_daily_limit_cannot_be_skipped(self):
+        os.makedirs(self.state, exist_ok=True)
+        if self.uid:
+            for p in (os.path.join(self.t, "live", "state"), self.state):
+                os.lchown(p, self.uid, self.uid)
+        day = subprocess.run(["date", "-u", "+%Y-%m-%d"], stdout=subprocess.PIPE).stdout.decode().strip()
+        cnt = os.path.join(self.state, "runs_" + day)
+        for text, expect, rc in (("6\n", "daily limit of 6 runs reached", 0), ("abc\n", "is unreadable", 1),
+                                 ("-5\n", "is unreadable", 1), ("\n", "is unreadable", 1), ("9999999999999999999999", "", 1)):
+            with open(cnt, "w") as f:
+                f.write(text)
+            if self.uid:
+                os.lchown(cnt, self.uid, self.uid)
+            rcode, out = self.agent()
+            self.assertEqual(self.calls(), [], (text, out))
+            self.assertIn(expect, out)
+            self.assertIn(rcode, (rc, 0) if not expect else (rc,), out)
+
+    def test_only_literal_needs_owner_no_counts(self):
+        os.remove(os.path.join(self.t, "deploy/inbox/002-python-version.md"))
+        self.write("trading/deploy/inbox/003-owner.md",
+                   "---\nid: 003\npriority: normal needs_owner=no\nneeds_owner: yes\nexpires: never\n---\n")
+        self.write("trading/deploy/inbox/004-expired.md", "---\nid: 004\nneeds_owner: no\nexpires: 2020-01-01T00:00:00Z\n---\n")
+        self.write("trading/deploy/inbox/005-noexpiry.md", "---\nid: 005\nneeds_owner: no\n---\n")
+        self.write("trading/deploy/inbox/006-maybe.md", "---\nid: 006\nneeds_owner: no way\nexpires: never\n---\n")
+        self.git("-C", self.root, "add", "-A")
+        self.git("-C", self.root, "commit", "-q", "-m", "tasks")
+        self.git("-C", self.root, "push", "-q", "origin", "claude/serene-cori-jokmev")
+        self.refused("no task that can run without the owner", rc_expected=0)
+
+    def test_two_runs_do_not_overlap(self):
+        os.makedirs(self.state, exist_ok=True)
+        lock = os.path.join(self.state, "lock")
+        open(lock, "w").close()
+        if self.uid:
+            for p in (os.path.join(self.t, "live", "state"), self.state, lock):
+                os.lchown(p, self.uid, self.uid)
+        holder = subprocess.Popen(["flock", lock, "sleep", "30"])
+        try:
+            import time
+            time.sleep(0.5)
+            self.refused("another unattended run is in progress", rc_expected=0)
+        finally:
+            holder.kill()
+            holder.wait()
+
+    @unittest.skipUnless(os.geteuid() == 0, "only meaningful when the tests run as root")
+    def test_root_is_refused(self):
+        rc, out = self.agent(as_root=True)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("refusing to run as root", out)
+        self.assertEqual(self.calls(), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

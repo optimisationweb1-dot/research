@@ -159,7 +159,7 @@ ensure_env_file() {
             #    loader keeps everything after "=" as the value, so a trailing comment would break them;
             #  - the real-money switch is forced to NO whatever the example says.
             awk '
-                /^[[:space:]]*LIVE_CONFIRM[[:space:]]*=/ { next }
+                /^[[:space:]]*(export[[:space:]]+)?LIVE_CONFIRM[[:space:]]*=/ { next }
                 /^[A-Za-z_][A-Za-z0-9_]*=/ {
                     i = index($0, " #")
                     if (i > 0) {

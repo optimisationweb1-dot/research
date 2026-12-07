@@ -77,18 +77,24 @@ If only a part is forbidden, do the allowed part and say so (`partial`).
 ## 2. What the server Claude does with the inbox
 
 ```bash
-cd <clone>/trading
+cd <clone>/trading                         # the clone that runs the kit; if the jobs run as another user
+                                           # (trader), run these as that user: SERVER_RUNBOOK.md, section 0.1
 python3 deploy/sync_reports.py --inbox     # fetches the code branch, lists tasks without a reply
 python3 deploy/sync_reports.py --pull      # shows new commits and changed files; fast-forwards only if
                                            # deploy/server.env has AUTO_PULL=1 and nothing is modified locally
+git merge --ff-only origin/claude/serene-cori-jokmev    # the update itself, after you have read that list
 ```
 
 `--inbox` prints one line per open task and a last line `PENDING: N`:
 
 ```
   PENDING  004-export-paper-trades.md  priority=normal needs_owner=no expires=2026-12-16T00:00:00Z
+  PENDING  005-uptime.md  priority=low needs_owner=no expires=never  [not in this checkout yet: run --pull]
   QUEUED   003-python-version.md  (the reply is in the outbox; the next sync sends it)
 ```
+
+A task marked "not in this checkout yet" is on the code branch but its file is not on the server's disk:
+update the checkout first (`SERVER_RUNBOOK.md`, section 5), then read the file.
 
 For every `PENDING` task, in order of priority and then number:
 
@@ -107,13 +113,14 @@ python3 deploy/sync_reports.py --scan-only live/state/outbox     # exit 0 = clea
 python3 deploy/sync_reports.py                                   # scan, commit, push, empty the outbox
 ```
 
-A task counts as answered when `server_reports/inbox/NNN-*-reply.md` exists on branch `server-sync`.
-A better answer later: write the reply file again; the new version replaces the old one (git keeps both).
+A task counts as answered when `server_reports/inbox/NNN-*-reply.md` exists on branch `server-sync`,
+whatever its status: after a `partial` or `blocked` reply the task no longer shows as PENDING. A better
+answer later: write the reply file again; the new version replaces the old one (git keeps both).
 
 If the sync stops with exit 3 (secret found) nothing left the server. Remove the secret from your own
 file. If it sits in a log or a state file, do not edit that file: tell the owner (the key has to be
-revoked on the exchange first). Exit codes and the false-positive procedure: `python3
-deploy/sync_reports.py --help`.
+revoked at its source first), then follow the secret-finding steps in `SERVER_RUNBOOK.md`, section 5.
+Exit codes and the false-positive procedure: `python3 deploy/sync_reports.py --help`.
 
 ### Reply template
 
@@ -146,6 +153,9 @@ code_commit: 6f0c226                 # git rev-parse --short HEAD of the code ch
 
 Rules for a reply: facts and real output only, no "should work"; no IP addresses, host names, account
 identifiers, order ids in clear, and never a secret (name the file path and the variable name instead).
+The scan masks IP and e-mail addresses and blocks key-shaped strings; it does NOT recognise account ids,
+order ids, host names or user names (an account uid in a quoted log line went through in the rehearsal):
+those you remove yourself. Do not paste raw lines of another bot's log or config; describe them.
 
 ## 3. What the cloud Claude does with the replies
 
@@ -161,6 +171,13 @@ git log --format='%h %s' -n 20 origin/server-sync                  # one commit 
   the server writes.
 - No new commit on `server-sync` for more than a day means the server, the scheduler or the push is down,
   or the secret scan is blocking: ask the owner to open a session on the server.
+- The server sees a new task file only after it has updated its checkout. By default that happens in the
+  next interactive session; it is automatic only if the owner switched on `AUTO_PULL=1` together with a
+  pull job (`SERVER_RUNBOOK.md`, section 5). A `needs_owner: no` task is answered without the owner only
+  if he also enabled automation level 2. So expect an answer after the owner's next session, not within
+  the hour, unless `server_reports/scheduler/tick_status.json` shows the jobs `inbox_agent` and
+  `code_pull` as active.
+- A reply with `status: partial` closes the task on the server's list. Ask for the rest in a new task.
 - Layout of `server_reports/`: see the README.md at the root of that branch, or `sync_reports.py --help`.
 
 ## 4. Files of this protocol

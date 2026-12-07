@@ -87,39 +87,45 @@ Binance ETH: серия рыночных продаж на $10.2M за 1 с (с�
 `--daily` — то же за 24 часа, списки длиннее.
 
 **Как открыть dashboard.** Файл статичный, без скриптов и внешних ссылок, открывается без интернета.
-- Скопировать себе: `scp root@СЕРВЕР:research/trading/live/state/dashboard.html .` и открыть в браузере.
+- Скопировать себе: `scp ПОЛЬЗОВАТЕЛЬ@СЕРВЕР:research-trading/trading/live/state/dashboard.html .` и открыть в браузере (ПОЛЬЗОВАТЕЛЬ — тот, под кем работает набор, например `trader`).
 - Или через SSH-туннель:
-  - на сервере: `python3 -m live.whales.digest --serve` (слушает только `127.0.0.1:8787`, отдаёт только этот файл);
+  - на сервере, из папки `trading/`: `.venv/bin/python -m live.whales.digest --serve` (слушает только `127.0.0.1:8787`, отдаёт только этот файл);
   - у себя: `ssh -L 8787:127.0.0.1:8787 root@СЕРВЕР`, затем открыть `http://127.0.0.1:8787/`.
 - Не открывайте порт наружу и не кладите файл в каталог веб-сервера: в нём видны позиции ваших ботов.
 
 ## Установка
 
-Нужен Python 3.9+ и пакеты `websockets` (уже стоит для логгера ликвидаций), `matplotlib` и `pillow` (для картинки).
+Отдельно ставить ничего не нужно: монитор и сводки входят в общий набор и ставятся одной процедурой —
+`trading/deploy/SERVER_RUNBOOK.md` (`bash deploy/install.sh`, затем `bash deploy/install.sh --cron`).
+Библиотеки (`websockets`, `matplotlib`) ставятся в `trading/.venv`; нужен Python 3.9+.
 ```bash
-cd ~/research/trading
-python3 -m pip install websockets matplotlib pillow
-python3 -m live.whales.test_whales            # тесты без сети, ~15 секунд, в конце ALL TESTS PASSED
-python3 -m live.whales.monitor --check        # какие источники доступны с этого сервера
-python3 -m live.whales.monitor --test-telegram
+cd ~/research-trading/trading
+.venv/bin/python -m live.whales.test_whales            # тесты без сети, ~15 секунд, в конце ALL TESTS PASSED
+.venv/bin/python -m live.whales.monitor --check        # какие источники доступны с этого сервера
+.venv/bin/python -m live.whales.monitor --test-telegram   # одно тестовое сообщение; «NOT sent (HTTP 401…)» — неверный токен
 ```
-Токен Telegram берётся из того же `live/.env`, что и у ботов (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`).
-Чтобы киты шли в отдельный чат, добавьте `WHALES_TG_CHAT_ID=`.
+Токен Telegram берётся из того же `live/.env`, что и у ботов (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`);
+владелец вписывает его сам, в чат токен не присылается. Чтобы киты шли в отдельный чат, добавьте `WHALES_TG_CHAT_ID=`.
+Монитор читает `live/.env` при старте: после изменения настроек — `python3 deploy/tick.py --restart whale_monitor`.
 
-Сервис:
-```bash
-cp live/whales/whale-monitor.service /etc/systemd/system/     # проверьте WorkingDirectory внутри файла
-systemctl daemon-reload && systemctl enable --now whale-monitor
-journalctl -u whale-monitor -f                                 # журнал; раз в 5 минут строка «alive: …»
-```
-Сводки (cron, `crontab -e`):
-```
-11 */4 * * * cd $HOME/research/trading && /usr/bin/python3 -m live.whales.digest >> live/state/whales/digest_cron.log 2>&1
-21 6 * * *   cd $HOME/research/trading && /usr/bin/python3 -m live.whales.digest --daily >> live/state/whales/digest_cron.log 2>&1
-```
+Задачи планировщика (`deploy/jobs.conf`, время UTC):
+
+| Задача | Когда | Что делает |
+|---|---|---|
+| `whale_monitor` | постоянный процесс; планировщик перезапускает его при падении и при изменении кода | события → `live/state/whales/`, Telegram |
+| `whale_digest` | каждые 4 часа в :12 | сводка за 4 часа |
+| `whale_digest_daily` | раз в сутки в 06:21 | сводка за 24 часа (`--daily`) |
+
+- **Не ставьте** вместе с планировщиком unit-файл `whale-monitor.service` и отдельные строки cron для сводок:
+  монитор и сводки пойдут дважды. Файл `whale-monitor.service` оставлен только для установки без планировщика.
+- Журнал: `live/state/logs/whale_monitor.log` (раз в 5 минут строка «alive: …»), `live/state/logs/whale_digest.log`.
+- Сразу после `install.sh --cron` приходят две сводки (за 4 часа и суточная), и в них «нет данных» и
+  «сервис whale-monitor не запущен?»: монитор стартует в ту же секунду. Следующая сводка уже полная.
+- В первые часы после запуска в Telegram идут только рекордные с момента запуска события (см. «Как работает отбор»).
 
 Остановить Telegram, не останавливая сбор: `touch live/state/whales/MUTE` (вернуть: удалить файл).
-Остановить сервис: `systemctl stop whale-monitor` — он допишет файлы и выйдет за несколько секунд.
+Остановить монитор: `python3 deploy/tick.py --stop whale_monitor` — он допишет файлы и выйдет за несколько секунд;
+запустить снова: `python3 deploy/tick.py --start whale_monitor`.
 
 ## Настройки (`live/.env`)
 

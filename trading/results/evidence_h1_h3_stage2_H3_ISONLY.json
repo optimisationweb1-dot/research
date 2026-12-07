@@ -1,0 +1,1902 @@
+{
+ "hyp": "H3",
+ "is_only": true,
+ "passed_stage1": [
+  "H3-M12-h8"
+ ],
+ "candidates": {
+  "H3-M12-h8": "H3_M12_hold8_k1.0"
+ },
+ "check_lookahead": {
+  "H3-M12-h8": true
+ },
+ "costs": {
+  "base": {
+   "taker": 0.0005,
+   "maker": 0.0002,
+   "slippage": 0.0002
+  },
+  "harsh": {
+   "taker": 0.0006,
+   "maker": 0.0004,
+   "slippage": 0.0005
+  }
+ },
+ "universes": {
+  "core": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "XRPUSDT",
+   "SOLUSDT",
+   "DOGEUSDT",
+   "ADAUSDT"
+  ],
+  "main10": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT",
+   "XRPUSDT",
+   "DOGEUSDT",
+   "BNBUSDT",
+   "ADAUSDT",
+   "AVAXUSDT",
+   "LINKUSDT",
+   "LTCUSDT"
+  ],
+  "non_core": [
+   "BNBUSDT",
+   "AVAXUSDT",
+   "LINKUSDT",
+   "LTCUSDT"
+  ]
+ },
+ "configs": {
+  "H3_M12_hold12_k0.5": {
+   "hold": 12,
+   "k": 0.5,
+   "exit_reasons_base": {
+    "time": 13400,
+    "stop": 349,
+    "end": 10
+   },
+   "core_base": {
+    "IS": {
+     "n": 8241,
+     "avg_R": -0.018,
+     "t_naive": -4.19,
+     "t_day": -3.7,
+     "t_week": -3.82,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 45.9,
+     "sum_R": -148.38,
+     "avg_net_bps": -12.29,
+     "symbols_pos": 1,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.027,
+      "BTC": -0.019,
+      "DOGE": -0.023,
+      "ETH": -0.031,
+      "SOL": -0.008,
+      "XRP": 0.0
+     },
+     "avg_funding_bps": 0.06,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 8241,
+     "avg_R": -0.0312,
+     "t_naive": -7.28,
+     "t_day": -6.42,
+     "t_week": -6.52,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.5,
+     "sum_R": -256.74,
+     "avg_net_bps": -20.3,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.038,
+      "BTC": -0.038,
+      "DOGE": -0.034,
+      "ETH": -0.047,
+      "SOL": -0.017,
+      "XRP": -0.013
+     },
+     "avg_funding_bps": 0.06,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 13759,
+     "avg_R": -0.02,
+     "t_naive": -6.21,
+     "t_day": -5.03,
+     "t_week": -4.92,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.1,
+     "sum_R": -274.66,
+     "avg_net_bps": -13.62,
+     "symbols_pos": 1,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.027,
+      "AVAX": -0.015,
+      "BNB": -0.03,
+      "BTC": -0.019,
+      "DOGE": -0.023,
+      "ETH": -0.031,
+      "LINK": -0.026,
+      "LTC": -0.021,
+      "SOL": -0.008,
+      "XRP": 0.0
+     },
+     "avg_funding_bps": 0.03,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 13759,
+     "avg_R": -0.0329,
+     "t_naive": -10.29,
+     "t_day": -8.3,
+     "t_week": -7.95,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.0,
+     "sum_R": -452.19,
+     "avg_net_bps": -21.63,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.038,
+      "AVAX": -0.025,
+      "BNB": -0.047,
+      "BTC": -0.038,
+      "DOGE": -0.034,
+      "ETH": -0.047,
+      "LINK": -0.036,
+      "LTC": -0.033,
+      "SOL": -0.017,
+      "XRP": -0.013
+     },
+     "avg_funding_bps": 0.03,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 5518,
+     "avg_R": -0.0229,
+     "t_naive": -4.78,
+     "t_day": -4.21,
+     "t_week": -4.21,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.6,
+     "sum_R": -126.29,
+     "avg_net_bps": -15.6,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.015,
+      "BNB": -0.03,
+      "LINK": -0.026,
+      "LTC": -0.021
+     },
+     "avg_funding_bps": -0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 5518,
+     "avg_R": -0.0354,
+     "t_naive": -7.44,
+     "t_day": -6.54,
+     "t_week": -6.47,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.8,
+     "sum_R": -195.45,
+     "avg_net_bps": -23.61,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.025,
+      "BNB": -0.047,
+      "LINK": -0.036,
+      "LTC": -0.033
+     },
+     "avg_funding_bps": -0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold12_k1.0": {
+   "hold": 12,
+   "k": 1.0,
+   "exit_reasons_base": {
+    "time": 11634,
+    "stop": 295,
+    "end": 8
+   },
+   "core_base": {
+    "IS": {
+     "n": 7137,
+     "avg_R": -0.013,
+     "t_naive": -2.77,
+     "t_day": -2.12,
+     "t_week": -2.16,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.6,
+     "sum_R": -92.56,
+     "avg_net_bps": -8.4,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.006,
+      "BTC": -0.028,
+      "DOGE": -0.02,
+      "ETH": -0.017,
+      "SOL": -0.006,
+      "XRP": -0.0
+     },
+     "avg_funding_bps": 0.07,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 7137,
+     "avg_R": -0.0263,
+     "t_naive": -5.65,
+     "t_day": -4.32,
+     "t_week": -4.36,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.6,
+     "sum_R": -187.77,
+     "avg_net_bps": -16.4,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.017,
+      "BTC": -0.047,
+      "DOGE": -0.031,
+      "ETH": -0.033,
+      "SOL": -0.016,
+      "XRP": -0.013
+     },
+     "avg_funding_bps": 0.07,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 11937,
+     "avg_R": -0.0155,
+     "t_naive": -4.44,
+     "t_day": -3.31,
+     "t_week": -3.11,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.7,
+     "sum_R": -184.9,
+     "avg_net_bps": -10.01,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.006,
+      "AVAX": -0.021,
+      "BNB": -0.024,
+      "BTC": -0.028,
+      "DOGE": -0.02,
+      "ETH": -0.017,
+      "LINK": -0.009,
+      "LTC": -0.024,
+      "SOL": -0.006,
+      "XRP": -0.0
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 11937,
+     "avg_R": -0.0286,
+     "t_naive": -8.23,
+     "t_day": -6.12,
+     "t_week": -5.69,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.7,
+     "sum_R": -341.01,
+     "avg_net_bps": -18.01,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.017,
+      "AVAX": -0.031,
+      "BNB": -0.041,
+      "BTC": -0.047,
+      "DOGE": -0.031,
+      "ETH": -0.033,
+      "LINK": -0.019,
+      "LTC": -0.037,
+      "SOL": -0.016,
+      "XRP": -0.013
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 4800,
+     "avg_R": -0.0192,
+     "t_naive": -3.72,
+     "t_day": -3.45,
+     "t_week": -3.24,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.9,
+     "sum_R": -92.34,
+     "avg_net_bps": -12.4,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.021,
+      "BNB": -0.024,
+      "LINK": -0.009,
+      "LTC": -0.024
+     },
+     "avg_funding_bps": -0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 4800,
+     "avg_R": -0.0319,
+     "t_naive": -6.2,
+     "t_day": -5.74,
+     "t_week": -5.34,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.8,
+     "sum_R": -153.24,
+     "avg_net_bps": -20.4,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.031,
+      "BNB": -0.041,
+      "LINK": -0.019,
+      "LTC": -0.037
+     },
+     "avg_funding_bps": -0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold12_k1.5": {
+   "hold": 12,
+   "k": 1.5,
+   "exit_reasons_base": {
+    "time": 8539,
+    "stop": 212,
+    "end": 7
+   },
+   "core_base": {
+    "IS": {
+     "n": 5236,
+     "avg_R": -0.0079,
+     "t_naive": -1.38,
+     "t_day": -1.08,
+     "t_week": -1.07,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 47.1,
+     "sum_R": -41.19,
+     "avg_net_bps": -0.48,
+     "symbols_pos": 2,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.005,
+      "BTC": -0.04,
+      "DOGE": -0.005,
+      "ETH": -0.018,
+      "SOL": 0.01,
+      "XRP": 0.011
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 5236,
+     "avg_R": -0.0217,
+     "t_naive": -3.83,
+     "t_day": -2.98,
+     "t_week": -2.94,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 44.8,
+     "sum_R": -113.53,
+     "avg_net_bps": -8.48,
+     "symbols_pos": 1,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.016,
+      "BTC": -0.059,
+      "DOGE": -0.017,
+      "ETH": -0.035,
+      "SOL": 0.001,
+      "XRP": -0.003
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 8758,
+     "avg_R": -0.0105,
+     "t_naive": -2.48,
+     "t_day": -1.78,
+     "t_week": -1.73,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 47.1,
+     "sum_R": -91.71,
+     "avg_net_bps": -3.57,
+     "symbols_pos": 2,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.005,
+      "AVAX": -0.023,
+      "BNB": -0.026,
+      "BTC": -0.04,
+      "DOGE": -0.005,
+      "ETH": -0.018,
+      "LINK": -0.008,
+      "LTC": -0.002,
+      "SOL": 0.01,
+      "XRP": 0.011
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 8758,
+     "avg_R": -0.024,
+     "t_naive": -5.72,
+     "t_day": -4.11,
+     "t_week": -3.95,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 45.0,
+     "sum_R": -210.51,
+     "avg_net_bps": -11.57,
+     "symbols_pos": 1,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.016,
+      "AVAX": -0.033,
+      "BNB": -0.043,
+      "BTC": -0.059,
+      "DOGE": -0.017,
+      "ETH": -0.035,
+      "LINK": -0.019,
+      "LTC": -0.016,
+      "SOL": 0.001,
+      "XRP": -0.003
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 3522,
+     "avg_R": -0.0143,
+     "t_naive": -2.31,
+     "t_day": -2.11,
+     "t_week": -2.13,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 47.0,
+     "sum_R": -50.52,
+     "avg_net_bps": -8.17,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.023,
+      "BNB": -0.026,
+      "LINK": -0.008,
+      "LTC": -0.002
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 3522,
+     "avg_R": -0.0275,
+     "t_naive": -4.45,
+     "t_day": -4.06,
+     "t_week": -4.08,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 45.2,
+     "sum_R": -96.97,
+     "avg_net_bps": -16.17,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.033,
+      "BNB": -0.043,
+      "LINK": -0.019,
+      "LTC": -0.016
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold4_k0.5": {
+   "hold": 4,
+   "k": 0.5,
+   "exit_reasons_base": {
+    "time": 36446,
+    "stop": 804,
+    "end": 10
+   },
+   "core_base": {
+    "IS": {
+     "n": 22310,
+     "avg_R": -0.0346,
+     "t_naive": -14.68,
+     "t_day": -11.3,
+     "t_week": -10.6,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.2,
+     "sum_R": -772.24,
+     "avg_net_bps": -13.47,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.026,
+      "BTC": -0.047,
+      "DOGE": -0.032,
+      "ETH": -0.039,
+      "SOL": -0.023,
+      "XRP": -0.04
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 22310,
+     "avg_R": -0.0572,
+     "t_naive": -24.42,
+     "t_day": -18.51,
+     "t_week": -16.62,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 39.5,
+     "sum_R": -1275.04,
+     "avg_net_bps": -21.47,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.045,
+      "BTC": -0.078,
+      "DOGE": -0.051,
+      "ETH": -0.067,
+      "SOL": -0.039,
+      "XRP": -0.062
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 37260,
+     "avg_R": -0.0344,
+     "t_naive": -18.95,
+     "t_day": -12.86,
+     "t_week": -11.12,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.2,
+     "sum_R": -1282.03,
+     "avg_net_bps": -13.58,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.026,
+      "AVAX": -0.026,
+      "BNB": -0.053,
+      "BTC": -0.047,
+      "DOGE": -0.032,
+      "ETH": -0.039,
+      "LINK": -0.028,
+      "LTC": -0.03,
+      "SOL": -0.023,
+      "XRP": -0.04
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 37260,
+     "avg_R": -0.0565,
+     "t_naive": -31.37,
+     "t_day": -20.83,
+     "t_week": -17.32,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 39.7,
+     "sum_R": -2106.4,
+     "avg_net_bps": -21.58,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.045,
+      "AVAX": -0.044,
+      "BNB": -0.082,
+      "BTC": -0.078,
+      "DOGE": -0.051,
+      "ETH": -0.067,
+      "LINK": -0.046,
+      "LTC": -0.052,
+      "SOL": -0.039,
+      "XRP": -0.062
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 14950,
+     "avg_R": -0.0341,
+     "t_naive": -11.99,
+     "t_day": -10.11,
+     "t_week": -8.83,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.4,
+     "sum_R": -509.79,
+     "avg_net_bps": -13.73,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.026,
+      "BNB": -0.053,
+      "LINK": -0.028,
+      "LTC": -0.03
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 14950,
+     "avg_R": -0.0556,
+     "t_naive": -19.69,
+     "t_day": -16.37,
+     "t_week": -14.01,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 40.1,
+     "sum_R": -831.36,
+     "avg_net_bps": -21.73,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.044,
+      "BNB": -0.082,
+      "LINK": -0.046,
+      "LTC": -0.052
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold4_k1.0": {
+   "hold": 4,
+   "k": 1.0,
+   "exit_reasons_base": {
+    "time": 26448,
+    "stop": 560,
+    "end": 8
+   },
+   "core_base": {
+    "IS": {
+     "n": 16150,
+     "avg_R": -0.0317,
+     "t_naive": -11.21,
+     "t_day": -8.0,
+     "t_week": -7.18,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.1,
+     "sum_R": -511.76,
+     "avg_net_bps": -11.36,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.021,
+      "BTC": -0.046,
+      "DOGE": -0.027,
+      "ETH": -0.043,
+      "SOL": -0.019,
+      "XRP": -0.035
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 16150,
+     "avg_R": -0.0549,
+     "t_naive": -19.57,
+     "t_day": -13.82,
+     "t_week": -12.07,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 39.1,
+     "sum_R": -886.4,
+     "avg_net_bps": -19.36,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.041,
+      "BTC": -0.078,
+      "DOGE": -0.046,
+      "ETH": -0.071,
+      "SOL": -0.035,
+      "XRP": -0.058
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 27016,
+     "avg_R": -0.0325,
+     "t_naive": -15.09,
+     "t_day": -9.77,
+     "t_week": -8.91,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.0,
+     "sum_R": -877.7,
+     "avg_net_bps": -11.9,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.021,
+      "AVAX": -0.021,
+      "BNB": -0.053,
+      "BTC": -0.046,
+      "DOGE": -0.027,
+      "ETH": -0.043,
+      "LINK": -0.024,
+      "LTC": -0.037,
+      "SOL": -0.019,
+      "XRP": -0.035
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 27016,
+     "avg_R": -0.0552,
+     "t_naive": -25.84,
+     "t_day": -16.48,
+     "t_week": -14.44,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 39.4,
+     "sum_R": -1492.28,
+     "avg_net_bps": -19.9,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.041,
+      "AVAX": -0.039,
+      "BNB": -0.083,
+      "BTC": -0.078,
+      "DOGE": -0.046,
+      "ETH": -0.071,
+      "LINK": -0.042,
+      "LTC": -0.06,
+      "SOL": -0.035,
+      "XRP": -0.058
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 10866,
+     "avg_R": -0.0337,
+     "t_naive": -10.14,
+     "t_day": -8.72,
+     "t_week": -8.14,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 42.8,
+     "sum_R": -365.94,
+     "avg_net_bps": -12.71,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.021,
+      "BNB": -0.053,
+      "LINK": -0.024,
+      "LTC": -0.037
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 10866,
+     "avg_R": -0.0558,
+     "t_naive": -16.91,
+     "t_day": -14.37,
+     "t_week": -12.97,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 39.7,
+     "sum_R": -605.88,
+     "avg_net_bps": -20.71,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.039,
+      "BNB": -0.083,
+      "LINK": -0.042,
+      "LTC": -0.06
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold4_k1.5": {
+   "hold": 4,
+   "k": 1.5,
+   "exit_reasons_base": {
+    "time": 15275,
+    "stop": 273,
+    "end": 6
+   },
+   "core_base": {
+    "IS": {
+     "n": 9290,
+     "avg_R": -0.0281,
+     "t_naive": -6.38,
+     "t_day": -4.99,
+     "t_week": -4.85,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 43.0,
+     "sum_R": -260.92,
+     "avg_net_bps": -9.13,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.025,
+      "BTC": -0.049,
+      "DOGE": -0.023,
+      "ETH": -0.037,
+      "SOL": -0.008,
+      "XRP": -0.028
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 9290,
+     "avg_R": -0.0522,
+     "t_naive": -11.98,
+     "t_day": -9.3,
+     "t_week": -8.92,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 39.0,
+     "sum_R": -485.13,
+     "avg_net_bps": -17.13,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.045,
+      "BTC": -0.083,
+      "DOGE": -0.044,
+      "ETH": -0.066,
+      "SOL": -0.025,
+      "XRP": -0.052
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 15554,
+     "avg_R": -0.0274,
+     "t_naive": -8.72,
+     "t_day": -6.06,
+     "t_week": -5.89,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 43.4,
+     "sum_R": -426.25,
+     "avg_net_bps": -9.07,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.025,
+      "AVAX": -0.014,
+      "BNB": -0.042,
+      "BTC": -0.049,
+      "DOGE": -0.023,
+      "ETH": -0.037,
+      "LINK": -0.021,
+      "LTC": -0.03,
+      "SOL": -0.008,
+      "XRP": -0.028
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 15554,
+     "avg_R": -0.0511,
+     "t_naive": -16.41,
+     "t_day": -11.29,
+     "t_week": -10.67,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 39.6,
+     "sum_R": -794.93,
+     "avg_net_bps": -17.07,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.045,
+      "AVAX": -0.033,
+      "BNB": -0.073,
+      "BTC": -0.083,
+      "DOGE": -0.044,
+      "ETH": -0.066,
+      "LINK": -0.04,
+      "LTC": -0.053,
+      "SOL": -0.025,
+      "XRP": -0.052
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 6264,
+     "avg_R": -0.0264,
+     "t_naive": -6.17,
+     "t_day": -5.25,
+     "t_week": -5.11,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 43.9,
+     "sum_R": -165.33,
+     "avg_net_bps": -8.98,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.014,
+      "BNB": -0.042,
+      "LINK": -0.021,
+      "LTC": -0.03
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 6264,
+     "avg_R": -0.0495,
+     "t_naive": -11.65,
+     "t_day": -9.83,
+     "t_week": -9.31,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 40.4,
+     "sum_R": -309.8,
+     "avg_net_bps": -16.98,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.033,
+      "BNB": -0.073,
+      "LINK": -0.04,
+      "LTC": -0.053
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold8_k0.5": {
+   "hold": 8,
+   "k": 0.5,
+   "exit_reasons_base": {
+    "time": 19605,
+    "stop": 456,
+    "end": 10
+   },
+   "core_base": {
+    "IS": {
+     "n": 12040,
+     "avg_R": -0.0243,
+     "t_naive": -6.79,
+     "t_day": -5.26,
+     "t_week": -5.26,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 44.4,
+     "sum_R": -292.66,
+     "avg_net_bps": -12.85,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.014,
+      "BTC": -0.036,
+      "DOGE": -0.033,
+      "ETH": -0.031,
+      "SOL": -0.015,
+      "XRP": -0.017
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 12040,
+     "avg_R": -0.0403,
+     "t_naive": -11.34,
+     "t_day": -8.74,
+     "t_week": -8.57,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 41.9,
+     "sum_R": -485.5,
+     "avg_net_bps": -20.86,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.028,
+      "BTC": -0.059,
+      "DOGE": -0.046,
+      "ETH": -0.051,
+      "SOL": -0.026,
+      "XRP": -0.033
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 20071,
+     "avg_R": -0.0227,
+     "t_naive": -8.51,
+     "t_day": -6.24,
+     "t_week": -5.7,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 45.0,
+     "sum_R": -456.3,
+     "avg_net_bps": -12.63,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.014,
+      "AVAX": -0.022,
+      "BNB": -0.026,
+      "BTC": -0.036,
+      "DOGE": -0.033,
+      "ETH": -0.031,
+      "LINK": -0.004,
+      "LTC": -0.028,
+      "SOL": -0.015,
+      "XRP": -0.017
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 20071,
+     "avg_R": -0.0385,
+     "t_naive": -14.49,
+     "t_day": -10.55,
+     "t_week": -9.42,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 42.5,
+     "sum_R": -772.32,
+     "avg_net_bps": -20.64,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.028,
+      "AVAX": -0.035,
+      "BNB": -0.047,
+      "BTC": -0.059,
+      "DOGE": -0.046,
+      "ETH": -0.051,
+      "LINK": -0.017,
+      "LTC": -0.044,
+      "SOL": -0.026,
+      "XRP": -0.033
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 8031,
+     "avg_R": -0.0204,
+     "t_naive": -5.12,
+     "t_day": -4.61,
+     "t_week": -3.9,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 45.9,
+     "sum_R": -163.65,
+     "avg_net_bps": -12.3,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.022,
+      "BNB": -0.026,
+      "LINK": -0.004,
+      "LTC": -0.028
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 8031,
+     "avg_R": -0.0357,
+     "t_naive": -9.03,
+     "t_day": -8.1,
+     "t_week": -6.81,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.4,
+     "sum_R": -286.82,
+     "avg_net_bps": -20.31,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.035,
+      "BNB": -0.047,
+      "LINK": -0.017,
+      "LTC": -0.044
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold8_k1.0": {
+   "hold": 8,
+   "k": 1.0,
+   "exit_reasons_base": {
+    "time": 16089,
+    "stop": 370,
+    "end": 9
+   },
+   "core_base": {
+    "IS": {
+     "n": 9855,
+     "avg_R": -0.0255,
+     "t_naive": -7.26,
+     "t_day": -5.5,
+     "t_week": -4.89,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 45.1,
+     "sum_R": -251.25,
+     "avg_net_bps": -13.28,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.018,
+      "BTC": -0.023,
+      "DOGE": -0.033,
+      "ETH": -0.028,
+      "SOL": -0.024,
+      "XRP": -0.027
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 9855,
+     "avg_R": -0.0418,
+     "t_naive": -11.98,
+     "t_day": -9.03,
+     "t_week": -7.88,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 42.6,
+     "sum_R": -412.14,
+     "avg_net_bps": -21.28,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.032,
+      "BTC": -0.046,
+      "DOGE": -0.046,
+      "ETH": -0.048,
+      "SOL": -0.035,
+      "XRP": -0.043
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 16468,
+     "avg_R": -0.0225,
+     "t_naive": -8.25,
+     "t_day": -6.02,
+     "t_week": -5.27,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 45.5,
+     "sum_R": -371.03,
+     "avg_net_bps": -12.1,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.018,
+      "AVAX": -0.003,
+      "BNB": -0.03,
+      "BTC": -0.023,
+      "DOGE": -0.033,
+      "ETH": -0.028,
+      "LINK": -0.017,
+      "LTC": -0.022,
+      "SOL": -0.024,
+      "XRP": -0.027
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 16468,
+     "avg_R": -0.0386,
+     "t_naive": -14.2,
+     "t_day": -10.3,
+     "t_week": -8.81,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 42.9,
+     "sum_R": -635.08,
+     "avg_net_bps": -20.1,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.032,
+      "AVAX": -0.016,
+      "BNB": -0.051,
+      "BTC": -0.046,
+      "DOGE": -0.046,
+      "ETH": -0.048,
+      "LINK": -0.03,
+      "LTC": -0.038,
+      "SOL": -0.035,
+      "XRP": -0.043
+     },
+     "avg_funding_bps": 0.04,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 6613,
+     "avg_R": -0.0181,
+     "t_naive": -4.17,
+     "t_day": -3.72,
+     "t_week": -3.6,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 46.0,
+     "sum_R": -119.78,
+     "avg_net_bps": -10.35,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.003,
+      "BNB": -0.03,
+      "LINK": -0.017,
+      "LTC": -0.022
+     },
+     "avg_funding_bps": 0.03,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 6613,
+     "avg_R": -0.0337,
+     "t_naive": -7.81,
+     "t_day": -6.96,
+     "t_week": -6.66,
+     "n_days": 721,
+     "n_weeks": 104,
+     "win_pct": 43.4,
+     "sum_R": -222.95,
+     "avg_net_bps": -18.35,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.016,
+      "BNB": -0.051,
+      "LINK": -0.03,
+      "LTC": -0.038
+     },
+     "avg_funding_bps": 0.03,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  },
+  "H3_M12_hold8_k1.5": {
+   "hold": 8,
+   "k": 1.5,
+   "exit_reasons_base": {
+    "time": 10902,
+    "stop": 221,
+    "end": 7
+   },
+   "core_base": {
+    "IS": {
+     "n": 6654,
+     "avg_R": -0.0137,
+     "t_naive": -3.13,
+     "t_day": -2.4,
+     "t_week": -2.17,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 46.6,
+     "sum_R": -90.94,
+     "avg_net_bps": -4.41,
+     "symbols_pos": 1,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.006,
+      "BTC": -0.033,
+      "DOGE": -0.005,
+      "ETH": -0.019,
+      "SOL": 0.003,
+      "XRP": -0.023
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "core_harsh": {
+    "IS": {
+     "n": 6654,
+     "avg_R": -0.0307,
+     "t_naive": -7.07,
+     "t_day": -5.42,
+     "t_week": -4.83,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 43.6,
+     "sum_R": -204.4,
+     "avg_net_bps": -12.42,
+     "symbols_pos": 0,
+     "symbols_n": 6,
+     "by_symbol_avg_R": {
+      "ADA": -0.021,
+      "BTC": -0.057,
+      "DOGE": -0.019,
+      "ETH": -0.04,
+      "SOL": -0.009,
+      "XRP": -0.04
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_base": {
+    "IS": {
+     "n": 11130,
+     "avg_R": -0.0124,
+     "t_naive": -3.69,
+     "t_day": -2.66,
+     "t_week": -2.36,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 46.7,
+     "sum_R": -137.89,
+     "avg_net_bps": -3.9,
+     "symbols_pos": 1,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.006,
+      "AVAX": -0.009,
+      "BNB": -0.014,
+      "BTC": -0.033,
+      "DOGE": -0.005,
+      "ETH": -0.019,
+      "LINK": -0.005,
+      "LTC": -0.014,
+      "SOL": 0.003,
+      "XRP": -0.023
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "main10_harsh": {
+    "IS": {
+     "n": 11130,
+     "avg_R": -0.0291,
+     "t_naive": -8.73,
+     "t_day": -6.26,
+     "t_week": -5.47,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 43.9,
+     "sum_R": -324.14,
+     "avg_net_bps": -11.9,
+     "symbols_pos": 0,
+     "symbols_n": 10,
+     "by_symbol_avg_R": {
+      "ADA": -0.021,
+      "AVAX": -0.022,
+      "BNB": -0.036,
+      "BTC": -0.057,
+      "DOGE": -0.019,
+      "ETH": -0.04,
+      "LINK": -0.019,
+      "LTC": -0.03,
+      "SOL": -0.009,
+      "XRP": -0.04
+     },
+     "avg_funding_bps": 0.02,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_base": {
+    "IS": {
+     "n": 4476,
+     "avg_R": -0.0105,
+     "t_naive": -2.01,
+     "t_day": -1.78,
+     "t_week": -1.75,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 46.8,
+     "sum_R": -46.95,
+     "avg_net_bps": -3.14,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.009,
+      "BNB": -0.014,
+      "LINK": -0.005,
+      "LTC": -0.014
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   },
+   "non_core_harsh": {
+    "IS": {
+     "n": 4476,
+     "avg_R": -0.0268,
+     "t_naive": -5.14,
+     "t_day": -4.54,
+     "t_week": -4.41,
+     "n_days": 720,
+     "n_weeks": 104,
+     "win_pct": 44.3,
+     "sum_R": -119.73,
+     "avg_net_bps": -11.14,
+     "symbols_pos": 0,
+     "symbols_n": 4,
+     "by_symbol_avg_R": {
+      "AVAX": -0.022,
+      "BNB": -0.036,
+      "LINK": -0.019,
+      "LTC": -0.03
+     },
+     "avg_funding_bps": 0.01,
+     "funding_covered_pct": 100.0
+    },
+    "OOS": {
+     "n": 0
+    },
+    "FWD": {
+     "n": 0
+    }
+   }
+  }
+ },
+ "seconds": 39.5,
+ "run_utc": "2026-12-07T07:11:48Z"
+}

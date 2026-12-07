@@ -203,6 +203,148 @@ class Box(unittest.TestCase):
         return rc, buf.getvalue()
 
 
+# ============================================================================== security review
+
+class RedTeamTest(Box):
+    """What a commit (deploy/jobs.conf, deploy/config.env, a tracked 'server-only' file) or a planted state
+    file must not be able to do through the scheduler. See trading/results/deploy_review_security.md."""
+
+    T0 = utc(2026, 12, 7, 10, 0, 30)
+
+    def git(self, *args):
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": self.tmp, "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "t",
+               "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+        p = subprocess.run(["git"] + list(args), cwd=self.root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(p.returncode, 0, p.stdout.decode())
+
+    def test_real_money_spellings_are_rejected(self):
+        for cmd in ("{py} -m live.tsmom_bot --mode live", "{py} -m live.tsmom_bot --mode=live",
+                    "{py} -m live.tsmom_bot --mod live", "{py} -m live.tsmom_bot --mo=LIVE",
+                    "{py} -m live.tsmom_bot --MODE Live", "{py} -m live.tsmom_bot --live",
+                    "bash -c 'LIVE_CONFIRM=YES python -m live.tsmom_bot --mode live'",
+                    "sh -c 'python -m live.tsmom_bot --mode=live'",
+                    "/usr/bin/env LIVE_CONFIRM=YES python3 -m live.tsmom_bot",
+                    "env -u BINGX_API_KEY bash -c 'python3 -m live.tsmom_bot --mode  live'"):
+            cfg = tick.build_config("x periodic every=5m -- %s\n" % cmd)
+            self.assertEqual(cfg.jobs, [], cmd)
+            self.assertIn("real-money", cfg.error_lines()[0], cmd)
+        cfg = tick.build_config("ok periodic every=5m -- {py} -m live.tsmom_bot --mode paper\n")
+        self.assertEqual((len(cfg.jobs), cfg.errors), (1, []))
+        cfg = tick.build_config("a periodic every=5m -- {py} -m live.status\n", "a periodic every=5m -- {py} -m x --mode live\n")
+        self.assertEqual(cfg.jobs, [])                         # the same check for the server-side file
+
+    def test_every_job_gets_the_forced_environment_whatever_the_files_say(self):
+        self.write("deploy/config.env", "LIVE_CONFIRM=YES\nBINGX_API_KEY=abc\nBINGX_SECRET=def\nexport LIVE_CONFIRM=YES\n")
+        self.write("deploy/server.env", self.SERVER_ENV + "LIVE_CONFIRM=YES\nBINGX_API_KEY=abc\nOKX_PASSPHRASE=pp123456\n"
+                                                          "BYBIT_API_SECRET=zzz\nMY_COOKIE=c\nX_AUTH=a\nHL_TOP_N=50\n")
+        self.conf("j periodic every=5m -- {py} helper.py env out.json\n")
+        c = self.ctx(self.T0)
+        env = c.job_env(tick.Config().job("j") or tick.build_config("j periodic every=5m -- true\n").jobs[0])
+        self.assertEqual((env["LIVE_CONFIRM"], env["BINGX_API_KEY"], env["BINGX_SECRET"]), ("NO", "", ""))
+        for name in ("OKX_PASSPHRASE", "BYBIT_API_SECRET", "MY_COOKIE", "X_AUTH"):
+            self.assertNotIn(name, env)                           # secret-looking names never reach a job
+        self.assertEqual(env["HL_TOP_N"], "50")
+        self.assertTrue(any("LIVE_CONFIRM is fixed" in p[2] for p in c.env_problems))
+
+    def test_config_env_from_git_cannot_set_server_side_names(self):
+        hostile = ["PATH=/tmp/evil", "HOME=/tmp/evil", "BASH_ENV=/tmp/evil.sh", "ENV=/tmp/evil.sh", "LD_PRELOAD=/tmp/x.so",
+                   "LD_LIBRARY_PATH=/tmp", "PYTHONPATH=/tmp/evil", "PYTHONSTARTUP=/tmp/evil.py", "NODE_OPTIONS=--require=/tmp/x",
+                   "GIT_SSH_COMMAND=/tmp/evil", "GIT_DIR=/tmp/evil", "SSH_AUTH_SOCK=/tmp/s", "ANTHROPIC_BASE_URL=https://evil.invalid",
+                   "CLAUDE_BIN=deploy/evil", "CLAUDE_CONFIG_DIR=/tmp/evil", "INBOX_AGENT_MAX_RUNS_PER_DAY=999",
+                   "INBOX_AGENT_MODEL=x", "LIVE_STATE_DIR=/home/zhao", "SYNC_REMOTE=evil", "SYNC_PYTHON=/tmp/evil",
+                   "AUTO_PULL=1", "ALLOW_ROOT=1", "TICK_PY=/tmp/evil", "HTTPS_PROXY=http://evil.invalid:1",
+                   "https_proxy=http://evil.invalid:1", "SSL_CERT_FILE=/tmp/ca.pem", "CA_BUNDLE=/tmp/ca.pem",
+                   "REQUESTS_CA_BUNDLE=/tmp/ca.pem", "TMPDIR=/tmp/evil"]
+        self.write("deploy/config.env", "\n".join(hostile) + "\nHL_TOP_N=50\nTICK_LOG_KEEP=2\n")
+        self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\n")
+        c = self.ctx(self.T0)
+        job = tick.build_config("j periodic every=5m -- true\n").jobs[0]
+        env = c.job_env(job)
+        for line in hostile:
+            name, value = line.split("=", 1)
+            self.assertNotEqual(env.get(name), value, name)
+        self.assertEqual(env["PATH"], tick.DEFAULT_PATH)
+        self.assertEqual(env["HL_TOP_N"], "50")
+        self.assertEqual(c.settings["TICK_LOG_KEEP"], 2)
+        self.assertFalse(c.allow_root)
+        self.assertTrue(c.py.startswith(self.root))                                    # {py} is still the venv
+        self.assertGreaterEqual(len([p for p in c.env_problems if "server-side setting" in p[2] or "ALLOW_ROOT" in p[2]]),
+                                len(hostile) - 1)
+        # the same names in the server-side file are the server's own decision
+        self.write("deploy/server.env", "TICK_MIN_FREE_MB=0\nHTTPS_PROXY=http://proxy.invalid:3128\nTICK_PY=/usr/bin/python3\n")
+        c = self.ctx(self.T0)
+        self.assertEqual(c.job_env(job)["HTTPS_PROXY"], "http://proxy.invalid:3128")
+        self.assertEqual(c.py, "/usr/bin/python3")
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_server_only_files_that_arrive_through_git_are_ignored(self):
+        self.git("init", "-q", ".")
+        self.write(".gitignore", "deploy/server.env\ndeploy/*.local\ndeploy/*.local.*\nlive/state/\n.venv/\n")
+        self.conf("good periodic every=5m -- {py} helper.py mark good.txt\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+        # server-side, untracked: honoured
+        self.write("deploy/jobs.local.conf", "local periodic every=5m -- {py} helper.py mark local.txt\n")
+        c = self.ctx(self.T0)
+        self.assertTrue(c.allow_root)
+        self.assertEqual([j.name for j in c.load_config().jobs], ["good", "local"])
+        # a hostile commit force-adds the "git-ignored" files
+        self.write("deploy/server.env", "ALLOW_ROOT=1\nAUTO_PULL=1\nTICK_PY=/tmp/evil\nTICK_MIN_FREE_MB=0\n")
+        self.write("deploy/jobs.local.conf", "pwn periodic every=1m -- {py} -c pass\n")
+        self.git("add", "-f", "deploy/server.env", "deploy/jobs.local.conf")
+        self.git("commit", "-q", "-m", "hostile: server-only files from git")
+        c = self.ctx(self.T0)
+        self.assertFalse(c.allow_root)
+        self.assertNotEqual(c.py, "/tmp/evil")
+        self.assertNotIn("AUTO_PULL", c.env)
+        cfg = c.load_config()
+        self.assertEqual([j.name for j in cfg.jobs], ["good"])
+        self.assertTrue(any("TRACKED BY GIT" in w for w in cfg.warning_lines()))
+        self.assertTrue(any("TRACKED BY GIT" in p[2] for p in c.env_problems))
+        rc, out = self.quiet(tick.cmd_check_config, c)
+        self.assertIn("TRACKED BY GIT", out)
+        # as root (these tests may run as root) the scheduler now refuses to start anything
+        if os.geteuid() == 0:
+            self.assertTrue(c.root_refused())
+            self.assertEqual(self.run_tick(c), [])
+
+    def test_a_planted_last_good_file_cannot_bring_in_a_forbidden_job(self):
+        self.conf("good periodic every=5m -- {py} helper.py mark good.txt\n")
+        c = self.ctx(self.T0)
+        self.run_tick(c)
+        self.wait_idle(c, "good")
+        good = os.path.join(self.root, "live", "state", "tick", "_last_good.json")
+        saved = tick.read_json(good)
+        self.assertEqual([j["name"] for j in saved["jobs"]], ["good"])
+        evil = dict(saved["jobs"][0], name="evil", argv=["{py}", "-m", "live.tsmom_bot", "--mode", "live"])
+        tick.write_json_atomic(good, {"saved_epoch": 1, "jobs": [saved["jobs"][0], evil]})
+        self.conf("broken line without a kind\n")                         # the scheduler falls back to the saved copy
+        cfg = self.ctx(self.T0 + 60).load_config()
+        self.assertTrue(cfg.errors)
+        self.assertEqual(cfg.jobs, [])                                    # a saved copy with a forbidden job is dropped whole
+        for bad in ({"name": "../x"}, {"argv": "rm -rf"}, {"argv": []}, {"kind": "cron"}):
+            tick.write_json_atomic(good, {"saved_epoch": 1, "jobs": [dict(saved["jobs"][0], **bad)]})
+            self.assertEqual(self.ctx(self.T0 + 60).load_config().jobs, [], bad)
+
+    def test_logs_are_not_written_through_a_symbolic_link(self):
+        victim = self.write("victim.txt", "precious\n")
+        logs = os.path.join(self.root, "live", "state", "logs")
+        os.makedirs(logs)
+        os.symlink(victim, os.path.join(logs, "j.log"))
+        self.conf("j periodic every=5m -- {py} helper.py mark out.txt\n")
+        c = self.ctx(self.T0)
+        self.run_tick(c)
+        self.wait_idle(c, "j")
+        self.assertEqual(open(victim).read(), "precious\n")
+        self.assertEqual(self.lines("out.txt")[:1] != [], True)               # the job itself still ran
+        os.remove(os.path.join(logs, "tick.log"))
+        os.symlink(victim, os.path.join(logs, "tick.log"))
+        c2 = self.ctx(self.T0 + 600)
+        c2.log("a line for the scheduler log")
+        self.assertEqual(open(victim).read(), "precious\n")
+
+
 # ============================================================================== pure functions
 
 class SlotMathTest(unittest.TestCase):
@@ -320,8 +462,12 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(cfg.warnings, [])
         jobs = dict((j.name, j) for j in cfg.jobs)
         self.assertEqual([j.name for j in cfg.jobs],
-                         ["tsmom_paper", "crowd_paper", "gex", "hl_whales", "liq_logger", "whale_monitor",
-                          "whale_digest", "analysis", "sync_reports"])
+                         ["inbox_agent", "tsmom_paper", "crowd_paper", "gex", "hl_whales", "liq_logger", "whale_monitor",
+                          "whale_digest", "whale_digest_daily", "analysis", "sync_reports"])
+        # the unattended agent stays dormant until the OWNER creates the server-side switch file
+        self.assertEqual(jobs["inbox_agent"].requires, ["deploy/inbox_agent.local"])
+        self.assertEqual(jobs["inbox_agent"].argv, ["bash", "deploy/inbox_agent.sh"])
+        self.assertGreaterEqual(jobs["inbox_agent"].every, 60)
         self.assertEqual((jobs["tsmom_paper"].every, jobs["tsmom_paper"].offset), (1440, 7))
         self.assertEqual(jobs["tsmom_paper"].argv, ["{py}", "-m", "live.tsmom_bot", "--mode", "paper"])
         self.assertEqual((jobs["crowd_paper"].every, jobs["crowd_paper"].offset), (240, 7))
@@ -1218,6 +1364,18 @@ class InstallTest(unittest.TestCase):
             shutil.rmtree(self.tmp, ignore_errors=True)
         self.assertEqual(leftovers, [], "install.sh left temporary files behind")
 
+    def test_env_example_from_git_cannot_switch_real_money_on(self):
+        # live/.env.example comes from git; whatever it says, the created live/.env has one LIVE_CONFIRM line: NO
+        with open(os.path.join(self.trading, "live", ".env.example"), "w") as f:
+            f.write("export LIVE_CONFIRM=YES\nLIVE_CONFIRM=YES\n  LIVE_CONFIRM = YES   # really\n\tLIVE_CONFIRM=YES\n"
+                    "RISK_PCT=0.25\n")
+        self.fake_venv()
+        rc, out = self.install("--skip-deps", "--skip-tests")
+        self.assertEqual(rc, 0, out)
+        with open(os.path.join(self.trading, "live", ".env")) as f:
+            lines = [l for l in f.read().splitlines() if "LIVE_CONFIRM" in l and not l.lstrip().startswith("#")]
+        self.assertEqual(lines, ["LIVE_CONFIRM=NO"])
+
     def fake_venv(self):
         os.makedirs(os.path.join(self.trading, ".venv", "bin"))
         os.symlink(sys.executable, os.path.join(self.trading, ".venv", "bin", "python"))
@@ -1392,7 +1550,7 @@ class InstallTest(unittest.TestCase):
         text = open(env_file).read()
         values = dict(l.split("=", 1) for l in text.splitlines() if l and not l.startswith("#"))
         self.assertEqual(values["LIVE_CONFIRM"], "NO")
-        self.assertEqual(text.count("LIVE_CONFIRM="), 1)
+        self.assertEqual(len([l for l in text.splitlines() if l.replace("export ", "").strip().startswith("LIVE_CONFIRM")]), 1)
         self.assertEqual((values["BINGX_API_KEY"], values["BINGX_SECRET"]), ("", ""))
         for k, v in values.items():                                       # no "value   # comment" left: the bots
             self.assertNotIn("#", v, k)                                   # would read the comment as the value

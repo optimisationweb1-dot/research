@@ -4,47 +4,39 @@
 Протокол проверки заморожен в `trading/research/loggers_prereg.md`.
 
 ## Коротко: что сделать на сервере
+Отдельно ставить ничего не нужно. Логгеры, анализ и отправка отчётов входят в общий набор и ставятся одной
+процедурой — `trading/deploy/SERVER_RUNBOOK.md`:
 ```bash
-cd ~/research && git pull
-cd trading
-python3 -m pip install numpy pandas ccxt websockets     # numpy и pandas нужны только для анализа
-python3 -m live.status                                   # одна страница состояния, можно вставить в чат
-python3 -m live.analysis.run_all                         # отчёт: live/state/analysis_report.md (< 150 строк)
-sudo systemctl restart liq-logger                        # чтобы заработал логгер ликвидаций v2
+cd ~/research-trading/trading
+bash deploy/install.sh            # venv в trading/.venv, библиотеки, live/.env, самопроверка; sudo не нужен
+bash deploy/install.sh --cron     # одна строка в crontab: планировщик deploy/tick.py раз в минуту
+python3 deploy/tick.py --list     # таблица задач
+.venv/bin/python -m live.status   # одна страница состояния
 ```
-Отчёт `live/state/analysis_report.md` и вывод `python3 -m live.status` можно присылать как есть: ключей,
-баланса счёта и адресов там нет.
+Отчёт `live/state/analysis_report.md` и вывод `live.status` уходят в ветку `server-sync` сами (задача
+`sync_reports`, раз в час, после проверки на секреты): ключей, баланса счёта и адресов там нет.
 
-## Установка логгеров (cron + systemd)
-`crontab -e` (время сервера должно быть UTC; иначе первой строкой `CRON_TZ=UTC`):
-```cron
-# GEX: Deribit BTC/ETH + IBIT, каждые 15 минут
-*/15 * * * * cd $HOME/research/trading && /usr/bin/python3 -m live.loggers.gex_logger >> live/state/gex_cron.log 2>&1
-# киты Hyperliquid, каждые 15 минут со сдвигом 3 минуты (первый прогон суток ~3 мин, остальные ~1 мин)
-3-59/15 * * * * cd $HOME/research/trading && /usr/bin/python3 -m live.loggers.hl_whales_logger >> live/state/hl_cron.log 2>&1
-# раз в неделю: состояние и отчёт в файл (по желанию)
-17 6 * * 1 cd $HOME/research/trading && /usr/bin/python3 -m live.analysis.run_all --quiet >> live/state/analysis_cron.log 2>&1
-# 1-го числа: сжать файлы позиций прошлых месяцев (по желанию, см. «Диск»)
-41 5 1 * * cd $HOME/research/trading && /usr/bin/python3 -m live.loggers.hl_whales_logger --compact >> live/state/hl_cron.log 2>&1
-```
-`/etc/systemd/system/liq-logger.service` (ликвидации — постоянный процесс):
-```ini
-[Unit]
-Description=liquidations logger
-After=network-online.target
-[Service]
-WorkingDirectory=/root/research/trading
-ExecStart=/usr/bin/python3 -m live.loggers.liq_logger
-Restart=always
-RestartSec=10
-[Install]
-WantedBy=multi-user.target
-```
-```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now liq-logger
-journalctl -u liq-logger -n 20        # раз в 5 минут строка heartbeat: conn=1 msgs+… rows+…
-```
-Пути `/root/research/trading` и `/usr/bin/python3` подставьте свои (`which python3`).
+## Установка логгеров: один планировщик
+Задачи описаны в `deploy/jobs.conf`, время — UTC независимо от часового пояса сервера:
+
+| Задача | Когда | Что запускает |
+|---|---|---|
+| `gex` | каждые 15 минут | `live.loggers.gex_logger` (Deribit BTC/ETH + IBIT) |
+| `hl_whales` | каждые 15 минут со сдвигом 3 минуты | `live.loggers.hl_whales_logger` (прогон 1–3 мин) |
+| `liq_logger` | постоянный процесс, планировщик перезапускает его при падении и при изменении кода | `live.loggers.liq_logger` |
+| `analysis` | раз в сутки в 01:30 | `live.analysis.run_all` |
+
+- **Не добавляйте** отдельные строки cron и unit-файл systemd `liq-logger`: вместе с планировщиком каждая
+  задача пойдёт дважды. Если они остались от старой установки — уберите их перед `install.sh --cron`.
+- Журнал каждой задачи: `live/state/logs/<задача>.log`; у логгера ликвидаций раз в 5 минут строка `heartbeat`.
+- Запустить задачу вручную: `python3 deploy/tick.py --run gex`. Перезапустить логгер ликвидаций:
+  `python3 deploy/tick.py --restart liq_logger`.
+- Изменить период или выключить задачу только на этом сервере: строка в `deploy/jobs.local.conf`
+  (например, `hl_whales enabled=no`), затем `python3 deploy/tick.py --check-config`.
+- Сжатие файлов прошлых месяцев уже включено в `deploy/config.env` (`GEX_GZIP_PAST_MONTHS=1`,
+  `HL_GZIP_PAST_MONTHS=1`).
+
+Команды `python3 -m live...` ниже на сервере запускаются как `.venv/bin/python -m live...` из папки `trading/`.
 
 ## Что изменилось в логгерах (v2) и почему
 Старые файлы остаются читаемыми: колонки и ключи v1 не переименованы и не удалены, только добавлены новые.
@@ -121,7 +113,7 @@ python3 -m live.loggers.hl_whales_logger --compact --dry-run   # показат�
 python3 -m live.loggers.hl_whales_logger --compact
 python3 -m live.loggers.gex_logger --compact
 ```
-Либо автоматически: `HL_GZIP_PAST_MONTHS=1`, `GEX_GZIP_PAST_MONTHS=1` в окружении cron.
+Либо автоматически: `HL_GZIP_PAST_MONTHS=1`, `GEX_GZIP_PAST_MONTHS=1` (на сервере уже заданы в `deploy/config.env`).
 
 ## Анализ: `python3 -m live.analysis.run_all`
 - Читает `live/state/{gex,hl,liq}/`. Переживает отсутствие папок, пропуски, оборванные строки, битый gzip,

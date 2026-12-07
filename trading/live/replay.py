@@ -670,14 +670,14 @@ def _read_csv_rows(path):
 
 def replay_tsmom(start, end=None, symbols=("BTC", "ETH"), equity=1000.0, risk=0.25, max_open_risk=3.0,
                  dd_halt=15.0, mode="live", hedged=False, leverage=3, bot_dir=None, state_dir=None,
-                 account_hedged=None, sim=None, skip_days=(), keep_state=False, label=""):
+                 account_hedged=None, sim=None, skip_days=(), keep_state=False, label="", bots=None):
     """Run live.tsmom_bot.run() once per day at 00:07 UTC from `start` to the last closed daily candle.
 
     mode='live'  -> BingXBroker against SimExchange (what the real-money bot should have done)
     mode='paper' -> PaperBroker (what `--mode paper` should have printed)
     skip_days    -> iterable of 'YYYY-MM-DD' on which the cron run is skipped (downtime experiments)
     Returns dict(journal, curve, events, state, state_dir, sim, messages)."""
-    tb, _ = load_bots(bot_dir)
+    tb, _ = bots or load_bots(bot_dir)
     s0 = ms(start) // DAY * DAY
     if sim is None:
         sim = build_sim(symbols, s0, tfs=("1d",), equity=equity,
@@ -1003,10 +1003,10 @@ class _Resp(io.BytesIO):
 
 def replay_crowd(start, end=None, symbols=tuple(MAIN10), equity=1000.0, risk=0.25, ratio="ideal", stamps="api",
                  rounding=True, api_model="observed", bot_dir=None, state_dir=None, sim=None, skip_runs=(),
-                 keep_state=False, label="", history_days=31, ratio_series=None):
+                 keep_state=False, label="", history_days=31, ratio_series=None, bots=None):
     """Run live.crowd_bot.run() every 4 hours at :07 UTC from `start` to the last closed 4h candle for
     which the ratio archive exists. Returns dict(journal, curve, events, state_dir, sim, messages)."""
-    _, cb = load_bots(bot_dir)
+    _, cb = bots or load_bots(bot_dir)
     s0 = ms(start) // H4 * H4
     if sim is None:
         sim = build_sim(symbols, s0, tfs=("4h",), equity=equity, with_mark=False)
@@ -1233,3 +1233,508 @@ def match_trades(journal, eng, tol_ms):
     only_replay = [i for i in journal.index if i not in {a for a, _ in pairs}]
     only_engine = [k for k in eng.index if k not in used]
     return pairs, only_replay, only_engine
+
+
+# =========================================================================== diagnostics for the report
+
+def binance_candles(base, tf, since_ms, until_ms=None):
+    """Binance USD-M candles from the project's archive cache (bt.data), in SimExchange row format."""
+    from bt.data import load
+    df = load(base + "USDT", tf)
+    t = _to_ms(df.index)
+    m = t >= since_ms
+    if until_ms is not None:
+        m &= t < until_ms
+    return np.column_stack([t[m], df["open"].to_numpy(float)[m], df["high"].to_numpy(float)[m],
+                            df["low"].to_numpy(float)[m], df["close"].to_numpy(float)[m], df["volume"].to_numpy(float)[m]])
+
+
+def min_size_table(symbols, start, equity=1000.0, risk=0.25):
+    """Per symbol: lot step, and what one lot costs in risk dollars (step * |price - stop|) on every day of
+    the window -> can the bot trade it at `risk`% of `equity`, and how far is the realised risk from the plan."""
+    tb, _ = load_bots()
+    mk = bingx_markets(symbols=symbols)["markets"]
+    s0 = ms(start) // DAY * DAY
+    out = []
+    for b in symbols:
+        m = mk.get(usym(b))
+        if not m:
+            out.append({"symbol": b, "listed": False})
+            continue
+        rows = bingx_candles(b, "1d", s0 - 170 * DAY)
+        step, mn = m["precision"]["amount"], m["limits"]["amount"]["min"] or 0
+        lot_risk, real = [], []
+        for i in range(len(rows)):
+            if rows[i][0] < s0 - DAY or rows[i][0] + DAY > rows[-1][0]:
+                continue
+            sig = tb.signal_from_candles(rows[:i + 1][-150:])
+            if not sig:
+                continue
+            dist = sig["close"] * sig["stop_dist"]
+            lot = max(step, mn) * dist
+            lot_risk.append(lot)
+            want = equity * risk / 100 / dist
+            q = math.floor(want / step + 1e-9) * step
+            real.append(q * dist / (equity * risk / 100) if q >= max(step, mn) else 0.0)
+        lot_risk, real = np.array(lot_risk), np.array(real)
+        out.append({"symbol": b, "listed": True, "lot_step": step, "min_qty": mn, "min_notional_usdt": m["limits"]["cost"]["min"],
+                    "price_last": rows[-1][4], "one_lot_risk_usd_median": round(float(np.median(lot_risk)), 3),
+                    "one_lot_risk_usd_max": round(float(lot_risk.max()), 3),
+                    "min_equity_for_one_lot_usd": round(float(lot_risk.max()) / (risk / 100), 0),
+                    "days_untradable_pct": round(100 * float((real == 0).mean()), 1),
+                    "realised_risk_share_median": round(float(np.median(real)), 2),
+                    "realised_risk_share_min": round(float(real.min()), 2)})
+    return pd.DataFrame(out)
+
+
+def open_gap_stats(symbols, start, end_ms):
+    """Approximation A1: how far is the price 5-10 minutes after the daily open from the open itself?
+    Binance 5m bars (the BingX intraday history is not cached): |ln(price / open)| in bps."""
+    from bt.data import load
+    s0, vals = ms(start), []
+    for b in symbols:
+        df = load(b + "USDT", "5m", start=iso(s0 - DAY, "%Y-%m-%d"))
+        t = _to_ms(df.index)
+        m = (t % DAY == 5 * MIN) & (t >= s0) & (t < end_ms)
+        day_open = df["open"].to_numpy(float)[(t % DAY == 0) & (t >= s0) & (t < end_ms)]
+        p5, p10 = df["open"].to_numpy(float)[m], df["close"].to_numpy(float)[m]
+        n = min(len(day_open), len(p5))
+        vals.append(np.abs(np.log((p5[:n] + p10[:n]) / 2 / day_open[:n])) * 1e4)
+    v = np.concatenate(vals)
+    return {"n": int(len(v)), "median_bps": round(float(np.median(v)), 1), "p90_bps": round(float(np.percentile(v, 90)), 1),
+            "p99_bps": round(float(np.percentile(v, 99)), 1), "max_bps": round(float(v.max()), 1)}
+
+
+def funding_estimate(journal, end_ms):
+    """A5: funding is not simulated. Rough size of it from BINANCE settlement rates (proxy for BingX;
+    the monthly archive may end before the replay does). USD, negative = paid by the bot."""
+    tot, last = 0.0, None
+    for _, r in journal.iterrows():
+        path = os.path.join(TRADING, "data", "funding", f"{r['symbol']}USDT.parquet")
+        if not os.path.exists(path):
+            return None
+        f = pd.read_parquet(path)
+        t = _to_ms(f["ts"])
+        a = ms(r["entry_time"])
+        b = ms(r["exit_time"]) if r["exit_time"] else end_ms
+        m = (t > a) & (t <= b)
+        d = 1 if r["side"] == "long" else -1
+        tot += -d * float(f["funding"].to_numpy(float)[m].sum()) * r["qty"] * r["entry"]
+        last = int(t.max()) if last is None else min(last, int(t.max()))
+    return {"usd": round(tot, 2), "rates_until": iso(last) if last else None}
+
+
+def _save(df, name):
+    path = os.path.join(RESULTS, name)
+    df.to_csv(path, index=False, float_format="%.8g")
+    return path
+
+
+def _jsonable(o):
+    if isinstance(o, (np.floating,)):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    raise TypeError(type(o))
+
+
+def _crowd_job(job):
+    """One crowd replay in a worker process (see run_all)."""
+    name, kw = job
+    kw = dict(kw)
+    start = kw.pop("start")
+    if kw.pop("_binance", False):
+        mk10 = bingx_markets(symbols=MAIN10)["markets"]
+        cs = {(usym(b), "4h"): binance_candles(b, "4h", ms(start) - 75 * DAY) for b in MAIN10}
+        kw["sim"] = SimExchange(cs, mk10)
+    d = patched_copy() if kw.pop("_patched", False) else None
+    try:
+        res = replay_crowd(start, bot_dir=d, **kw)
+    finally:
+        if d:
+            shutil.rmtree(d.rsplit(os.sep + "trading" + os.sep, 1)[0], ignore_errors=True)
+    return {"name": name, "summary": summarize_replay(res), "journal": res["journal"], "curve": res["curve"], "end": res["end"],
+            "events": res["events"], "n_msgs": len(res["messages"]), "requests": res["ratio_requests"],
+            "warnings": int(sum("WARNING" in t for _, t in res["messages"]))}
+
+
+def run_all(start="2026-10-01", equity=1000.0, risk=0.25, log=print):
+    """Everything behind results/replay_2026Q4.md. Writes results/replay_*.csv|json (all small)."""
+    S = {"generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), "start": start, "equity": equity,
+         "risk_pct": risk, "tsmom": {}, "crowd": {}, "xcheck": {}, "notes": {}}
+    mk = bingx_markets()
+    json.dump({"fetched": mk.get("fetched"), "source": mk.get("source"),
+               "markets": {k: {kk: v.get(kk) for kk in _MK_KEYS + ("fees_info",)} for k, v in mk["markets"].items()}},
+              open(MARKETS_SNAPSHOT, "w"), indent=1)
+    patched = patched_copy() if os.path.exists(PATCH_FILE) and not patch_already_applied() else None
+
+    # ---------------------------------------------------------------- TSMOM scenarios
+    events = []
+    scen = {"btc_eth": ("BTC", "ETH"), "all20": tuple(ALL20)}
+    keep = {}
+    for name, syms in scen.items():
+        for mode in ("live", "paper"):
+            res = replay_tsmom(start, symbols=syms, equity=equity, risk=risk, mode=mode, label=f"{name}_{mode}")
+            key = name if mode == "live" else f"{name}_paper"
+            keep[key] = res
+            _save(res["journal"], f"replay_tsmom_{key}.csv")
+            _save(res["curve"], f"replay_tsmom_{key}_equity.csv")
+            ev = res["events"].copy()
+            ev.insert(0, "scenario", key)
+            events.append(ev)
+            S["tsmom"][key] = summarize_replay(res)
+            j = res["journal"]
+            S["tsmom"][key]["by_reason"] = {k: int(v) for k, v in j["reason"].value_counts().items()}
+            S["tsmom"][key]["realised_risk_share_mean"] = round(float((j["risk_usd"] / j["risk_planned"]).mean()), 3)
+            S["tsmom"][key]["funding_estimate"] = funding_estimate(j, ms(res["end"]) + RUN_OFFSET)
+            S["tsmom"][key]["skips_by_symbol"] = {k: int(v) for k, v in ev[ev["event"] == "skipped"]["symbol"].str.split("/").str[0].value_counts().items()}
+            log(f"tsmom {key}: {S['tsmom'][key]['closed']} closed, {S['tsmom'][key]['open']} open, total {S['tsmom'][key]['pnl_total_usd']:+.2f} USDT")
+    ev_all = pd.concat(events, ignore_index=True)
+    # one line per (scenario, event, symbol): first day, last day, count - the raw list repeats the same skip daily
+    agg = ev_all.groupby(["scenario", "event", "symbol"], as_index=False).agg(first=("time", "min"), last=("time", "max"),
+                                                                              runs=("time", "count"), example=("detail", "first"))
+    _save(agg, "replay_tsmom_events.csv")
+
+    # variants on all20 live
+    var = {}
+    base20 = keep["all20"]
+    for vname, kw in (("no_cap", {"max_open_risk": 1e9}), ("last_price_stops", {"_nomark": True}),
+                      ("risk_0.10", {"risk": 0.10}), ("equity_300", {"equity": 300.0}),
+                      ("downtime_oct28_30", {"skip_days": ["2026-10-28", "2026-10-29", "2026-10-30"]}),
+                      ("paper_downtime_oct28_30", {"skip_days": ["2026-10-28", "2026-10-29", "2026-10-30"], "mode": "paper"})):
+        kw = dict(kw)
+        sim = None
+        if kw.pop("_nomark", False):
+            sim = build_sim(ALL20, ms(start), equity=equity, with_mark=False)
+        args = {"symbols": tuple(ALL20), "equity": equity, "risk": risk, "mode": "live"}
+        args.update(kw)
+        res = replay_tsmom(start, sim=sim, **args)
+        var[vname] = summarize_replay(res)
+        var[vname]["crash_first"] = (res["events"][res["events"]["event"] == "CRASH"].head(1).to_dict("records") or [None])[0]
+        var[vname]["n_rows"] = int(len(res["journal"]))
+    if patched:
+        for name, syms in scen.items():
+            res = replay_tsmom(start, symbols=syms, equity=equity, risk=risk, mode="live", bot_dir=patched)
+            a, b = keep[name]["journal"], res["journal"]
+            same = len(a) == len(b) and bool(np.allclose(a["pnl_usd"].to_numpy(), b["pnl_usd"].to_numpy(), equal_nan=True))
+            var[f"patched_{name}"] = dict(summarize_replay(res), identical_trades_to_shipped=same)
+        for vname, kw in (("patched_risk_0.10", {"risk": 0.10}), ("patched_equity_300", {"equity": 300.0})):
+            args = {"symbols": tuple(ALL20), "equity": equity, "risk": risk, "mode": "live", "bot_dir": patched}
+            args.update(kw)
+            var[vname] = summarize_replay(replay_tsmom(start, **args))
+    S["tsmom"]["variants_all20"] = var
+
+    # start-date sensitivity
+    rows = []
+    for k in range(14):
+        d = iso(ms(start) + k * DAY, "%Y-%m-%d")
+        for name, syms in scen.items():
+            r = summarize_replay(replay_tsmom(d, symbols=syms, equity=equity, risk=risk, mode="live"))
+            rows.append({"scenario": name, "launch": d, "closed": r["closed"], "open": r["open"], "pnl_closed_usd": r["pnl_closed_usd"],
+                         "pnl_open_usd": r["pnl_open_usd"], "pnl_total_usd": r["pnl_total_usd"], "max_dd_pct_mtm": r["max_dd_pct_mtm"],
+                         "avg_R_closed": r["stats_closed"]["avg_R"], "sum_R_all": r["stats_all_incl_open"]["sum_R"]})
+    sens = pd.DataFrame(rows)
+    _save(sens, "replay_tsmom_start_sensitivity.csv")
+    S["tsmom"]["start_sensitivity"] = {n: {"min": float(g["pnl_total_usd"].min()), "max": float(g["pnl_total_usd"].max()),
+                                           "median": float(g["pnl_total_usd"].median()), "launch_of_min": g.loc[g["pnl_total_usd"].idxmin(), "launch"],
+                                           "launch_of_max": g.loc[g["pnl_total_usd"].idxmax(), "launch"]}
+                                       for n, g in sens.groupby("scenario")}
+    log("tsmom sensitivity done")
+
+    # min size
+    _save(min_size_table(ALL20, start, equity, risk), "replay_min_size.csv")
+
+    # ---------------------------------------------------------------- TSMOM cross-check with bt.engine
+    x = {}
+    try:
+        from bt.data import load
+        end_b = int(_to_ms(load("BTCUSDT", "1d").index)[-1]) + DAY          # first ms after the last Binance daily bar
+        xr = []
+        for name, syms in scen.items():
+            end_day = iso(end_b, "%Y-%m-%d")
+            rp = replay_tsmom(start, end=end_day, symbols=syms, equity=equity, risk=risk, mode="paper")
+            rp_nocap = replay_tsmom(start, end=end_day, symbols=syms, equity=equity, risk=risk, mode="paper", max_open_risk=1e9)
+            rl = replay_tsmom(start, end=end_day, symbols=syms, equity=equity, risk=risk, mode="live")
+            eb_cold = engine_tsmom(syms, start, end_b, "binance", cold=True)
+            ex_cold = engine_tsmom(syms, start, end_b, "bingx", cold=True)
+            eb_warm = engine_tsmom(syms, start, end_b, "binance", cold=False)
+            x[name] = {"window_end": end_day,
+                       "engine_binance_warm": engine_stats(eb_warm), "engine_binance_cold": engine_stats(eb_cold),
+                       "engine_bingx_cold": engine_stats(ex_cold),
+                       "replay_paper_no_cap": summarize_replay(rp_nocap)["stats_all_incl_open"],
+                       "replay_paper": summarize_replay(rp)["stats_all_incl_open"],
+                       "replay_live": summarize_replay(rl)["stats_all_incl_open"]}
+            for lab, j in (("paper_no_cap", rp_nocap["journal"]), ("paper", rp["journal"]), ("live", rl["journal"])):
+                pairs, only_r, only_e = match_trades(j, ex_cold, 3600 * 1000)
+                dR = [float(j.loc[i, "R"] - ex_cold.loc[k, "R"]) for i, k in pairs]
+                x[name][f"match_{lab}_vs_engine_bingx_cold"] = {
+                    "matched": len(pairs), "replay_only": len(only_r), "engine_only": len(only_e),
+                    "max_abs_dR_matched": round(float(np.max(np.abs(dR))), 3) if dR else None,
+                    "replay_only_symbols": sorted(set(j.loc[only_r, "symbol"])), "engine_only_symbols": sorted(set(ex_cold.loc[only_e, "symbol"]))}
+            pairs, only_b, only_x = [], [], []
+            used = set()
+            for i, a in eb_cold.iterrows():                                  # Binance vs BingX engines, trade by trade
+                c = ex_cold[(ex_cold["symbol"] == a["symbol"]) & (ex_cold["dir"] == a["dir"]) & (ex_cold["t_entry"] == a["t_entry"])]
+                c = [k for k in c.index if k not in used]
+                if c:
+                    used.add(c[0])
+                    pairs.append((i, c[0]))
+                else:
+                    only_b.append(i)
+            only_x = [k for k in ex_cold.index if k not in used]
+            diff_exit = sum(1 for i, k in pairs if eb_cold.loc[i, "t_exit"] != ex_cold.loc[k, "t_exit"] or eb_cold.loc[i, "reason"] != ex_cold.loc[k, "reason"])
+            x[name]["binance_vs_bingx_engine_cold"] = {"same_entry": len(pairs), "binance_only": len(only_b), "bingx_only": len(only_x),
+                                                       "same_entry_different_exit": diff_exit,
+                                                       "median_abs_entry_diff_bps": round(float(np.median([abs(eb_cold.loc[i, "entry"] / ex_cold.loc[k, "entry"] - 1) * 1e4 for i, k in pairs])), 2) if pairs else None}
+            pairs, only_r, only_e = match_trades(rl["journal"], ex_cold, 3600 * 1000)
+            for i, k in pairs:
+                a, e = rl["journal"].loc[i], ex_cold.loc[k]
+                xr.append({"scenario": name, "symbol": a["symbol"], "side": a["side"], "entry_time": a["entry_time"], "status": "matched",
+                           "entry_replay": a["entry"], "entry_engine": e["entry"], "exit_replay": a["exit"], "exit_engine": e["exit"],
+                           "reason_replay": a["reason"], "reason_engine": e["reason"], "R_replay": a["R"], "R_engine": round(float(e["R"]), 4)})
+            for i in only_r:
+                a = rl["journal"].loc[i]
+                xr.append({"scenario": name, "symbol": a["symbol"], "side": a["side"], "entry_time": a["entry_time"], "status": "replay only (late entry after the cap freed up)",
+                           "entry_replay": a["entry"], "exit_replay": a["exit"], "reason_replay": a["reason"], "R_replay": a["R"]})
+            for k in only_e:
+                e = ex_cold.loc[k]
+                xr.append({"scenario": name, "symbol": e["symbol"], "side": "long" if e["dir"] > 0 else "short", "entry_time": str(e["t_entry"])[:16],
+                           "status": "engine only (bot skipped: risk cap, or it entered on another day)", "entry_engine": e["entry"],
+                           "exit_engine": e["exit"], "reason_engine": e["reason"], "R_engine": round(float(e["R"]), 4)})
+        _save(pd.DataFrame(xr), "replay_tsmom_xcheck.csv")
+        S["notes"]["open_gap_A1"] = open_gap_stats(ALL20, start, end_b)
+    except FileNotFoundError as e:
+        x["error"] = f"Binance archive cache missing: {e}"
+    S["xcheck"]["tsmom"] = x
+    log("tsmom xcheck done")
+
+    # ---------------------------------------------------------------- crowd (slow: 2 worker processes)
+    jobs = [("intended", {"label": "crowd"}), ("as_shipped_vs_observed_api", {"ratio": "api"}),
+            ("archive_stamps", {"stamps": "archive"}), ("no_api_rounding", {"rounding": False}),
+            ("archive_stamps_no_rounding", {"stamps": "archive", "rounding": False}),
+            ("binance_candles_archive_ratio", {"_binance": True, "stamps": "archive", "rounding": False}),
+            ("binance_candles_api_ratio", {"_binance": True})]
+    if patched:
+        jobs.insert(2, ("patched_vs_observed_api", {"ratio": "api", "_patched": True}))
+    jobs = [(n, dict(kw, start=start, equity=equity, risk=risk)) for n, kw in jobs]
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        out = {r["name"]: r for r in pool.map(_crowd_job, jobs)}
+    res = out["intended"]
+    base_j = res["journal"]
+    _save(base_j, "replay_crowd.csv")
+    _save(res["curve"], "replay_crowd_equity.csv")
+    S["crowd"]["intended"] = res["summary"]
+    S["crowd"]["intended"]["by_reason"] = {k: int(v) for k, v in base_j["reason"].value_counts().items()}
+    S["crowd"]["intended"]["by_side"] = {k: {"n": int(len(g)), "avg_R": round(float(g["R"].mean()), 3), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)}
+                                         for k, g in base_j.groupby("side")}
+    S["crowd"]["intended"]["by_symbol"] = {k: {"n": int(len(g)), "pnl_usd": round(float(g["pnl_usd"].sum()), 2)} for k, g in base_j.groupby("symbol")}
+    log(f"crowd intended: {res['summary']['closed']} closed, total {res['summary']['pnl_total_usd']:+.2f}")
+    keyset = lambda j: set(zip(j["symbol"], j["side"], j["entry_time"]))           # noqa: E731
+
+    def _cmp(j):
+        a_, b_ = keyset(base_j), keyset(j)
+        return {"same_trades": len(a_ & b_), "only_baseline": len(a_ - b_), "only_variant": len(b_ - a_)}
+    sh = out["as_shipped_vs_observed_api"]
+    S["crowd"]["as_shipped_vs_observed_api"] = dict(sh["summary"], runs=sh["n_msgs"], data_error_lines=int((sh["events"]["event"] == "data error").sum()),
+                                                    example=(sh["events"]["detail"].iloc[0] if len(sh["events"]) else ""))
+    if patched:
+        pr = out["patched_vs_observed_api"]
+        S["crowd"]["patched_vs_observed_api"] = dict(pr["summary"], **_cmp(pr["journal"]), requests=pr["requests"], warnings=pr["warnings"])
+    for vname in ("archive_stamps", "no_api_rounding", "archive_stamps_no_rounding"):
+        S["crowd"][vname] = dict(out[vname]["summary"], **_cmp(out[vname]["journal"]))
+    log("crowd variants done")
+
+    # crowd cross-check with bt.engine (Binance bars + archive ratio), on the common window
+    xc = {}
+    try:
+        r_bn_raw, r_bn_api = out["binance_candles_archive_ratio"], out["binance_candles_api_ratio"]
+        xend = min(ms(res["end"]), ms(r_bn_raw["end"]), ms(r_bn_api["end"]))
+        eng = engine_crowd(MAIN10, start, xend + H4)
+        eng = eng[eng["t_entry"] <= pd.Timestamp(xend, unit="ms", tz="UTC")].reset_index(drop=True)
+        cut = lambda j: j[j["entry_time"] <= iso(xend)]                              # noqa: E731
+        j1, j2, j3 = cut(r_bn_raw["journal"]), cut(r_bn_api["journal"]), cut(base_j)
+        xc["common_window_end"] = iso(xend)
+        xc["engine_binance"] = engine_stats(eng)
+        for lab, j in (("replay_binance_candles_archive_ratio", j1), ("replay_binance_candles_api_ratio", j2), ("replay_bingx_candles_api_ratio", j3)):
+            xc[lab] = tstats(j["R"], j["entry_time"])
+        ke = set(zip(eng["symbol"], np.where(eng["dir"] > 0, "long", "short"), [str(t)[:16] for t in eng["t_entry"]]))
+        k1, k2, k3 = keyset(j1), keyset(j2), keyset(j3)
+        xc["steps"] = {"engine -> replay(binance candles, archive ratio)": {"same": len(ke & k1), "engine_only": len(ke - k1), "replay_only": len(k1 - ke)},
+                       "-> replay(binance candles, API-like ratio)": {"same": len(k1 & k2), "dropped": len(k1 - k2), "added": len(k2 - k1)},
+                       "-> replay(BingX candles, API-like ratio) = baseline": {"same": len(k2 & k3), "dropped": len(k2 - k3), "added": len(k3 - k2)},
+                       "engine vs baseline": {"same": len(ke & k3), "engine_only": len(ke - k3), "replay_only": len(k3 - ke)}}
+        e_idx = {(s_, "long" if d > 0 else "short", str(t)[:16]): (R_, rs) for s_, d, t, R_, rs in zip(eng["symbol"], eng["dir"], eng["t_entry"], eng["R"], eng["reason"])}
+        dR = [abs(r["R"] - e_idx[(r["symbol"], r["side"], r["entry_time"])][0]) for _, r in j1[j1["status"] == "closed"].iterrows()
+              if (r["symbol"], r["side"], r["entry_time"]) in e_idx and e_idx[(r["symbol"], r["side"], r["entry_time"])][1] != "end"]
+        xc["max_abs_dR_engine_vs_step1"] = round(float(np.max(dR)), 4) if dR else None
+        xc["n_dR_over_0.01"] = int(np.sum(np.array(dR) > 0.01)) if dR else 0
+        dR3 = [r["R"] - e_idx[(r["symbol"], r["side"], r["entry_time"])][0] for _, r in j3[j3["status"] == "closed"].iterrows()
+               if (r["symbol"], r["side"], r["entry_time"]) in e_idx and e_idx[(r["symbol"], r["side"], r["entry_time"])][1] != "end"]
+        xc["same_trades_engine_vs_baseline_dR"] = {"n": len(dR3), "mean": round(float(np.mean(dR3)), 4), "max_abs": round(float(np.max(np.abs(dR3))), 3),
+                                                   "n_abs_over_0.5": int(np.sum(np.abs(dR3) > 0.5))} if dR3 else None
+        xr = []
+        for k in sorted(ke | k1 | k2 | k3, key=lambda z: (z[2], z[0])):
+            xr.append({"symbol": k[0], "side": k[1], "entry_time": k[2], "in_engine_binance": k in ke, "in_replay_binance_archive": k in k1,
+                       "in_replay_binance_api": k in k2, "in_replay_baseline": k in k3})
+        _save(pd.DataFrame(xr), "replay_crowd_xcheck.csv")
+    except FileNotFoundError as e:
+        xc["error"] = f"Binance archive cache missing: {e}"
+    S["xcheck"]["crowd"] = xc
+    json.dump(S, open(os.path.join(RESULTS, "replay_summary.json"), "w"), indent=1, default=_jsonable)
+    if patched:
+        shutil.rmtree(patched.rsplit(os.sep + "trading" + os.sep, 1)[0], ignore_errors=True)
+    log("written results/replay_summary.json")
+    return S
+
+
+def ratio_check(host="fapi.binance.com", symbols=("BTC", "ETH"), log=print):
+    """Compare the archive column count_long_short_ratio with the REST endpoint over the last 30 days:
+    same values? which stamp shift? (run on the server; fapi is geo-blocked in US clouds)."""
+    import urllib.request
+    now = int(_time.time() * 1000)
+    out = {}
+    for b in symbols:
+        api, st = {}, now - 30 * DAY + 20 * MIN
+        while st < now:
+            en = min(st + 500 * 5 * MIN - 1, now)
+            url = f"https://{host}/futures/data/globalLongShortAccountRatio?symbol={b}USDT&period=5m&limit=500&startTime={st}&endTime={en}"
+            with urllib.request.urlopen(url, timeout=30) as r:
+                for row in json.load(r):
+                    api[int(row["timestamp"])] = float(row["longShortRatio"])
+            st = en + 1
+            _time.sleep(0.3)
+        df = _metrics_frame(b, now - 31 * DAY, now)
+        arch = dict(zip(df["ts"].tolist(), df["ratio"].tolist()))
+        res = {}
+        for shift in (-5, 0, 5):
+            byday = {}
+            for t, v in arch.items():
+                a = api.get(t + shift * MIN)
+                if a is not None:
+                    byday.setdefault(t // DAY * DAY, []).append(abs(a - float(api_round(v))) <= 1.01e-4)
+            res[shift] = byday
+        days = sorted(set().union(*[set(v) for v in res.values()]))
+        conv = {iso(d, "%Y-%m-%d"): max((-5, 0, 5), key=lambda s: np.mean(res[s].get(d, [0]))) for d in days}
+        frac = {iso(d, "%Y-%m-%d"): round(float(np.mean(res[conv[iso(d, '%Y-%m-%d')]].get(d, [0]))), 3) for d in days}
+        out[b] = {"api_rows": len(api), "archive_rows": len(arch), "best_shift_min_by_day": conv, "match_share_at_best_shift": frac}
+        runs, prev = [], None
+        for d in sorted(conv):
+            if conv[d] != prev:
+                runs.append([d, d, conv[d]])
+                prev = conv[d]
+            runs[-1][1] = d
+        log(f"{b}: API rows {len(api)}, archive rows {len(arch)}; API stamp = archive stamp + shift: " +
+            ", ".join(f"{a}..{z}: {s:+d} min" for a, z, s in runs) +
+            f"; share of identical values at that shift: min {min(frac.values()):.3f}")
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Replay of the TSMOM and crowd bots (see live/REPLAY.md)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch", help="refresh the BingX candle/market cache")
+    f.add_argument("--start", default="2026-10-01")
+    f.add_argument("--symbols", nargs="+", default=ALL20)
+    t = sub.add_parser("tsmom", help="replay live.tsmom_bot")
+    t.add_argument("--start", default="2026-10-01")
+    t.add_argument("--end")
+    t.add_argument("--equity", type=float, default=1000.0)
+    t.add_argument("--risk", type=float, default=0.25)
+    t.add_argument("--max-open-risk", type=float, default=3.0)
+    t.add_argument("--dd-halt", type=float, default=15.0)
+    t.add_argument("--symbols", nargs="+", default=ALL20)
+    t.add_argument("--mode", choices=["live", "paper"], default="live")
+    t.add_argument("--hedged", action="store_true")
+    t.add_argument("--skip-days", nargs="*", default=[], help="dates on which the cron run did not happen")
+    c = sub.add_parser("crowd", help="replay live.crowd_bot")
+    c.add_argument("--start", default="2026-10-01")
+    c.add_argument("--end")
+    c.add_argument("--equity", type=float, default=1000.0)
+    c.add_argument("--risk", type=float, default=0.25)
+    c.add_argument("--symbols", nargs="+", default=MAIN10)
+    c.add_argument("--ratio", choices=["ideal", "api"], default="ideal",
+                   help="ideal: archive-backed cache as the bot was meant to have it; api: the bot's own fetch_ratio against the emulated endpoint")
+    c.add_argument("--stamps", choices=["api", "archive", "+5", "-5"], default="api")
+    s = sub.add_parser("sweep", help="TSMOM launch-day sensitivity")
+    s.add_argument("--from", dest="d0", default="2026-10-01")
+    s.add_argument("--to", dest="d1", default="2026-10-14")
+    s.add_argument("--equity", type=float, default=1000.0)
+    s.add_argument("--risk", type=float, default=0.25)
+    s.add_argument("--symbols", nargs="+", default=["BTC", "ETH"])
+    s.add_argument("--mode", choices=["live", "paper"], default="live")
+    xp = sub.add_parser("xcheck", help="cross-check with bt.engine (needs the Binance archive cache)")
+    xp.add_argument("--start", default="2026-10-01")
+    xp.add_argument("--symbols", nargs="+", default=["BTC", "ETH"])
+    rc = sub.add_parser("ratio-check", help="archive vs REST long/short ratio (needs the Binance API)")
+    rc.add_argument("--host", default="fapi.binance.com")
+    rc.add_argument("--symbols", nargs="+", default=["BTC", "ETH"])
+    al = sub.add_parser("all", help="everything behind results/replay_2026Q4.md")
+    al.add_argument("--start", default="2026-10-01")
+    for p in (t, c, s):
+        p.add_argument("--patched", action="store_true", help="use the bots with results/replay_bot_patches.diff applied (temporary copy)")
+        p.add_argument("--out", help="prefix for the CSV files (default: print only)")
+        p.add_argument("--refresh", action="store_true", help="re-download BingX candles first")
+    for p in (t, c):
+        p.add_argument("--state-out", help="keep the bot's own files of the replay (state json, trades csv, bot.log) in this directory")
+    a = ap.parse_args(argv)
+    pd.set_option("display.width", 250)
+    pd.set_option("display.max_columns", 40)
+    if a.cmd == "fetch":
+        return fetch_all(a.start, a.symbols)
+    if a.cmd == "all":
+        return run_all(a.start) and None
+    if a.cmd == "ratio-check":
+        return ratio_check(a.host, a.symbols) and None
+    if a.cmd == "xcheck":
+        from bt.data import load
+        end_b = int(_to_ms(load("BTCUSDT", "1d").index)[-1]) + DAY
+        rp = replay_tsmom(a.start, end=iso(end_b, "%Y-%m-%d"), symbols=a.symbols, mode="paper")
+        for name, tr in (("engine, Binance bars, running since 2023", engine_tsmom(a.symbols, a.start, end_b, "binance", False)),
+                         ("engine, Binance bars, started flat", engine_tsmom(a.symbols, a.start, end_b, "binance", True)),
+                         ("engine, BingX bars, started flat", engine_tsmom(a.symbols, a.start, end_b, "bingx", True))):
+            print(f"{name}: {engine_stats(tr)}")
+        print(f"paper replay: {summarize_replay(rp)['stats_all_incl_open']}")
+        return None
+    if getattr(a, "refresh", False):
+        fetch_all(a.d0 if a.cmd == "sweep" else a.start, a.symbols if a.cmd != "crowd" else ALL20, a.symbols if a.cmd == "crowd" else MAIN10, log=lambda *_: None)
+    bot_dir = patched_copy() if a.patched else None
+    if a.cmd == "sweep":
+        rows = []
+        d = ms(a.d0)
+        while d <= ms(a.d1):
+            r = summarize_replay(replay_tsmom(iso(d, "%Y-%m-%d"), symbols=a.symbols, equity=a.equity, risk=a.risk, mode=a.mode, bot_dir=bot_dir))
+            rows.append({"launch": iso(d, "%Y-%m-%d"), "closed": r["closed"], "open": r["open"], "pnl_closed_usd": r["pnl_closed_usd"],
+                         "pnl_open_usd": r["pnl_open_usd"], "pnl_total_usd": r["pnl_total_usd"], "max_dd_pct_mtm": r["max_dd_pct_mtm"]})
+            d += DAY
+        df = pd.DataFrame(rows)
+        print(df.to_string(index=False))
+        if a.out:
+            df.to_csv(a.out + ".csv", index=False)
+        return None
+    if a.cmd == "tsmom":
+        res = replay_tsmom(a.start, end=a.end, symbols=a.symbols, equity=a.equity, risk=a.risk, max_open_risk=a.max_open_risk,
+                           dd_halt=a.dd_halt, mode=a.mode, hedged=a.hedged, bot_dir=bot_dir, state_dir=a.state_out,
+                           skip_days=a.skip_days, label="tsmom")
+        show = ["symbol", "side", "entry_time", "entry", "qty", "stop", "exit_time", "exit", "reason", "pnl_usd", "R", "equity_after"]
+    else:
+        res = replay_crowd(a.start, end=a.end, symbols=tuple(a.symbols), equity=a.equity, risk=a.risk, ratio=a.ratio, stamps=a.stamps,
+                           bot_dir=bot_dir, state_dir=a.state_out, label="crowd")
+        show = ["symbol", "side", "entry_time", "entry", "qty", "stop", "target", "exit_time", "exit", "reason", "pnl_usd", "R", "equity_after"]
+    print(res["journal"][show].to_string(index=False))
+    ev = res["events"]
+    if len(ev):
+        print("\nEVENTS (first day of each):")
+        print(ev.groupby(["event", "symbol"], as_index=False).agg(first=("time", "min"), runs=("time", "count")).to_string(index=False))
+    print("\nSUMMARY " + json.dumps(summarize_replay(res), default=_jsonable))
+    if a.out:
+        res["journal"].to_csv(a.out + ".csv", index=False, float_format="%.8g")
+        res["curve"].to_csv(a.out + "_equity.csv", index=False)
+        print(f"written {a.out}.csv, {a.out}_equity.csv")
+    return None
+
+
+if __name__ == "__main__":
+    sys.exit(main())

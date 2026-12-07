@@ -34,8 +34,14 @@ SAFETY BY CONSTRUCTION
   4. --dry-run prints the exact list of calls (method + path) and touches neither the network nor the key.
   5. Writes only below live/state/ (outbox/<name>/ and the private folder .zhao_fetch/ for the hash salt).
 
-Python 3.8+. ccxt (any 4.x) is needed for Bybit and BingX; Bitunix uses the standard library only.
-Not tested against real accounts: the cloud sandbox has no keys. See fetch_report.md for what a run covered.
+Exit codes: 0 done (gaps, if any, are listed in fetch_report.md), 1 failed, 2 wrong command line or key file,
+3 the key was refused by the permission rules, 4 blocked by the read-only guard, 5 stopped early (auth error,
+HTTP 403 or call budget in the middle of a run; the files hold what was fetched until then).
+
+Python 3.8+. ccxt is needed for Bybit and BingX (tests pass with ccxt 4.5.64, the last release for Python 3.8,
+and 4.5.96; ccxt 4.2.100 is too old for BingX: the tool then stops with "upgrade ccxt"). Bitunix uses the
+standard library only. Not tested against real accounts: the cloud sandbox has no keys. See fetch_report.md
+for what a run covered.
 Research tool, not financial advice.
 """
 from __future__ import print_function
@@ -91,7 +97,11 @@ _HOOKS = {}      # tests only (never reachable from the command line): adapter, 
 # from (all pages read 2026-12-07). "rule" is the pagination / window rule the fetcher follows.
 # =====================================================================================================
 _BYBIT_DOC = "https://bybit-exchange.github.io/docs/v5/"
-_BINGX_DOC = "https://bingx-api.github.io/docs/"          # single-page app; section names are given per entry
+# BingX has two official doc sites, both single-page apps (their JS bundles were read on 2026-12-07):
+#   https://developers.bingx.com/api-docs/en   the current one ("NEW" below; endpoint ids like "apikey-create")
+#   https://bingx-api.github.io/docs/          the older one ("OLD" below)
+# Where they differ the NEW one is followed and the OLD rule is kept as a fallback (see BingxFetcher.sweep).
+_BINGX_DOC = "https://developers.bingx.com/api-docs/en and https://bingx-api.github.io/docs/"
 _BITUNIX_DOC = "https://www.bitunix.com/api-docs/futures/"
 
 
@@ -134,10 +144,8 @@ SPECS = {
                                                _BYBIT_DOC + "account/transaction-log",
                                                "ledger of the unified account: funding, transfers in/out, trade cash flow",
                                                "window <= 7 days, limit 50, cursor; history 2 years")),
-            ("/v5/account/contract-transaction-log", _e("privateGetV5AccountContractTransactionLog", True,
-                                                        _BYBIT_DOC + "account/contract-transaction-log",
-                                                        "the same ledger for a classic (non-unified) account",
-                                                        "window <= 7 days, limit 50, cursor")),
+            # NOT listed on purpose: /v5/account/contract-transaction-log (ledger of a classic, non-unified
+            # account). Its page is gone from the official docs (HTTP 404 on 2026-12-07), so it cannot be cited.
             ("/v5/position/list", _e("privateGetV5PositionList", True, _BYBIT_DOC + "position",
                                      "open positions; position mode per symbol (positionIdx)", "limit 200, cursor")),
             ("/v5/order/realtime", _e("privateGetV5OrderRealtime", True, _BYBIT_DOC + "order/open-order",
@@ -165,8 +173,9 @@ SPECS = {
         "label": "BingX USDT-M perpetual swap",
         "transport": "ccxt",
         "hosts": ("open-api.bingx.com",),
-        # per-UID limits from the "Rate limits" table of the docs bundle (2026-12-07): 2-10 requests/s per
-        # endpoint (apiPermissions 2, positionSide/dual 2, transferRecord 2, the rest 5 or 10). 0.6 s is below all.
+        # OLD docs, "Rate limits" table (2026-12-07): 2-10 requests/s per UID and endpoint (apiPermissions 2,
+        # positionSide/dual 2, transferRecord 2, the rest 5 or 10). NEW docs: "UID Rate Limit: 5/second | IP Rate
+        # Limit: 2" on the history endpoints (allOrders: IP 3). One call per 0.6 s is below all of them.
         "min_interval": 0.6,
         "public_check": "/openApi/swap/v2/server/time",
         "get": OrderedDict([
@@ -194,22 +203,25 @@ SPECS = {
             ("/openApi/swap/v2/trade/allOrders", _e("swapV2PrivateGetTradeAllOrders", True,
                                                     _BINGX_DOC + " (Trades > Query Order history)",
                                                     "order history: one row per filled order (avg price, qty, fee, PnL)",
-                                                    "window <= 7 days (error 80014 beyond), limit 1000, no cursor: a "
-                                                    "full page is split in two halves")),
+                                                    "window <= 7 days (error 109400 / 80014 beyond), limit 1000, no "
+                                                    "cursor: a full page is split in two halves; without a symbol = all "
+                                                    "symbols (NEW docs), USDT first, then currency=USDC; per symbol if refused")),
             ("/openApi/swap/v2/trade/fillHistory", _e("swapV2PrivateGetTradeFillHistory", True,
                                                       _BINGX_DOC + " (Trades > Query historical transaction details)",
                                                       "single fills, used for the maker / taker flag only",
-                                                      "per symbol; docs: 'up to past 7 days & maximum of 1000'; tried "
-                                                      "for the last 30 days in 7-day windows")),
+                                                      "docs: 'up to past 7 days & maximum of 1000 historical filled "
+                                                      "orders'; pageIndex, pageSize 1000; 7-day windows, newest first, "
+                                                      "at most 28 days, stops at the first refused window")),
             ("/openApi/swap/v2/user/income", _e("swapV2PrivateGetUserIncome", True,
                                                 _BINGX_DOC + " (Account > Get Account Profit and Loss Fund Flow)",
                                                 "ledger: funding fees, trading fees, realized PnL",
-                                                "docs: 'Only keep the last 3 months data'; limit 1000, no cursor: "
-                                                "7-day windows, a full page is split")),
+                                                "OLD docs: 'Only keep the last 3 months data'; limit 1000, no cursor: "
+                                                "7-day windows, a full page is split; USDT first, then currency=USDC")),
             ("/openApi/swap/v1/trade/positionHistory", _e("swapV1PrivateGetTradePositionHistory", True,
                                                           _BINGX_DOC + " (Trades > Query Position History)",
                                                           "closed positions with PnL, fees and funding",
-                                                          "per symbol; span <= 3 months per call; pageSize 100")),
+                                                          "span <= 3 months per call (OLD docs); pageIndex, pageSize 100; "
+                                                          "without a symbol (NEW docs), per symbol if refused")),
             ("/openApi/api/v3/asset/transferRecord", _e("apiV3PrivateGetAssetTransferRecord", True,
                                                         _BINGX_DOC + " (Account & Wallet > Asset transfer records new)",
                                                         "transfers into / out of the futures account: amount, time only",
@@ -315,6 +327,8 @@ _URL_QUERY_RE = re.compile(r"((?:https?|wss?)://[^\s?#\"'<>]+)[?#][^\s\"'<>]*")
 _KV_RE = re.compile(
     r"(?i)((?:x-bapi-[a-z\-]+|x-bx-apikey|x-source-key|api[-_ ]?key|apikey|secret[-_ ]?key|secret|signature|sign"
     r"|passphrase|password|authorization|cookie|nonce)[\"']?\s*[:=]\s*[\"']?)(?!\[removed\]|\[REDACTED\])([^\s\"'&,;}\]]{3,})")
+_AUTH_RE = re.compile(r"(?i)((?:proxy-)?authorization[\"']?\s*[:=]\s*[\"']?)(?!\[removed\])(?:(?:bearer|basic|token|digest)\s+)?"
+                      r"[^\s\"',;}\]]+")
 _LONG_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_\-+=])[A-Za-z0-9_\-+=]{32,}(?![A-Za-z0-9_\-+=])")
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
@@ -346,6 +360,7 @@ class Scrubber(object):
             if v in s:
                 s = s.replace(v, "[REDACTED]")
         s = _URL_QUERY_RE.sub(lambda m: m.group(1) + "?[query-removed]", s)      # idempotent: no blank inside
+        s = _AUTH_RE.sub(lambda m: m.group(1) + "[removed]", s)
         s = _KV_RE.sub(lambda m: m.group(1) + "[removed]", s)
         if strict:                       # text that came from outside (exception, exchange message)
             s = _LONG_TOKEN_RE.sub("[token]", s)
@@ -680,6 +695,8 @@ class CcxtSession(object):
         self.spec = SPECS[exchange]
         self.version = str(getattr(ccxt, "__version__", "?"))
         self._expect = None
+        self._wrapped_calls = 0          # how often OUR fetch wrapper was entered (self-test)
+        self._last_status = None         # HTTP status of the last response (ccxt's error text may not have it)
         cls = getattr(ccxt, exchange, None)
         if cls is None:
             raise UsageError("ccxt %s has no exchange class '%s'" % (self.version, exchange))
@@ -722,6 +739,7 @@ class CcxtSession(object):
             raise GuardViolation(refuse % "the exchange object has no requests session")
 
         def guarded_fetch(url, method="GET", headers=None, body=None):
+            outer._wrapped_calls += 1
             path = guard.check(method, url)                  # raises before any I/O
             if body not in (None, "", b""):
                 guard.blocked += 1
@@ -744,7 +762,9 @@ class CcxtSession(object):
 
             def send(self, request, **kwargs):
                 guard.check(request.method, request.url)
-                return self.inner.send(request, **kwargs)
+                resp = self.inner.send(request, **kwargs)
+                outer._last_status = getattr(resp, "status_code", None)
+                return resp
 
             def close(self):
                 try:
@@ -793,15 +813,22 @@ class CcxtSession(object):
             lambda: session.request("POST", base + "/zhao-guard-selftest"),
             lambda: session.request("GET", "https://example.invalid" + public_path),
         ]
-        if ok:
-            guard.deny_all = True
-            probes.append(lambda: outer._call(public_fn, public_path, {}))     # implicit method -> our fetch?
         for probe in probes:
             try:
                 probe()
                 ok = False
             except GuardViolation:
                 pass
+            except Exception:
+                ok = False
+        if ok:                           # does ccxt's own request path really go through OUR fetch wrapper?
+            guard.deny_all = True
+            seen = self._wrapped_calls
+            try:
+                outer._call(public_fn, public_path, {})
+                ok = False
+            except GuardViolation:
+                ok = self._wrapped_calls == seen + 1
             except Exception:
                 ok = False
         guard.deny_all = False
@@ -814,6 +841,7 @@ class CcxtSession(object):
 
     def _call(self, fn, path, params):
         self._expect = path
+        self._last_status = None
         try:
             return fn(params)
         finally:
@@ -850,12 +878,13 @@ class CcxtSession(object):
                 continue
             raise err                                        # raised outside the except block: no chained context
 
-    @staticmethod
-    def _convert(e, path):
+    def _convert(self, e, path):
         names = set(c.__name__ for c in type(e).__mro__)
         raw = str(e)
-        if re.search(r"\s403\s", raw) or raw.rstrip().endswith(" 403"):
+        if self._last_status == 403:
             kind = "http403"
+        elif self._last_status == 429:
+            kind = "rate_limit"
         elif "PermissionDenied" in names or "AccountNotEnabled" in names or "AccountSuspended" in names:
             kind = "permission"
         elif "AuthenticationError" in names:
@@ -1306,16 +1335,19 @@ class BybitFetcher(object):
             run.position_mode["account"] = "unified" if unified else "classic"
         except ApiError as e:
             run.gap("account_info", None, None, e)
-        try:
-            res = self.result("/v5/account/wallet-balance", {"accountType": "UNIFIED" if unified else "CONTRACT"})
-            lst = res.get("list") or []
-            eq = dec(lst[0].get("totalEquity")) if lst and isinstance(lst[0], dict) else None
-            if eq is None and lst and isinstance(lst[0], dict):          # classic account: sum the USD-like coins
-                eq = sum((dec(c.get("equity")) or Decimal(0)) for c in (lst[0].get("coin") or [])
-                         if str(c.get("coin")) in USD_LIKE)
-            run.equity, run.equity_note = eq, "Bybit totalEquity (USD), all assets of the trading account"
-        except ApiError as e:
-            run.gap("equity", None, None, e)
+        if not unified:
+            run.note("Bybit: the key reports a CLASSIC (non-unified) account. The current official docs describe the "
+                     "ledger and the wallet balance for unified accounts only, so equity, ledger and transfers of the "
+                     "trading account are NOT fetched (see Gaps); funding comes from the execution records.")
+            run.gap("equity", None, None, "classic account: /v5/account/wallet-balance is documented for accountType UNIFIED only")
+        else:
+            try:
+                res = self.result("/v5/account/wallet-balance", {"accountType": "UNIFIED"})
+                lst = res.get("list") or []
+                eq = dec(lst[0].get("totalEquity")) if lst and isinstance(lst[0], dict) else None
+                run.equity, run.equity_note = eq, "Bybit totalEquity (USD), all assets of the unified trading account"
+            except ApiError as e:
+                run.gap("equity", None, None, e)
 
         # --- executions --------------------------------------------------------------------------------
         start, lb = clip_start(run, "fills", run.start)
@@ -1334,10 +1366,14 @@ class BybitFetcher(object):
 
         # --- ledger ------------------------------------------------------------------------------------
         lstart, llb = clip_start(run, "ledger", run.start)
-        lpath = "/v5/account/transaction-log" if unified else "/v5/account/contract-transaction-log"
-        lparams = {"accountType": "UNIFIED"} if unified else {}
-        led, ok, failed = fetch_windows(run, "ledger", lstart, run.end, 7 * DAY_MS,
-                                        lambda a, b: self.paged(lpath, lparams, a, b, 50))
+        lpath = "/v5/account/transaction-log"
+        led, ok, failed = [], 0, 0
+        if unified:
+            led, ok, failed = fetch_windows(run, "ledger", lstart, run.end, 7 * DAY_MS,
+                                            lambda a, b: self.paged(lpath, {"accountType": "UNIFIED"}, a, b, 50))
+        else:
+            run.gap("ledger", lstart, run.end, "classic account: the ledger endpoint of classic accounts is no longer in "
+                                              "the official docs; cashflows.csv and ledger.csv are empty")
         led, dups = dedup(led, lambda r: tuple(str(r.get(k)) for k in ("id", "type", "tradeId", "transactionTime",
                                                                        "symbol", "currency", "change", "cashFlow",
                                                                        "funding", "fee", "qty")))
@@ -1468,8 +1504,10 @@ class BybitFetcher(object):
                                    num(r.get("avgEntryPrice")), num(r.get("avgExitPrice")), num(fee) if fee is not None else "",
                                    "", num(gross) if gross is not None else "", "", num(r.get("closedPnl")),
                                    num(r.get("leverage")),
-                                   "bybit: pnl_reported = closedPnl as returned (the API page does not say whether fees "
-                                   "are inside); pnl_usd_gross = exit value - entry value [computed]"])
+                                   "bybit: pnl_reported = closedPnl as returned. In the example of the API page it equals "
+                                   "exit value - entry value - fee of both legs, i.e. AFTER trading fees (not said in "
+                                   "words: check). pnl_usd_gross = cumExitValue - cumEntryValue [computed]. Entry and "
+                                   "exit prices of this endpoint are cost-based, not execution prices (Bybit API FAQ)"])
 
         # --- fee tier -----------------------------------------------------------------------------------------
         self.fee_tier(sorted(counts))
@@ -1515,7 +1553,8 @@ class BybitFetcher(object):
             run.open_orders.append(OrderedDict([
                 ("symbol", sym(o.get("symbol"))), ("side", word(o.get("side"))), ("type", word(o.get("orderType"))),
                 ("stop_type", word(o.get("stopOrderType"))), ("qty", num(o.get("qty"))), ("price", num(o.get("price"))),
-                ("trigger_price", num(o.get("triggerPrice"))), ("reduce_only", bool(o.get("reduceOnly")))]))
+                ("trigger_price", num(o.get("triggerPrice"))), ("reduce_only", bool(o.get("reduceOnly"))),
+                ("has_stop_loss", bool(dec(o.get("stopLoss")))), ("has_take_profit", bool(dec(o.get("takeProfit"))))]))
         run.snapshot_ok = {"positions": pos_ok, "open_orders": ord_ok}
 
     def fee_tier(self, traded):
@@ -1550,14 +1589,15 @@ class BybitFetcher(object):
     def wallet_history(self):
         run = self.run
         start, lb = clip_start(run, "transfers", run.start)
-        jobs = [("deposit", "/v5/asset/deposit/query-record", 30, "successAt", 0.0),
-                ("internal_deposit", "/v5/asset/deposit/query-internal-record", 30, "createdTime", 0.0),
-                ("withdraw", "/v5/asset/withdraw/query-record", 30, "createTime", 0.0),
-                ("internal_transfer", "/v5/asset/transfer/query-inter-transfer-list", 7, "timestamp", 1.0)]
-        for typ, path, span_days, tkey, pause in jobs:
+        # withdrawType 2 = on-chain and off-chain withdrawals (the default 0 is on-chain only)
+        jobs = [("deposit", "/v5/asset/deposit/query-record", 30, "successAt", 0.0, {}),
+                ("internal_deposit", "/v5/asset/deposit/query-internal-record", 30, "createdTime", 0.0, {}),
+                ("withdraw", "/v5/asset/withdraw/query-record", 30, "createTime", 0.0, {"withdrawType": 2}),
+                ("internal_transfer", "/v5/asset/transfer/query-inter-transfer-list", 7, "timestamp", 1.0, {})]
+        for typ, path, span_days, tkey, pause, extra in jobs:
             # "endTime - startTime should be less than 30 days": the window is one millisecond shorter
             rows, ok, failed = fetch_windows(run, typ, start, run.end, span_days * DAY_MS - 1,
-                                             lambda a, b, p=path, z=pause: self.paged(p, {}, a, b, 50, z))
+                                             lambda a, b, p=path, z=pause, x=extra: self.paged(p, x, a, b, 50, z))
             rows, _ = dedup(rows, lambda r: tuple(str(r.get(k)) for k in ("id", "withdrawId", "transferId", "txID", tkey,
                                                                           "coin", "amount")))
             run.cover(typ, path, start, run.end, len(rows), [to_ms(r.get(tkey)) for r in rows], ok, failed, lb)
@@ -1640,7 +1680,7 @@ class BingxFetcher(object):
                 run.equity, run.equity_note = eq, "BingX perpetual futures account, equity in USDT + USDC"
         except ApiError as e:
             run.gap("equity", None, None, e)
-        symbols = set()
+        symbols = set(x for x in (self.args.symbols or "").split(",") if x)
         pos_ok = ord_ok = True
         try:
             for p in self.data("/openApi/swap/v2/user/positions") or []:
@@ -1671,23 +1711,12 @@ class BingxFetcher(object):
             run.gap("open_orders", None, None, e)
         run.snapshot_ok = {"positions": pos_ok, "open_orders": ord_ok}
 
-        # --- order history: the journal -----------------------------------------------------------------
-        start, lb = clip_start(run, "orders", run.start)
-        orders, ok, failed = fetch_windows(run, "orders", start, run.end, 7 * DAY_MS - 1,
-                                           lambda a, b: self.split("/openApi/swap/v2/trade/allOrders", {}, a, b, "orders"))
-        orders, dups = dedup(orders, lambda o: str(o.get("orderId")))
-        filled = [o for o in orders if (dec(o.get("executedQty")) or Decimal(0)) > 0]
-        run.cover("orders -> fills.csv (one row per filled order)", "/openApi/swap/v2/trade/allOrders", start, run.end,
-                  len(filled), [to_ms(o.get("updateTime") or o.get("time")) for o in filled], ok, failed, lb)
-        if dups:
-            run.note("BingX orders: %d duplicate rows removed." % dups)
-        for o in filled:
-            symbols.add(o.get("symbol"))
-
         # --- ledger ------------------------------------------------------------------------------------------
+        known = sorted(s_ for s_ in symbols if s_ and sym(s_) not in ("", "INVALID"))
         lstart, llb = clip_start(run, "ledger", run.start)
-        inc, ok, failed = fetch_windows(run, "ledger", lstart, run.end, 7 * DAY_MS - 1,
-                                        lambda a, b: self.split("/openApi/swap/v2/user/income", {}, a, b, None))
+        inc, ok, failed = self.sweep("ledger", lstart, 7 * DAY_MS - 1,
+                                     lambda extra, a, b: self.split("/openApi/swap/v2/user/income", extra, a, b, None),
+                                     known, "the ledger")
         inc, dups = dedup(inc, lambda r: tuple(str(r.get(k)) for k in ("tranId", "tradeId", "time", "incomeType", "symbol",
                                                                        "income", "asset")))
         run.cover("ledger", "/openApi/swap/v2/user/income", lstart, run.end, len(inc), [to_ms(r.get("time")) for r in inc],
@@ -1699,40 +1728,27 @@ class BingxFetcher(object):
             run.ledger.append([iso(ts), typ, sym(r.get("symbol")), sym(r.get("asset")), num(r.get("income")), "", "", ""])
             if typ == "funding_fee" and dec(r.get("income")) is not None:
                 run.funding.append([iso(ts), sym(r.get("symbol")), num(r.get("income")), sym(r.get("asset")), "funding"])
-        symbols = sorted(s_ for s_ in symbols if s_ and sym(s_) not in ("", "INVALID"))
-        if len(symbols) > 60:
-            run.note("BingX: %d symbols were traded; the per-symbol calls (maker/taker flag, position history) are "
-                     "made for the 60 with the most orders only." % len(symbols))
-            cnt = {}
-            for o in filled:
-                cnt[o.get("symbol")] = cnt.get(o.get("symbol"), 0) + 1
-            symbols = sorted(symbols, key=lambda k: -cnt.get(k, 0))[:60]
+        known = sorted(s_ for s_ in symbols if s_ and sym(s_) not in ("", "INVALID"))
+
+        # --- order history: the journal -----------------------------------------------------------------
+        start, lb = clip_start(run, "orders", run.start)
+        orders, ok, failed = self.sweep("orders", start, 7 * DAY_MS - 1,
+                                        lambda extra, a, b: self.split("/openApi/swap/v2/trade/allOrders", extra, a, b, "orders"),
+                                        known, "the order history")
+        orders, dups = dedup(orders, lambda o: str(o.get("orderId")))
+        filled = [o for o in orders if (dec(o.get("executedQty")) or Decimal(0)) > 0]
+        run.cover("orders -> fills.csv (one row per filled order)", "/openApi/swap/v2/trade/allOrders", start, run.end,
+                  len(filled), [to_ms(o.get("updateTime") or o.get("time")) for o in filled], ok, failed, lb)
+        if dups:
+            run.note("BingX orders: %d duplicate rows removed." % dups)
+        cnt = {}
+        for o in filled:
+            symbols.add(o.get("symbol"))
+            cnt[o.get("symbol")] = cnt.get(o.get("symbol"), 0) + 1
+        known = sorted((s_ for s_ in symbols if s_ and sym(s_) not in ("", "INVALID")), key=lambda k: (-cnt.get(k, 0), k))
 
         # --- maker / taker flag from single fills (recent period only) ---------------------------------------------
-        # docs: fillHistory "up to past 7 days", allFillOrders "up to past 30 days": 30 days are tried; the windows
-        # the first symbol is refused for are not asked again for the other symbols.
-        fstart = max(run.start, run.end - 30 * DAY_MS + 1)
-        roles = {}
-        got, ok_all, failed_all, ts_all, dead = 0, 0, 0, [], 0
-        for s_ in symbols:
-            if run.abort or dead >= 2:
-                break
-            rows, ok, failed = fetch_windows(
-                run, "maker/taker flag", fstart, run.end, 7 * DAY_MS - 1,
-                lambda a, b, x=s_: self.split_fills(x, a, b))
-            ok_all, failed_all = ok_all + ok, failed_all + failed
-            dead = dead + 1 if (failed and not ok) else 0
-            if failed and ok:
-                fstart = max(fstart, run.end - ok * (7 * DAY_MS - 1) + 1)
-            for f in rows:
-                got += 1
-                ts_all.append(to_ms(f.get("filledTime") or f.get("filledTm")))
-                role = word(f.get("role"))
-                if role in ("maker", "taker"):
-                    roles.setdefault(str(f.get("orderId")), set()).add(role)
-        run.cover("single fills (maker/taker flag only)", "/openApi/swap/v2/trade/fillHistory", fstart, run.end, got,
-                  ts_all, ok_all, failed_all, "7 days (docs); 30 days tried")
-
+        roles = self.fill_roles(known)
         for o in filled:
             ps = word(o.get("positionSide")).upper()
             r = roles.get(str(o.get("orderId")))
@@ -1753,56 +1769,121 @@ class BingxFetcher(object):
 
         # --- closed positions --------------------------------------------------------------------------------------
         cstart, clb = clip_start(run, "closed_pnl", run.start)
-        n0, ok_all, failed_all, ts_all, dead = len(run.closed), 0, 0, [], 0
-        for s_ in symbols:
-            if run.abort or dead >= 2:
-                break
-            rows, ok, failed = fetch_windows(run, "closed_pnl", cstart, run.end, 89 * DAY_MS,
-                                             lambda a, b, x=s_: self.position_history(x, a, b))
-            ok_all, failed_all = ok_all + ok, failed_all + failed
-            dead = dead + 1 if (failed and not ok) else 0
-            rows, _ = dedup(rows, lambda r: tuple(str(r.get(k)) for k in ("positionId", "symbol", "openTime", "updateTime",
-                                                                          "closePositionAmt", "netProfit")))
-            for r in rows:
-                tc = to_ms(r.get("closeTime") or r.get("updateTime"))
-                ts_all.append(tc)
-                comm = dec(r.get("positionCommission"))
-                run.closed.append([iso(to_ms(r.get("openTime"))), iso(tc), sym(r.get("symbol")),
-                                   word(r.get("positionSide")), num(r.get("closePositionAmt") or r.get("positionAmt")),
-                                   num(r.get("avgPrice")), num(r.get("avgClosePrice")),
-                                   num(-comm) if comm is not None else "", num(r.get("totalFunding")),
-                                   num(r.get("realisedProfit")), num(r.get("netProfit")), num(r.get("netProfit")),
-                                   num(r.get("leverage")),
-                                   "bingx: gross = realisedProfit, net = netProfit, fee = -positionCommission, funding = "
-                                   "totalFunding (meaning taken from the field names of the docs; not verified live)"])
-        if dead >= 2:
-            run.note("BingX: the per-symbol calls were stopped after two symbols in a row failed completely (see Gaps).")
-        run.cover("closed_pnl", "/openApi/swap/v1/trade/positionHistory", cstart, run.end, len(run.closed) - n0, ts_all,
-                  ok_all, failed_all, clb)
+        pos, ok, failed = self.sweep(
+            "closed_pnl", cstart, 89 * DAY_MS,
+            lambda extra, a, b: self.pages("/openApi/swap/v1/trade/positionHistory", dict(extra, startTs=a, endTs=b),
+                                           "positionHistory", 100),
+            known, "the position history")
+        pos, _ = dedup(pos, lambda r: tuple(str(r.get(k)) for k in ("positionId", "symbol", "openTime", "updateTime",
+                                                                    "closePositionAmt", "netProfit")))
+        ts_all = []
+        for r in pos:
+            tc = to_ms(r.get("closeTime") or r.get("updateTime"))
+            ts_all.append(tc)
+            comm = dec(r.get("positionCommission"))
+            run.closed.append([iso(to_ms(r.get("openTime"))), iso(tc), sym(r.get("symbol")),
+                               word(r.get("positionSide")), num(r.get("closePositionAmt") or r.get("positionAmt")),
+                               num(r.get("avgPrice")), num(r.get("avgClosePrice")),
+                               num(-comm) if comm is not None else "", num(r.get("totalFunding")),
+                               num(r.get("realisedProfit")), num(r.get("netProfit")), num(r.get("netProfit")),
+                               num(r.get("leverage")),
+                               "bingx: gross = realisedProfit, net = netProfit, fee = -positionCommission, funding = "
+                               "totalFunding (meaning taken from the field names of the docs; not verified live)"])
+        run.cover("closed_pnl", "/openApi/swap/v1/trade/positionHistory", cstart, run.end, len(pos), ts_all, ok, failed, clb)
         self.wallet_history()
 
-    def split_fills(self, symbol, a, b):
-        p = {"symbol": symbol, "startTs": a, "endTs": b, "pageSize": 1000}
-        d = self.data("/openApi/swap/v2/trade/fillHistory", p)
-        lst = d.get("fill_history_orders") if isinstance(d, dict) else d
-        lst = [x for x in (lst or []) if isinstance(x, dict)] if isinstance(lst, list) else []
-        if len(lst) >= 1000 and b - a >= 2000:
-            mid = (a + b) // 2
-            return self.split_fills(symbol, a, mid) + self.split_fills(symbol, mid + 1, b)
-        return lst
+    def sweep(self, dataset, start, span, call, symbols, what):
+        """call(extra_params, a, b) -> rows of one window. Asked WITHOUT a symbol first: the current docs
+        (developers.bingx.com/api-docs, 2026-12-07) say that all symbols of the settlement currency come back,
+        USDT by default. Then once more with currency=USDC. If the exchange refuses every window of the first
+        pass (the older docs mark 'symbol' as required on some of these endpoints), the same is asked symbol by
+        symbol; the symbols come from the ledger, the open positions, the orders and --symbols."""
+        run = self.run
+        rows, ok, failed = fetch_windows(run, dataset, start, run.end, span, lambda a, b: call({}, a, b))
+        if not ok and failed and not run.abort and symbols:
+            run.note("BingX: %s without a symbol was refused (see Gaps); it was asked per symbol instead: %s. A symbol "
+                     "that is in none of ledger / open positions / orders / --symbols is MISSING."
+                     % (what, ", ".join(sym(k) for k in symbols[:60])))
+            ok = failed = dead = 0
+            for s_ in symbols[:60]:
+                if run.abort or dead >= 2:
+                    break
+                extra = {"symbol": s_}
+                if s_.upper().endswith("USDC"):
+                    extra["currency"] = "USDC"
+                r2, o2, f2 = fetch_windows(run, dataset, start, run.end, span, lambda a, b, x=extra: call(x, a, b))
+                rows.extend(r2)
+                ok, failed = ok + o2, failed + f2
+                dead = dead + 1 if (f2 and not o2) else 0
+            if dead >= 2:
+                run.note("BingX: the per-symbol calls for %s were stopped after two symbols in a row failed completely." % what)
+        elif ok and not run.abort:
+            r2, o2, f2 = fetch_windows(run, dataset + " (USDC contracts)", start, run.end, span,
+                                       lambda a, b: call({"currency": "USDC"}, a, b))
+            rows.extend(r2)
+            ok, failed = ok + o2, failed + f2
+        return rows, ok, failed
 
-    def position_history(self, symbol, a, b):
+    def pages(self, path, params, list_key, page_size, max_pages=200):
         out, page = [], 1
-        while page <= 200:
-            d = self.data("/openApi/swap/v1/trade/positionHistory",
-                          {"symbol": symbol, "startTs": a, "endTs": b, "pageIndex": page, "pageSize": 100})
-            lst = d.get("positionHistory") if isinstance(d, dict) else d
+        while page <= max_pages:
+            p = dict(params)
+            p.update({"pageIndex": page, "pageSize": page_size})
+            d = self.data(path, p)
+            lst = d.get(list_key) if isinstance(d, dict) else d
             lst = [x for x in (lst or []) if isinstance(x, dict)] if isinstance(lst, list) else []
             out.extend(lst)
-            if len(lst) < 100:
+            if len(lst) < page_size:
                 break
             page += 1
         return out
+
+    def fill_roles(self, symbols):
+        """orderId -> set of 'maker' / 'taker' from GET /openApi/swap/v2/trade/fillHistory. The docs give this
+        endpoint 'up to past 7 days' (the sister endpoint allFillOrders 30 days): four 7-day windows are tried,
+        newest first, and the first refused window ends the attempt - with ONE gap entry, not one per window."""
+        run = self.run
+        path = "/openApi/swap/v2/trade/fillHistory"
+        first = max(run.start, run.end - 28 * DAY_MS + 1)
+        acc = {"roles": {}, "rows": 0, "ts": [], "ok": 0, "failed": 0, "floor": run.end}
+
+        def scan(extra, label, start):
+            good = 0
+            for a, b in windows(start, run.end, 7 * DAY_MS - 1):
+                if run.abort:
+                    break
+                try:
+                    rows = self.pages(path, dict(extra, startTs=a, endTs=b), "fill_history_orders", 1000, 50)
+                except ApiError as e:
+                    acc["failed"] += 1
+                    run.gap("maker/taker flag" + label, start, b, e)
+                    break
+                good += 1
+                acc["ok"] += 1
+                acc["floor"] = min(acc["floor"], a)
+                for f in rows:
+                    acc["rows"] += 1
+                    acc["ts"].append(to_ms(f.get("filledTime") or f.get("filledTm")))
+                    role = word(f.get("role"))
+                    if role in ("maker", "taker"):
+                        acc["roles"].setdefault(str(f.get("orderId")), set()).add(role)
+            return good
+
+        if scan({}, "", first):
+            scan({"currency": "USDC"}, " (USDC contracts)", acc["floor"])
+        elif not run.abort and symbols:
+            dead = 0
+            for s_ in symbols[:60]:
+                if run.abort or dead >= 2:
+                    break
+                extra = {"symbol": s_}
+                if s_.upper().endswith("USDC"):
+                    extra["currency"] = "USDC"
+                good = scan(extra, " (per symbol)", first if acc["floor"] == run.end else acc["floor"])
+                dead = 0 if good else dead + 1
+        run.cover("single fills (maker/taker flag only)", path, first, run.end, acc["rows"], acc["ts"], acc["ok"],
+                  acc["failed"], "7 days (docs); 28 days tried")
+        return acc["roles"]
 
     def wallet_history(self):
         run = self.run
@@ -1862,6 +1943,7 @@ class BingxFetcher(object):
             except ApiError as e:
                 bad = 1
                 run.gap(typ, start, run.end, e)
+            rows = [r for r in rows if start <= (to_ms(r.get(tkey)) or start) <= run.end]     # only the asked range
             for r in rows:
                 amt = dec(r.get("amount"))
                 if amt is None:
@@ -2214,7 +2296,8 @@ def build_report(run, args, guard, session, key_info, key_msgs, written, clock_n
     L.append("- funding.csv: amount minus = paid, plus = received. cashflows.csv: only transfers into (+) and out of (-) "
              "the TRADING account; deposits_withdrawals.csv: deposits and withdrawals of the whole exchange account, "
              "amounts only (do not add the two files together: the same money appears in both).")
-    L.append("- No addresses, transaction ids, account ids, raw order ids or balances are written.")
+    L.append("- Not written: addresses, transaction ids, account ids, raw order / trade / position ids, wallet balances "
+             "(only the total equity, rounded unless --exact-equity).")
     for n in run.notes:
         L.append("- " + n)
     L.append("")
@@ -2313,6 +2396,8 @@ def build_parser():
     r.add_argument("--since", metavar="YYYY-MM-DD", help="start date (UTC) instead of --days")
     r.add_argument("--until", metavar="YYYY-MM-DD", help="end date (UTC, inclusive), default now")
     r.add_argument("--spot", action="store_true", help="also spot executions (Bybit only)")
+    r.add_argument("--symbols", metavar="A,B", help="BingX only: extra symbols (as the exchange writes them, e.g. BTC-USDT) "
+                                                    "for the per-symbol calls")
     r.add_argument("--exact-equity", action="store_true", help="write the equity exactly instead of 2 significant digits")
     r.add_argument("--bitunix-hedge-side", choices=["auto", "position", "trade"], default="auto",
                    help="meaning of 'side' in Bitunix hedge-mode trades (default: detect from the data)")
@@ -2402,6 +2487,8 @@ def main(argv=None):
 def _main(args):
     if not re.match(r"^[a-z0-9][a-z0-9_\-]{0,39}$", args.out_name or ""):
         raise UsageError("--out-name: lower-case letters, digits, '-' and '_' only")
+    if args.symbols and not all(_SYMBOL_RE.match(x) for x in args.symbols.split(",")):
+        raise UsageError("--symbols: a comma-separated list of exchange symbols, e.g. BTC-USDT,ETH-USDT")
     if args.host and args.host not in SPECS[args.exchange]["hosts"]:
         raise UsageError("--host must be one of: %s" % ", ".join(SPECS[args.exchange]["hosts"]))
     host = args.host or SPECS[args.exchange]["hosts"][0]
@@ -2462,6 +2549,10 @@ def _main(args):
         say("Nothing was downloaded and nothing was written.")
         raise KeyRefused()
     if args.check_key:
+        if args.exchange == "bitunix":   # no permission endpoint: at least prove that the key, signature and IP work
+            d = session.get("/api/v1/futures/account/position_mode").get("data")
+            say("the signed read call was accepted (position mode: %s)"
+                % (word((d or {}).get("positionMode")) if isinstance(d, dict) else "unknown"))
         say("--check-key: done, nothing was downloaded. Requests made: %d." % guard.total)
         return 0
 
@@ -2472,13 +2563,24 @@ def _main(args):
     try:
         fetcher.fetch()
     except ApiError as e:
-        run.gap("run", None, None, "stopped early: %s" % e)
+        run.gap("run", None, None, e)
+    got = sum(len(x) for x in (run.fills, run.closed, run.funding, run.cashflows, run.depwd, run.ledger, run.positions,
+                               run.open_orders))
+    if run.abort in ("auth", "http403") and not got:
+        # nothing came back at all: do not replace an earlier good export with empty files
+        say("FAILED: the exchange refused the key or the connection (%s) and nothing was downloaded. Nothing was "
+            "written. First error: %s" % (run.abort, run.gaps[0][3] if run.gaps else "?"), err=True)
+        return 1
     out_dir, written = write_outputs(run, args, guard, session, info, msgs, clock_note)
     say("written to %s:" % os.path.relpath(out_dir, os.path.dirname(os.path.dirname(STATE_ROOT))))
     for name, rows in written:
         say("  %-28s %s" % (name, ("%d rows" % rows) if rows is not None else ""))
     say("requests made: %d, blocked by the guard: %d, gaps reported: %d (see fetch_report.md)"
         % (guard.total, guard.blocked, len(run.gaps)))
+    if run.abort:
+        say("INCOMPLETE: the download was stopped early (%s). The files hold what was fetched until then; "
+            "fetch_report.md lists what is missing." % run.abort, err=True)
+        return 5
     say("next: python3 deploy/sync_reports.py --scan-only live/state/outbox/%s/fetch_report.md ; "
         "python3 deploy/journal_audit.py live/state/outbox/%s/fills.csv --out-dir live/state/outbox/%s"
         % (args.out_name, args.out_name, args.out_name))
