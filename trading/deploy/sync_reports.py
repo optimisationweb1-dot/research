@@ -88,11 +88,15 @@ SECRET SCAN
     (1) exact values. Secret VALUES are read (into memory only) from live/.env, live/.env.* and from
         every file listed in deploy/secret_files.local (one path or glob per line; this is where the
         .env / config of other bots on this server belongs, and ~/.git-credentials if it exists;
-        .env, shell, YAML, JSON, INI, source code, PEM and one-token files are understood; a file
-        that is one JSON document gives its text and number VALUES, never the names of settings).
+        .env, shell, YAML, JSON, INI, TOML, source code, PEM and one-token files are understood, and
+        the shapes a bot is started with: systemd Environment=NAME=K, compose '- NAME=K', YAML list
+        items, crontab 'NAME=K cmd', '--api-key=K' / '--api-key K', a header 'X-API-KEY: K', JSON lists
+        of "NAME=K", "K1:K2" under a credential name; a file that is one JSON document gives its text
+        and number VALUES, never the names of settings).
         A value counts when the name of its key has a credential word (KEY, SECRET, TOKEN, PASS,
         PRIVATE, SIGN, AUTH, SEED ... as a word: API_KEY and secretKey yes, SIGNAL_MIN and KEYWORDS
-        no) and it has 6+ characters, or when it has 16+ characters whatever the name.
+        no) and it has 6+ characters (PASSWORD=pass:1234 too), or when it has 16+ characters whatever
+        the name. 'name = 3' with spaces is a setting like 'name=3', never a value.
         Not counted, because their shape cannot be a credential: empty values and placeholders,
         on/off and algorithm words, numbers (below 10 digits under a credential name, below 16
         otherwise), dates, file paths, URLs without user:password / random parts, host names,
@@ -739,12 +743,13 @@ def inline_pair(tok):
     m = INLINE_PAIR_RE.match(tok)
     if not m or looks_random(m.group(1)):
         return None
-    return m.group(1), m.group(2).strip("\"'`()[]{}")
+    return m.group(1), m.group(2).strip("\"'`()[]{}\\")          # also the backslash of an escaped quote: \"K\"
 
 
 # 'name = value' with spaces around the sign, inside a longer value: joined to 'name=value' before the value is
 # cut into words, so that 'calls_per_decision = 3' is read as one plain setting and not as a long word.
-SPACED_PAIR_RE = re.compile(r"""(?:(?<=^)|(?<=[\s,;{(\[]))(["'`]?[A-Za-z_][A-Za-z0-9_.\-]{0,120}["'`]?)[ \t]*(=>|[:=])[ \t]+(?=\S)""")
+SPACED_PAIR_RE = re.compile(r"""(?:(?<=^)|(?<=[\s,;{(\[]))(["'`]?[A-Za-z_][A-Za-z0-9_.\-]{0,120}["'`]?)"""
+                            r"""(?:[ \t]+(=)(?!=)[ \t]*|[ \t]*(?<![=!<>])(=)(?!=)[ \t]+)(?=\S)""")
 
 
 def is_plain_setting(tok, cred):
@@ -774,7 +779,7 @@ def secret_strings(key, raw, cred=None):
                 out.add(part)
         return out
     # 'name = 3' (TOML, Python keyword arguments with spaces) is read like 'name=3': the NAME is never a value
-    items = [i for i in re.split(r"[\s,;|]+", SPACED_PAIR_RE.sub(r"\1\2", v)) if i]
+    items = [i for i in re.split(r"[\s,;|]+", SPACED_PAIR_RE.sub(r"\1=", v)) if i]
     atom_min = 8 if cred else 16
     if len(items) == 1 and not cred and is_plain_setting(v, cred):
         return out                          # the whole value is 'name=3': one more setting, not a secret. Never
@@ -801,7 +806,7 @@ def secret_strings(key, raw, cred=None):
             pair = inline_pair(i)
             if pair:                        # 'name=value' inside the value: its value also counts on its own
                 out.update(secret_strings(pair[0], pair[1], cred))
-            i = i.strip("\"'`()[]{}")
+            i = i.strip("\"'`()[]{}\\")
             if len(i) >= atom_min and not is_plain_value(i, cred):
                 out.add(i)
                 if URL_RE.match(i):
@@ -839,8 +844,9 @@ def word_pairs(line):
     for i, tok in enumerate(toks):
         pair = inline_pair(tok)
         if pair:
-            if is_credential_name(pair[0]) and not VAR_NAME_RE.match(pair[1]):
-                out.append(pair)
+            value = pair[1].rstrip(",;").strip("\"'`()[]{}")
+            if is_credential_name(pair[0]) and not VAR_NAME_RE.match(value):
+                out.append((pair[0], value))
             continue
         m = NAME_ONLY_RE.match(tok)
         name = m and (m.group(1) or m.group(2))
@@ -1017,10 +1023,16 @@ def parse_secret_file(path, display, secrets):
                     secrets.add_pair(key, c, display, lineno)
         for m in QUOTED_PAIR_RE.finditer(s):
             secrets.add_pair(m.group(1), m.group(3), display, lineno)
+        if '\\"' in s:                                          # JSON inside a quoted shell value: {\"key\":\"K\"}
+            for m in QUOTED_PAIR_RE.finditer(s.replace('\\"', '"')):
+                secrets.add_pair(m.group(1), m.group(3), display, lineno)
         for m in QUOTED_LITERAL_RE.finditer(s):            # Client("AbC123...", "xYz456...")
             lit = m.group(2)
             if looks_random(lit) and not is_plain_value(lit, False):
                 secrets.add(lit, "quoted string in %s" % display)
+        sec = re.match(r"^\[([^\]\s]{16,4096})\]$", s)
+        if sec and looks_random(sec.group(1)):                  # [K]: a key used as the name of an INI section
+            secrets.add(sec.group(1), "section name in %s" % display)
         if (not ASSIGN_LINE_RE.match(s) and BARE_TOKEN_RE.match(s)          # a line that is one single word, but
                 and not (SECTION_RE.match(s) and not looks_random(s))):      # not an INI / unit section [Service]
             if URL_RE.match(s):

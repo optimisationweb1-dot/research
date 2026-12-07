@@ -228,7 +228,7 @@ def _dedup(ev):
     """One event per price level per 4h window across buckets (levels within 0.1% of each other)."""
     if len(ev) < 2:
         return ev
-    ev = ev.sort_values("k").reset_index(drop=True)
+    ev = ev.sort_values("k", kind="mergesort").reset_index(drop=True)      # stable: ties keep construction order
     keep, kept = [], []
     for i, (k, lv) in enumerate(zip(ev["k"].to_numpy(), ev["level"].to_numpy())):
         dup = any(k - k0 < COOLDOWN and abs(lv / l0 - 1) <= MERGE_TOL for k0, l0 in kept[-30:])
@@ -511,10 +511,16 @@ def ibit_agreement(df):
 
 # ------------------------------------------------------------------ entry point
 
-def evaluate(folder, prices, secondary=True):
-    """-> dict(inventory, tests[list], secondary[list], desc[dict], warnings[list])."""
+def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
+    """-> dict(inventory, tests[list], secondary[list], desc[dict], warnings[list], tables[dict]).
+    cutoff: only snapshots (and events) before it - the confirmatory look of amendment A7; start: split and events from
+    this time on (replication window), earlier snapshots still feed the trailing windows."""
     df, ibit_strikes, inv = load(folder)
-    out = {"inventory": inv, "tests": [], "secondary": [], "desc": {}, "warnings": []}
+    out = {"inventory": inv, "tests": [], "secondary": [], "desc": {}, "warnings": [], "tables": {}}
+    if len(df) and cutoff is not None:
+        df = df[df.index < pd.Timestamp(cutoff)]
+        inv.update({**(C.coverage(df.index, f"{STEP_S}s") if len(df) else {"days": 0.0, "coverage": 0.0}),
+                    "n": int(len(df))})
     prim = [("G1", "GEX walls (Deribit BTC, all+0dte+1dte) as S/R: 1h bounce vs placebo levels"),
             ("G4", "Zero gamma (Deribit BTC) as S/R: 1h bounce vs placebo levels"),
             ("G2", "Negative gamma -> log RV next 4h (controls: past RV, time of day)"),
@@ -527,28 +533,47 @@ def evaluate(folder, prices, secondary=True):
     if inv.get("bad_lines"):
         out["warnings"].append(f"gex: {inv['bad_lines']} unreadable lines skipped")
     df = add_ibit_levels(df, ibit_strikes)
-    t0, t1 = df.index[0], df.index[-1]
+    t0_all, t1 = df.index[0], df.index[-1]
+    t0 = max(t0_all, pd.Timestamp(start)) if start is not None else t0_all
+    inv["t0"] = t0_all
+    if start is not None:
+        inv["good_days"] = C.coverage(df.index[df.index >= t0], f"{STEP_S}s").get("good_days", 0)
     pad = pd.Timedelta(days=2)
     px = {}
     for coin in ("BTC", "ETH"):
-        px[coin] = prices.get(coin, t0 - pad, t1 + pd.Timedelta(hours=5))
+        px[coin] = prices.get(coin, t0_all - pad, t1 + pd.Timedelta(hours=5))
     if len(px["BTC"]) < 300:
         msg = "insufficient data: no BTC prices for the logger period"
         out["tests"] = [{"id": i, "label": lb, "primary": True, "family": "gex", "verdict": "INSUFFICIENT", "why": msg,
                          "n": 0, "full": {}, "exp": {}, "conf": {}} for i, lb in prim]
         out["warnings"].append("gex: prices unavailable - tests skipped")
+        out["technical_fail"] = "no prices"
         return out
-    ev = {src: touch_events(df, px[SRC_COIN[src]], src, TYPES) if len(px[SRC_COIN[src]]) >= 300 else pd.DataFrame()
-          for src in SRC_COIN}
+
+    def window(x, bar_open):
+        """Events / grid rows inside [start, cutoff): a look must not use a touch on a bar opening after its cutoff."""
+        if x is None or len(x) == 0 or (start is None and cutoff is None):
+            return x
+        t = pd.DatetimeIndex(x["t"]) - (C.BAR if bar_open else pd.Timedelta(0))
+        keep = np.ones(len(x), bool)
+        if start is not None:
+            keep &= np.asarray(t >= t0)
+        if cutoff is not None:
+            keep &= np.asarray(t < pd.Timestamp(cutoff))
+        return x[keep].reset_index(drop=True)
+    ev = {src: window(touch_events(df, px[SRC_COIN[src]], src, TYPES), True) if len(px[SRC_COIN[src]]) >= 300
+          else pd.DataFrame() for src in SRC_COIN}
     eb = ev["deribit_BTC"]
+    out["tables"]["touches"] = eb
 
     def sel(e, types):
         return e[e["typ"].isin(types)] if len(e) else e
     walls = ("call_wall", "put_wall")
     out["tests"].append(touch_test("G1", prim[0][1], sel(eb, walls), t0, t1))
     out["tests"].append(touch_test("G4", prim[1][1], sel(eb, ("zero_gamma",)), t0, t1))
-    fr4 = regime_frame(df, px["BTC"], "deribit_BTC.all.net", 48)
-    fr1 = regime_frame(df, px["BTC"], "deribit_BTC.all.net", 12)
+    fr4 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 48), False)
+    fr1 = window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 12), False)
+    out["tables"].update(fr4=fr4, fr1=fr1)
     out["tests"].append(regime_test("G2", prim[2][1], fr4, t0, t1, _rv_prep, ECON_RV, 48))
     out["tests"].append(regime_test("G3", prim[3][1], fr1, t0, t1, _ac_prep, ECON_AC, 12))
 
@@ -602,24 +627,29 @@ def evaluate(folder, prices, secondary=True):
                                _ac_prep, ECON_AC, 12, primary=False, col="zneg"))
         for b in ("0dte", "1dte"):
             sec.append(regime_test(f"g.rv.deribit_BTC.{b}.4h", f"neg gamma {b} -> RV 4h",
-                                   regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
+                                   window(regime_frame(df, px["BTC"], f"deribit_BTC.{b}.net", 48), False), t0, t1,
+                                   _rv_prep, ECON_RV, 48,
                                    primary=False))
         sec.append(regime_test("g.rv.deribit_BTC.all.1h", "neg gamma all -> RV 1h", fr1, t0, t1, _rv_prep, ECON_RV, 12,
                                primary=False))
         sec.append(regime_test("g.rv.deribit_BTC.all.24h", "neg gamma all -> RV 24h",
-                               regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288), t0, t1, _rv_prep, ECON_RV, 288,
+                               window(regime_frame(df, px["BTC"], "deribit_BTC.all.net", 288), False), t0, t1,
+                               _rv_prep, ECON_RV, 288,
                                primary=False))
         sec.append(regime_test("g.rv.ibit.all.4h", "neg gamma IBIT -> RV 4h",
-                               regime_frame(df, px["BTC"], "ibit.all.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
+                               window(regime_frame(df, px["BTC"], "ibit.all.net", 48), False), t0, t1, _rv_prep,
+                               ECON_RV, 48,
                                primary=False))
         sec.append(regime_test("g.ac.deribit_BTC.all.4h", "neg gamma all -> 4h return autocorrelation", fr4, t0, t1,
                                _ac_prep, ECON_AC, 48, primary=False))
         if len(px["ETH"]) >= 300:
             sec.append(regime_test("g.rv.deribit_ETH.all.4h", "ETH neg gamma all -> RV 4h",
-                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48), t0, t1, _rv_prep, ECON_RV, 48,
+                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 48), False), t0, t1,
+                                   _rv_prep, ECON_RV, 48,
                                    primary=False))
             sec.append(regime_test("g.ac.deribit_ETH.all.1h", "ETH neg gamma all -> 1h return autocorrelation",
-                                   regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12), t0, t1, _ac_prep, ECON_AC, 12,
+                                   window(regime_frame(df, px["ETH"], "deribit_ETH.all.net", 12), False), t0, t1,
+                                   _ac_prep, ECON_AC, 12,
                                    primary=False))
         out["secondary"] = sec
     return out

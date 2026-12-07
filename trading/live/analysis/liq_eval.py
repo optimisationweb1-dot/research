@@ -3,7 +3,8 @@
 Reads live/state/liq/liq_*.csv[.gz] (v1: 7 columns, v2: 10 columns; any extra columns are ignored, ragged or
 half-written lines are skipped), meta/heartbeat_*.csv and meta/okx_instruments.json.
 Tests: L1/L2 - after a liquidation cascade, does price reverse or continue over 1h / 4h compared with
-matched-volatility bars without a cascade.
+earlier bars that had the same 15-min move, the same bar move and volatility but no liquidation burst
+(past-only controls, prereg amendment A4). Late OKX publications are excluded (A3).
 """
 import csv
 import json
@@ -18,18 +19,26 @@ from . import common as C
 Z_CASCADE, USD_FLOOR, EVENT_GAP = 3.0, 50_000.0, 12
 Z_WIN, Z_MIN = 2016, 576
 HORIZONS = {"y15m": 3, "y1h": 12, "y4h": 48}
-MATCH_MOVE = (0.75, 1.25)
+MATCH_MOVE = (0.75, 1.25)        # 15-min pre-move AND (amendment A4) the event bar's own move, ratio to the event's
 MATCH_VOL = 1.5
 MATCH_N = 5
+MATCH_MIN = 3                    # A4: fewer than 3 past-only controls -> the event has no pair (no weaker control)
+MATCH_GAP = 48 + 3               # A4: control j <= k - 51: its 4h outcome window ends before the event's 15-min pre-move
 MIN_EV = {"exp": 60, "conf": 40, "conf_days": 15, "coverage": 0.70, "matched": 0.50}
 ECON = 0.0020
-ALIVE_WINDOW_S = 1800
+ALIVE_BARS = 12                  # A3: an exchange is alive in bar k if it sent a row in bars k-11..k (trailing 60 min)
+LAG_BUCKETS = (("<-5s", -np.inf, -5.0), ("<=10s", -5.0, 10.0), ("10-120s", 10.0, 120.0), ("2-60min", 120.0, 3600.0),
+               (">1h", 3600.0, np.inf))
 # Review amendment (2026-12-07, before any real data was evaluated): a row whose exchange time (event_ts, v2
 # files only) is more than LATE_S older than its receive time is a late PUBLICATION of an old liquidation
 # (OKX: ~40% of rows, median delay ~15 h in the 2026-12-07 samples). It is not a liquidation of the bar it
 # was received in, so it is kept in the inventory but excluded from cascade bars and from the side check.
 # 120 s is the value the whale monitor uses (WHALES_LIQ_MAX_LAG_SEC). v1 files have no event_ts: their OKX
 # rows cannot be filtered and a warning is printed instead.
+# Prereg amendment A3 (2026-12-07) fixes this rule: late rows are excluded, OKX rows WITHOUT an exchange time
+# (all v1 files) are "untimed" and excluded from every test as well (up to 70% of OKX USD is late and they cannot
+# be told apart); Bybit/Binance rows without event_ts are real-time pushes and stay. A sensitivity line with all
+# rows by receive time (the pre-A3 behaviour) is printed without a verdict.
 LATE_S = 120.0
 OKX_INSTRUMENTS = "https://www.okx.com/api/v5/public/instruments?instType=SWAP"
 # contract value in base coins for OKX linear USDT swaps, read from the public instruments endpoint on 2026-12-07;
@@ -242,6 +251,43 @@ def late_mask(df):
         return np.isfinite(lag) & (lag > LATE_S)
 
 
+def untimed_mask(df):
+    """A3: OKX rows without an exchange time (v1 files, empty event_ts) - their delay is unknown."""
+    if "lag_s" not in df:
+        return np.zeros(len(df), bool)
+    return (df["exchange"].astype(str).to_numpy() == "okx") & ~np.isfinite(df["lag_s"].to_numpy(float))
+
+
+def usable_mask(df):
+    """A3: rows that may enter bars, z-scores and cascades (on time and with a known time)."""
+    return ~late_mask(df) & ~untimed_mask(df)
+
+
+def lag_report(df):
+    """A3 reporting: per exchange rows / USD, late share (rows, USD), untimed rows, delay distribution."""
+    out = {}
+    if len(df) == 0:
+        return out
+    late, unt = late_mask(df), untimed_mask(df)
+    lag = df["lag_s"].to_numpy(float) if "lag_s" in df else np.full(len(df), np.nan)
+    usd = np.nan_to_num(df["usd"].to_numpy(float))
+    ex = df["exchange"].astype(str).to_numpy()
+    for e in sorted(set(ex)):
+        m = ex == e
+        tot_usd = float(usd[m].sum())
+        timed = m & np.isfinite(lag)
+        r = {"rows": int(m.sum()), "usd": tot_usd, "rows_with_event_ts": int(timed.sum()),
+             "late_rows": int((m & late).sum()),
+             "late_row_share": round(float((m & late).sum() / timed.sum()), 3) if timed.any() else None,
+             "late_usd_share": round(float(usd[m & late].sum() / usd[timed].sum()), 3) if usd[timed].sum() > 0 else None,
+             "untimed_rows": int((m & unt).sum()), "untimed_usd": float(usd[m & unt].sum())}
+        if timed.any():
+            r["lag_dist"] = {name: round(float(((lag[timed] > lo) & (lag[timed] <= hi)).mean()), 3)
+                             for name, lo, hi in LAG_BUCKETS}
+        out[e] = r
+    return out
+
+
 def side_check(df, px):
     """Per (exchange, file version): USD share of liquidations consistent with the 15-min return before the end of
     the bar (longs are liquidated on the way down). Returns dict key -> (share, n_rows)."""
@@ -306,10 +352,11 @@ def heartbeat_alive(folder, grid):
     return out
 
 
-def build_bars(df, grid, folder, only=None, coins=None):
+def build_bars(df, grid, folder, only=None, coins=None, all_rows=False):
     """USD liquidated per (base, side) on the 5m grid + coverage mask + per-exchange alive masks.
-    only: use the rows of one exchange; coins: build bars only for these base coins. Works on arrays
-    (no DataFrame copies), so it scales to millions of rows."""
+    only: use the rows of one exchange; coins: build bars only for these base coins; all_rows: the pre-A3 sensitivity
+    (late and untimed rows binned by receive time). Coverage (A3) is past-only: a row in bars k-11..k or a v2
+    heartbeat. Works on arrays (no DataFrame copies), so it scales to millions of rows."""
     g = C.ns(grid)
     n = len(grid)
     k = np.searchsorted(g, C.ns(df["t"]), side="right") - 1
@@ -319,16 +366,16 @@ def build_bars(df, grid, folder, only=None, coins=None):
     hb = heartbeat_alive(folder, grid)
     alive_any = np.zeros(n, bool)
     cover = {}                                  # exchange -> alive mask over the grid
-    w = ALIVE_WINDOW_S // C.BAR_S
+    proof = ok if all_rows else ok & ~untimed_mask(df)       # late rows prove the connection is alive; untimed do not
     for i, ex in enumerate(ex_names):
         if only is not None and ex != only:
             continue
-        m = ok & (ex_c == i)
+        m = proof & (ex_c == i)
         if not m.any():
             continue
         has = np.zeros(n, bool)
         has[np.unique(k[m])] = True
-        near = pd.Series(has.astype(float)).rolling(2 * w + 1, center=True, min_periods=1).max().to_numpy() > 0
+        near = pd.Series(has.astype(float)).rolling(ALIVE_BARS, min_periods=1).max().to_numpy() > 0
         alive = near | hb.get(ex, np.zeros(n, bool))
         cover[ex] = alive
         alive_any |= alive
@@ -340,7 +387,7 @@ def build_bars(df, grid, folder, only=None, coins=None):
     usd = df["usd"].to_numpy(float)
     bc, sc = df["base"].cat.codes.to_numpy(), df["side"].cat.codes.to_numpy()
     base_names = [str(x) for x in df["base"].cat.categories]
-    use = ok & np.isfinite(usd) & ~late_mask(df)
+    use = ok & np.isfinite(usd) & (True if all_rows else usable_mask(df))
     if only is not None:
         use = use & (ex_c == (ex_names.index(only) if only in ex_names else -2))
     bars = {}
@@ -393,9 +440,10 @@ def cascade_events(bars, covered, base, z_thr=Z_CASCADE):
     return pd.DataFrame(rows), either, zs
 
 
-def match_placebo(ev, c, either, covered, sig24):
-    """For each event: up to MATCH_N bars of the same coin with a similar pre-move and volatility, no cascade
-    within +-EVENT_GAP bars, at least EVENT_GAP bars away from the event."""
+def match_placebo_v0(ev, c, either, covered, sig24):
+    """PRE-AMENDMENT design (prereg section C before A4), kept ONLY for the null comparison in
+    synth.mechanical_null_study: no cascade within +-EVENT_GAP bars (conditions on the control's FUTURE), controls
+    also taken after the event. Not used by the tests."""
     n = len(c)
     with np.errstate(invalid="ignore", divide="ignore"):
         pre = np.log(c / np.concatenate([[np.nan] * 3, c[:-3]]))
@@ -419,6 +467,49 @@ def match_placebo(ev, c, either, covered, sig24):
     return out
 
 
+def control_pool(c, either, covered, sig24):
+    """A4: bars that may serve as controls, judged ONLY on information available at their own close:
+    covered in bars j-12..j, no cascade bar (either side) in j-12..j, finite 15-min and 5-min moves and sigma."""
+    w = EVENT_GAP + 1
+    with np.errstate(invalid="ignore", divide="ignore"):
+        pre3 = np.log(c / np.concatenate([[np.nan] * 3, c[:-3]]))
+        pre1 = np.log(c / np.concatenate([[np.nan], c[:-1]]))
+    past_casc = pd.Series(either.astype(float)).rolling(w, min_periods=1).max().to_numpy() > 0
+    past_cov = pd.Series(covered.astype(float)).rolling(w, min_periods=w).min().to_numpy() > 0
+    ok = past_cov & ~past_casc & np.isfinite(pre3) & np.isfinite(pre1) & np.isfinite(sig24) & (sig24 > 0)
+    return np.flatnonzero(ok), pre3, pre1
+
+
+def match_controls(ev, c, either, covered, sig24):
+    """Prereg amendment A4: past-only matched controls. For event k (direction d) a control j satisfies
+    j <= k - MATCH_GAP, the pool conditions of control_pool(), d*m3 and d*m1 within MATCH_MOVE of the event's,
+    sigma24 within MATCH_VOL. The MATCH_N closest by |m3 - m3_event| (ties: later j) are kept; fewer than
+    MATCH_MIN -> no pair. Nothing after bar k is read, so truncating the data after k cannot change the set."""
+    pool, pre3, pre1 = control_pool(c, either, covered, sig24)
+    out = []
+    n = len(c)
+    for k, d in zip(ev["k"].to_numpy(), ev["d"].to_numpy()):
+        k = int(k)
+        m3 = d * pre3[k] if k < n else np.nan
+        m1 = d * pre1[k] if k < n else np.nan
+        s_ev = sig24[k] if k < n else np.nan
+        hi = np.searchsorted(pool, k - MATCH_GAP, side="right")
+        if not (np.isfinite(m3) and np.isfinite(m1) and abs(m3) >= 1e-6 and abs(m1) >= 1e-6 and np.isfinite(s_ev)
+                and s_ev > 0) or hi == 0:
+            out.append(np.array([], int))
+            continue
+        cand = pool[:hi]
+        r3 = d * pre3[cand] / m3
+        r1 = d * pre1[cand] / m1
+        ok = (r3 >= MATCH_MOVE[0]) & (r3 <= MATCH_MOVE[1]) & (r1 >= MATCH_MOVE[0]) & (r1 <= MATCH_MOVE[1]) & \
+            (sig24[cand] >= s_ev / MATCH_VOL) & (sig24[cand] <= s_ev * MATCH_VOL)
+        cc = cand[ok]
+        if len(cc) > MATCH_N:
+            cc = cc[np.lexsort((-cc, np.abs(d * pre3[cc] - m3)))[:MATCH_N]]
+        out.append(np.sort(cc) if len(cc) >= MATCH_MIN else np.array([], int))
+    return out
+
+
 def _fwd(c, k, d, hz):
     k = np.asarray(k)
     ok = k + hz < len(c)
@@ -428,8 +519,9 @@ def _fwd(c, k, d, hz):
     return out
 
 
-def cascade_table(bars, covered, px, coins, z_thr=Z_CASCADE):
-    """One row per cascade event with its outcomes and the outcomes of its matched placebo bars."""
+def cascade_table(bars, covered, px, coins, z_thr=Z_CASCADE, matcher=None):
+    """One row per cascade event with its outcomes and the outcomes of its matched control bars (A4 by default)."""
+    matcher = matcher or match_controls
     rows = []
     for base in coins:
         if base not in px or ((base, "long") not in bars and (base, "short") not in bars):
@@ -440,9 +532,10 @@ def cascade_table(bars, covered, px, coins, z_thr=Z_CASCADE):
             continue
         r5 = np.diff(np.log(c), prepend=np.nan)
         sig24 = pd.Series(r5).rolling(288, min_periods=144).std().to_numpy()
-        matches = match_placebo(ev, c, either, covered, sig24)
+        matches = matcher(ev, c, either, covered, sig24)
         for (k, d, usd, z), mm in zip(ev[["k", "d", "usd", "z"]].itertuples(index=False), matches):
-            row = {"base": base, "k": int(k), "t": idx[int(k)] + C.BAR, "d": int(d), "usd": usd, "z": z, "n_match": len(mm)}
+            row = {"base": base, "k": int(k), "t": idx[int(k)] + C.BAR, "d": int(d), "usd": usd, "z": z, "n_match": len(mm),
+                   "controls": [int(x) for x in mm]}
             for name, hz in HORIZONS.items():
                 y = _fwd(c, np.array([int(k)]), d, hz)[0]
                 row[name] = y
@@ -469,6 +562,8 @@ def _perm_p_sets(sets, obs, seed=C.SEED, n=C.N_PLACEBO):
 
 
 def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=True):
+    """L1/L2 (and secondary variants): delta = event outcome - mean outcome of its past-only controls (A4).
+    The minimum counts only events WITH a pair (>= MATCH_MIN controls) and a complete outcome."""
     res = {"id": tid, "label": label, "primary": primary, "unit": "ret", "family": "liq"}
     if tab is None or len(tab) == 0:
         res.update(verdict="INSUFFICIENT", n=0, full={}, exp={}, conf={},
@@ -476,46 +571,58 @@ def cascade_test(tid, label, tab, col, t0, t1, coverage_share, days, primary=Tru
         return res
     hz = HORIZONS[col]
     part = C.part_of(tab["t"], t0, t1, pd.Timedelta(seconds=hz * C.BAR_S))
-    delta = (tab[col] - tab[col + "_plac"]).to_numpy(float)
+    y = tab[col].to_numpy(float)
+    delta = y - tab[col + "_plac"].to_numpy(float)
+    paired = np.isfinite(delta)
     stats = {}
     for name, m in (("full", np.ones(len(tab), bool)), ("exp", part == "EXP"), ("conf", part == "CONF")):
         st = C.mean_stats(delta[m], tab["t"][m])
-        st["p"] = _perm_p_sets(list(tab.loc[m & np.isfinite(delta), col + "_set"]), st["est"])
-        st["n_events"] = int(m.sum())
-        st["raw"] = C.mean_stats(tab[col].to_numpy(float)[m], tab["t"][m])
+        st["p"] = _perm_p_sets(list(tab.loc[m & paired, col + "_set"]), st["est"])
+        st["n_events"] = int((m & paired).sum())
+        st["n_events_all"] = int(m.sum())
+        st["raw"] = C.mean_stats(y[m], tab["t"][m])
         stats[name] = st
-    matched = float(np.isfinite(delta).mean())
-    conf_days = pd.DatetimeIndex(tab["t"][part == "CONF"]).floor("1D").nunique()
+    done = np.isfinite(y)
+    matched = float(paired[done].mean()) if done.any() else 0.0
+    conf_days = pd.DatetimeIndex(tab["t"][(part == "CONF") & paired]).floor("1D").nunique()
     n_exp, n_conf = stats["exp"]["n_events"], stats["conf"]["n_events"]
-    rate = len(tab) / max(days, 1e-9)
+    rate = paired.sum() / max(days, 1e-9)
     lack = max((MIN_EV["exp"] - n_exp) / 0.6, (MIN_EV["conf"] - n_conf) / 0.4, 0)
     min_ok = lack <= 0 and conf_days >= MIN_EV["conf_days"] and coverage_share >= MIN_EV["coverage"] \
         and matched >= MIN_EV["matched"]
     need = None
     if not min_ok:
-        if lack > 0 or conf_days < MIN_EV["conf_days"]:
-            nd = lack / rate if (rate > 0 and lack > 0) else (MIN_EV["conf_days"] - conf_days) / 0.4
-            need = C.need_days_msg(nd, f"cascade events {len(tab)} (EXP {n_exp}, CONF {n_conf}), need "
-                                   f"{MIN_EV['exp']} / {MIN_EV['conf']}; CONF days {conf_days}, need {MIN_EV['conf_days']}")
-        elif coverage_share < MIN_EV["coverage"]:
+        if coverage_share < MIN_EV["coverage"]:
             need = f"insufficient data: logger covered {100 * coverage_share:.0f}% of the period, need 70% - fix the gaps"
+        elif matched < MIN_EV["matched"]:
+            need = (f"insufficient data: past-only controls found for {100 * matched:.0f}% of events, need 50% "
+                    "- big moves without liquidations are too rare in this sample (amendment A4)")
         else:
-            need = (f"insufficient data: matched-volatility placebo found for {100 * matched:.0f}% of events, need 50% "
-                    "- big moves without liquidations are too rare in this sample")
+            nd = lack / rate if (rate > 0 and lack > 0) else (MIN_EV["conf_days"] - conf_days) / 0.4
+            need = C.need_days_msg(nd, f"cascade events with a pair {int(paired.sum())} of {len(tab)} (EXP {n_exp}, "
+                                   f"CONF {n_conf}), need {MIN_EV['exp']} / {MIN_EV['conf']}; CONF days {conf_days}, "
+                                   f"need {MIN_EV['conf_days']}")
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= ECON
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
-    res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=len(tab), matched_share=matched,
-               mde=C.mde(stats["conf"].get("n_days", 0), stats["conf"].get("sd", float("nan"))))
+    if res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE") and stats["conf"].get("est", 0) < 0:
+        # amendment A8: under a no-information null on real prices the past-only controls still lean to continuation
+        res["why"] += ("; A8: continuation (delta < 0) is not separable from the price path after sharp bars - "
+                       "no strategy on it")
+        res["attribution"] = "price path or liquidations"
+    res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=int(paired.sum()), n_events_all=len(tab),
+               matched_share=matched, mde=C.mde(stats["conf"].get("n_days", 0), stats["conf"].get("sd", float("nan"))))
     return res
 
 
 # ------------------------------------------------------------------ entry point
 
-def evaluate(folder, prices, coins=None, secondary=True, allow_network=True):
+def evaluate(folder, prices, coins=None, secondary=True, allow_network=True, cutoff=None, start=None):
+    """cutoff: use only rows received before it (confirmatory look, amendment A7); start: split / events from this
+    time on (replication window), earlier rows still feed the trailing z-scores and the control pool."""
     coins = list(coins or C.PRIMARY_COINS)
-    prim = [("L1", "Liquidation cascade -> 1h signed return (>0 reversal) vs matched-volatility bars, BTC+ETH+SOL"),
-            ("L2", "Liquidation cascade -> 4h signed return (>0 reversal) vs matched-volatility bars, BTC+ETH+SOL")]
-    out = {"inventory": {}, "tests": [], "secondary": [], "desc": {}, "warnings": []}
+    prim = [("L1", "Liquidation cascade -> 1h signed return (>0 reversal) vs past-only same-move bars, BTC+ETH+SOL"),
+            ("L2", "Liquidation cascade -> 4h signed return (>0 reversal) vs past-only same-move bars, BTC+ETH+SOL")]
+    out = {"inventory": {}, "tests": [], "secondary": [], "desc": {}, "warnings": [], "tables": {}}
 
     def fail(msg):
         out["tests"] = [{"id": i, "label": lb, "primary": True, "family": "liq", "verdict": "INSUFFICIENT", "why": msg,
@@ -527,35 +634,45 @@ def evaluate(folder, prices, coins=None, secondary=True, allow_network=True):
            "file_errors": stats.get("file_errors", 0) + stats.get("bad_files", 0),
            "bytes": C.folder_bytes(folder) if os.path.isdir(folder) else 0, "n": int(len(df))}
     out["inventory"] = inv
+    if len(df) and cutoff is not None:
+        df = df[df["t"] < pd.Timestamp(cutoff)].reset_index(drop=True)
+        inv["n"] = int(len(df))
     if len(df) == 0:
         return fail("insufficient data: folder state/liq is missing or has no rows")
     if inv["bad_lines"]:
         out["warnings"].append(f"liq: {inv['bad_lines']} unreadable lines skipped")
     df, notes = normalize(df, folder, allow_network)
     out["desc"]["notes"] = notes
-    t0, t1 = df["t"].iloc[0], df["t"].iloc[-1]
-    days = (t1 - t0) / pd.Timedelta(days=1)
-    inv.update(first=t0, last=t1, days=round(days, 2),
-               rows_by_exchange={str(k): int(v) for k, v in df.groupby("exchange", observed=True).size().items()},
-               rows_v1=int((df["file_v"] == 1).sum()), rows_v2=int((df["file_v"] == 2).sum()),
-               max_gap_h=round(float(df["t"].diff().max() / pd.Timedelta(hours=1)), 2) if len(df) > 1 else 0.0)
+    inv["lag"] = lag_report(df)
+    usable = usable_mask(df)
     late = late_mask(df)
+    inv["late_rows"] = int(late.sum())
+    inv["late_usd_share"] = {e: r["late_usd_share"] for e, r in inv["lag"].items() if r.get("late_usd_share") is not None}
+    inv["untimed_rows"] = int(untimed_mask(df).sum())
+    inv.update(rows_by_exchange={str(k): int(v) for k, v in df.groupby("exchange", observed=True).size().items()},
+               rows_v1=int((df["file_v"] == 1).sum()), rows_v2=int((df["file_v"] == 2).sum()),
+               usd_missing_rows=int(df["usd"].isna().sum()))
     if late.any():
-        tot = df.groupby("exchange", observed=True)["usd"].sum()
-        lat = df[late].groupby("exchange", observed=True)["usd"].sum()
-        inv["late_rows"] = int(late.sum())
-        inv["late_usd_share"] = {str(k): round(float(lat.get(k, 0.0) / v), 3) for k, v in tot.items() if v > 0}
-        notes.append(f"late publications excluded from cascade bars: {int(late.sum())} rows received > {LATE_S:.0f} s after "
-                     f"their exchange time; share of USD by exchange {inv['late_usd_share']}")
-    okx_v1 = int(((df["exchange"] == "okx") & (df["file_v"] == 1)).sum())
-    if okx_v1:
-        out["warnings"].append(f"liq: {okx_v1} OKX rows come from v1 files, which have no exchange time: late publications "
-                               "(about 40% of OKX rows in the 2026-12-07 samples, hours late) cannot be removed there - "
-                               "cascades built from OKX v1 rows are unreliable (Bybit rows of the same files are not affected)")
-    px = {c: prices.get(c, t0 - pd.Timedelta(days=2), t1 + pd.Timedelta(hours=5)) for c in coins}
+        notes.append(f"late publications excluded (A3): {int(late.sum())} rows received > {LATE_S:.0f} s after their "
+                     f"exchange time; share of USD by exchange {inv['late_usd_share']}")
+    if inv["untimed_rows"]:
+        out["warnings"].append(f"liq: {inv['untimed_rows']} OKX rows have no exchange time (v1 files) - not used by the "
+                               "tests (A3: up to 70% of OKX USD is published hours late and cannot be told apart); "
+                               "see the sensitivity line")
+    if not usable.any():
+        return fail("insufficient data: no liquidation rows with a reliable time (late publications and OKX rows "
+                    "without exchange time are not used, amendment A3)")
+    tu = df["t"][usable]
+    t0_all, t1 = tu.iloc[0], tu.iloc[-1]
+    t0 = max(t0_all, pd.Timestamp(start)) if start is not None else t0_all
+    days = max((t1 - t0) / pd.Timedelta(days=1), 0.0)
+    inv.update(t0=t0_all, first=t0_all, last=t1, days=round(days, 2),
+               max_gap_h=round(float(tu.diff().max() / pd.Timedelta(hours=1)), 2) if len(tu) > 1 else 0.0)
+    px = {c: prices.get(c, t0_all - pd.Timedelta(days=2), t1 + pd.Timedelta(hours=5)) for c in coins}
     px = {c: p for c, p in px.items() if len(p) >= 300}
     if not any(c in px for c in C.PRIMARY_COINS):
         out["warnings"].append("liq: prices unavailable - tests skipped")
+        out["technical_fail"] = "no prices"
         return fail("insufficient data: no prices for BTC/ETH/SOL over the logger period")
     # side sanity check per exchange and file version; pre-registered auto-flip
     chk = side_check(df, px)
@@ -572,51 +689,68 @@ def evaluate(folder, prices, coins=None, secondary=True, allow_network=True):
     ref = px[next(c for c in C.PRIMARY_COINS if c in px)]
     grid = ref.index
     bars, covered, cover = build_bars(df, grid, folder, coins=set(px.keys()))
-    in_span = np.asarray((grid >= t0.floor("5min")) & (grid <= t1))
-    cov_share = float(covered[in_span].mean()) if in_span.any() else 0.0
+    in_span = np.asarray((grid >= t0_all.floor("5min")) & (grid <= t1))
+    in_split = np.asarray((grid >= t0.floor("5min")) & (grid <= t1))
+    cov_share = float(covered[in_split].mean()) if in_split.any() else 0.0
     inv["coverage"] = round(cov_share, 3)
-    inv["coverage_by_exchange"] = {k: round(float(v[in_span].mean()), 3) if in_span.any() else 0.0
+    inv["coverage_by_exchange"] = {k: round(float(v[in_split].mean()), 3) if in_split.any() else 0.0
                                    for k, v in cover.items()}
-    covered = covered & np.asarray(in_span)
-    usd_tot = df.groupby("exchange", observed=True)["usd"].sum()
-    inv["usd_by_exchange"] = {str(k): float(v) for k, v in usd_tot.items()}
-    inv["usd_missing_rows"] = int(df["usd"].isna().sum())
+    covered = covered & in_span
+    inv["usd_by_exchange"] = {str(k): float(v) for k, v in df.groupby("exchange", observed=True)["usd"].sum().items()}
     for ex in ("okx", "bybit", "binance"):
         if ex not in inv["rows_by_exchange"]:
             out["warnings"].append(f"liq: no rows from {ex} at all - that stream never delivered data on the server")
     # every coin must share the reference grid
     px = {c: p.reindex(grid) for c, p in px.items()}
     prim_coins = [c for c in C.PRIMARY_COINS if c in px]
-    tab = cascade_table(bars, covered, px, prim_coins)
+
+    def window(tab):
+        if start is None or tab is None or len(tab) == 0:
+            return tab
+        return tab[(tab["t"] - C.BAR) >= pd.Timestamp(start)].reset_index(drop=True)
+    tab = window(cascade_table(bars, covered, px, prim_coins))
+    out["tables"]["cascades"] = tab
     out["tests"].append(cascade_test("L1", prim[0][1], tab, "y1h", t0, t1, cov_share, days))
     out["tests"].append(cascade_test("L2", prim[1][1], tab, "y4h", t0, t1, cov_share, days))
     d = out["desc"]
     d["cascades"] = int(len(tab))
+    # A3 sensitivity: everything by receive time (late and untimed rows included), no verdict
+    if (late | untimed_mask(df)).any():
+        ba, ca, _ = build_bars(df, grid, folder, coins=set(prim_coins), all_rows=True)
+        tab_all = window(cascade_table(ba, ca & in_span, px, prim_coins))
+    else:
+        tab_all = tab
+    sens = {}
+    for tid, col in (("L1", "y1h"), ("L2", "y4h")):
+        r = cascade_test(tid, "", tab_all, col, t0, t1, 1.0, days)
+        sens[tid] = {"est": (r.get("full") or {}).get("est"), "t_day": (r.get("full") or {}).get("t_day"),
+                     "n": r.get("n", 0), "cascades": int(len(tab_all)) if tab_all is not None else 0}
+    d["sensitivity_all_rows"] = sens
     if len(tab):
         d["cascades_by"] = {f"{b}/{'long' if dd == 1 else 'short'}": int(n) for (b, dd), n in tab.groupby(["base", "d"]).size().items()}
-        d["matched_share"] = float((tab["n_match"] > 0).mean())
+        d["matched_share"] = float((tab["n_match"] >= MATCH_MIN).mean())
         for side, dd in (("long", 1), ("short", -1)):
             sub = tab[tab["d"] == dd]
             for col in HORIZONS:
                 d[f"raw_{side}_{col}"] = C.mean_stats(sub[col], sub["t"])
     if secondary:
-        sec = [cascade_test("l.cascade.majors.15m", "cascade -> 15m vs matched bars, BTC+ETH+SOL", tab, "y15m", t0, t1,
-                            cov_share, days, primary=False)]
-        tab4 = cascade_table(bars, covered, px, prim_coins, z_thr=4.0)
+        sec = [cascade_test("l.cascade.majors.15m", "cascade -> 15m vs past-only same-move bars, BTC+ETH+SOL", tab,
+                            "y15m", t0, t1, cov_share, days, primary=False)]
+        tab4 = window(cascade_table(bars, covered, px, prim_coins, z_thr=4.0))
         for col in ("y1h", "y4h"):
-            sec.append(cascade_test(f"l.cascade.majors.z4.{col[1:]}", f"cascade z>=4 -> {col[1:]} vs matched bars", tab4,
+            sec.append(cascade_test(f"l.cascade.majors.z4.{col[1:]}", f"cascade z>=4 -> {col[1:]} vs past-only bars", tab4,
                                     col, t0, t1, cov_share, days, primary=False))
         others = [c for c in px if c not in C.PRIMARY_COINS]
         if others:
-            tabo = cascade_table(bars, covered, px, others)
+            tabo = window(cascade_table(bars, covered, px, others))
             for col in ("y1h", "y4h"):
-                sec.append(cascade_test(f"l.cascade.alts.{col[1:]}", f"cascade -> {col[1:]} vs matched bars, other coins",
+                sec.append(cascade_test(f"l.cascade.alts.{col[1:]}", f"cascade -> {col[1:]} vs past-only bars, other coins",
                                         tabo, col, t0, t1, cov_share, days, primary=False))
         if len(inv["rows_by_exchange"]) > 1 and "okx" in inv["rows_by_exchange"]:
             bo, co, _ = build_bars(df, grid, folder, only="okx", coins=set(px.keys()))
-            tabx = cascade_table(bo, co & np.asarray(in_span), px, prim_coins)
+            tabx = window(cascade_table(bo, co & in_span, px, prim_coins))
             for col in ("y1h", "y4h"):
-                sec.append(cascade_test(f"l.cascade.okx.{col[1:]}", f"OKX-only cascade -> {col[1:]} vs matched bars", tabx,
+                sec.append(cascade_test(f"l.cascade.okx.{col[1:]}", f"OKX-only cascade -> {col[1:]} vs past-only bars", tabx,
                                         col, t0, t1, cov_share, days, primary=False))
         out["secondary"] = sec
     return out

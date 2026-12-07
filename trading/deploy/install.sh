@@ -116,7 +116,7 @@ find_python() {
     return 0
 }
 
-ROOT_LINE="the kit never runs as root (server prompt, rule 11): it runs only as a dedicated unprivileged user that the owner agreed to - deploy/SERVER_RUNBOOK.md, section 0.1."
+ROOT_LINE="the kit never runs as root (server prompt, rule 11): it runs only as a dedicated unprivileged user that the owner agreed to, in that user's own clone (git clone --no-tags, at the full 40-character commit id) - deploy/SERVER_RUNBOOK.md, section 0.1 (clone: section 0.2)."
 # set-up and --cron: refused as root. --status and --uninstall (read, or stop) only say it.
 refuse_root() {
     [ "$(id -u)" -eq 0 ] || return 0

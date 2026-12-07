@@ -2,7 +2,9 @@
 """Unit and end-to-end tests of the logger evaluation toolkit: python3 -m live.analysis.test_analysis
 
 Fixtures in live/analysis/fixtures/ are REAL logger output collected on 2026-12-07 (logger v1 as deployed on
-2026-10-01 and logger v2), wallet addresses replaced by hashes. SKIP_SLOW=1 skips the synthetic end-to-end part.
+2026-10-01 and logger v2), wallet addresses replaced by hashes. SKIP_SLOW=1 skips the truncation and synthetic
+end-to-end parts. Amendment 2026-12-07 of the prereg: A3 late rows, A4 past-only L controls, A5 past-only wallet
+classes, A6/A4/A5 truncation (no look-ahead), A7 one confirmatory look (no verdict before it).
 """
 import gzip
 import json
@@ -28,6 +30,11 @@ FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 def _read(name):
     with open(os.path.join(FIX, name)) as f:
         return f.read()
+
+
+def _n_status(text, status):
+    """Rows of the exploratory table (section 3) whose status column equals `status`."""
+    return sum(1 for ln in text.splitlines() if ln.startswith("| ") and ln.rstrip().endswith(f"| {status} |"))
 
 
 def make_state(root):
@@ -106,6 +113,12 @@ def test_stats():
     part = C.part_of(pd.date_range("2026-12-01", periods=10, freq="1D", tz="UTC"), pd.Timestamp("2026-12-01", tz="UTC"),
                      pd.Timestamp("2026-12-10", tz="UTC"), pd.Timedelta(days=1))
     assert list(part) == ["EXP"] * 5 + [""] + ["CONF"] * 4
+    # amendment A7: before the scheduled look only INSUFFICIENT / EXPLORATORY can be printed
+    assert [C.explore_label(v) for v in ("CONFIRMED_STAT", "CANDIDATE", "NO_EFFECT", "INSUFFICIENT")] == \
+        [C.EXPLORATORY] * 3 + ["INSUFFICIENT"]
+    sch = C.look_schedule(pd.Timestamp("2026-10-01", tz="UTC"))
+    assert [d for d, _c, _a in sch] == [120, 180, 240] and sch[0][1] == pd.Timestamp("2027-01-29", tz="UTC") \
+        and sch[0][2] == pd.Timestamp("2027-02-01", tz="UTC")
     assert C.us_market_open_delayed(pd.Timestamp("2026-12-07 15:30", tz="UTC"))
     assert not C.us_market_open_delayed(pd.Timestamp("2026-12-05 15:30", tz="UTC"))
     print("ok stats: clustered t = bt.engine, CR1 regression, BH, MDE, verdict table, causal as-of, coverage, split")
@@ -234,7 +247,8 @@ def test_liq_parser(st):
                     "2026-12-07T05:01:06.000+00:00,bybit,BTCUSDT,long,48000,0.01,480.0,2026-12-07T05:01:05.500+00:00,0.01,2\n")
         with open(os.path.join(tmp, "liq_2026-12-06.csv"), "w") as f:         # v1 day file: 7 columns
             f.write("recv_ts,exchange,symbol,side_liquidated,price,qty,usd\n"
-                    "2026-12-06T23:59:00.000+00:00,bybit,BTCUSDT,short,48000,0.5,24000.0\n")
+                    "2026-12-06T23:59:00.000+00:00,bybit,BTCUSDT,short,48000,0.5,24000.0\n"
+                    "2026-12-06T23:59:30.000+00:00,okx,BTC-USDT-SWAP,long,48000,1,480.0\n")       # OKX v1: untimed
         with open(os.path.join(tmp, "liq_2026-12-07_v2.csv"), "w") as f:      # ragged line -> the slow reader
             f.write(hdr2 + "2026-12-07T05:02:00.000+00:00,okx,ETH-USDT-SWAP,short,1500,1,150.0,2026-12-07T01:00:00.000+00:00,0.1,2\n"
                     "2026-12-07T05:02:01.000+00:00,okx,ETH-USDT-SWAP,short,1500,1,150.0,2026-12-07T05:02:00.500+00:00,0.1,2,extra,cols\n"
@@ -242,17 +256,30 @@ def test_liq_parser(st):
         d2 = liq_eval.read_rows(tmp, {})
         d2, _n = liq_eval.normalize(d2, tmp, allow_network=False)
         late = liq_eval.late_mask(d2)
-        assert len(d2) == 6 and late.sum() == 2 and np.isnan(d2["lag_s"][d2["file_v"] == 1]).all(), d2
+        unt = liq_eval.untimed_mask(d2)
+        assert len(d2) == 7 and late.sum() == 2 and np.isnan(d2["lag_s"][d2["file_v"] == 1]).all(), d2
         assert set(d2["usd"][late]) == {1000000.0, 150.0}
+        assert unt.sum() == 1 and d2["exchange"][unt].iloc[0] == "okx" and not (unt & late).any()      # A3: OKX v1
         g2 = pd.date_range("2026-12-06 23:00", periods=100, freq="5min", tz="UTC")
-        b2, _cov, _c = liq_eval.build_bars(d2, g2, tmp)
-        # BTC long = 100 + 480 in the 05:00 bar and the flipped Bybit v1 row (24 000) the day before; no $1M late row
+        b2, _cov, cover = liq_eval.build_bars(d2, g2, tmp)
+        # BTC long = 100 + 480 in the 05:00 bar and the flipped Bybit v1 row (24 000) the day before; no $1M late row,
+        # no untimed OKX v1 row (480 at 23:55)
         assert sorted(b2[("BTC", "long")][b2[("BTC", "long")] > 0]) == [580.0, 24000.0], b2
         assert b2[("ETH", "short")].sum() == 150.0 and ("BTC", "short") not in b2, b2
+        # A3 coverage is past-only: OKX alive from its first row (05:00 bar) for 12 bars, never before
+        i05 = int(np.flatnonzero(g2 == pd.Timestamp("2026-12-07 05:00", tz="UTC"))[0])
+        assert not cover["okx"][i05 - 1] and cover["okx"][i05] and cover["okx"][i05 + 11] and not cover["okx"][i05 + 12]
+        assert not cover["okx"][:i05].any()                     # the untimed v1 row at 23:59 proves nothing
+        ba, _c2, _cv2 = liq_eval.build_bars(d2, g2, tmp, all_rows=True)    # the sensitivity keeps everything
+        assert ba[("BTC", "long")].sum() == 580.0 + 24000.0 + 480.0 + 1e6
+        rep = liq_eval.lag_report(d2)
+        assert rep["okx"]["late_rows"] == 2 and rep["okx"]["untimed_rows"] == 1 and rep["okx"]["rows_with_event_ts"] == 4
+        assert abs(rep["okx"]["late_usd_share"] - (1e6 + 150) / (1e6 + 150 + 100 + 150)) < 1e-3, rep
+        assert rep["bybit"]["late_rows"] == 0 and rep["okx"]["lag_dist"][">1h"] == 0.5
     finally:
         shutil.rmtree(tmp)
     print("ok liq parser: real v1 + v2 files, OKX usd from ctVal, Bybit v1 flip, heartbeat coverage, cascade rule, "
-          "late publications excluded from the bars")
+          "late publications and untimed OKX v1 rows excluded (A3), past-only coverage, lag report")
 
 
 def test_touches():
@@ -289,8 +316,11 @@ def test_touches():
 def test_pipeline_real_formats(st, root):
     res, text = run_all.run(state=st, prices_src="none", quiet=True)
     lines = text.splitlines()
-    assert len(lines) < 150 and text.count("**INSUFFICIENT**") == 8 and "insufficient data" in text
+    assert len(lines) < 150 and _n_status(text, "INSUFFICIENT") == 8 and "insufficient data" in text
     assert "формат v1 3 / v2 2" in text and "'okx': 80" in text
+    lag = res["liq"]["inventory"]["lag"]["okx"]                     # A3 on the real 2026-12-07 sample
+    assert lag["rows_with_event_ts"] == 40 and lag["late_rows"] == 11 and lag["untimed_rows"] == 40, lag
+    assert "без времени биржи 40 строк" in text and "поздних 28% строк" in text
     assert os.path.exists(os.path.join(st, "analysis_report.json"))
     json.load(open(os.path.join(st, "analysis_report.json")))
     # flat prices from a local folder: the whole chain runs on the real formats
@@ -302,17 +332,18 @@ def test_pipeline_real_formats(st, root):
         pd.DataFrame({"ts": idx, "open": wig, "high": wig * 1.001, "low": wig * 0.999, "close": wig, "volume": 1.0}
                      ).to_csv(os.path.join(px, f"{coin}.csv"), index=False)
     res, text = run_all.run(state=st, prices_src="dir:" + px, quiet=True)
-    assert text.count("**INSUFFICIENT**") == 8 and "need" in text and "analysis error" not in text, text
+    assert _n_status(text, "INSUFFICIENT") == 8 and "need" in text and "analysis error" not in text, text
     assert res["liq"]["inventory"]["rows_by_exchange"] == {"okx": 80} and res["liq"]["inventory"]["usd_missing_rows"] == 0
     assert res["hl"]["desc"]["classes"]["mm_like"] >= 1
-    print("ok pipeline on real formats: report < 150 lines, 8 x INSUFFICIENT with 'need N more days', JSON written")
+    print("ok pipeline on real formats: report < 150 lines, 8 x INSUFFICIENT with 'need N more days', JSON written, "
+          "late OKX share reported (11 of 40 rows)")
 
 
 def test_pipeline_defects(root):
     empty = os.path.join(root, "empty_state")
     os.makedirs(empty)
     res, text = run_all.run(state=empty, prices_src="none", quiet=True)          # no folders at all
-    assert text.count("**INSUFFICIENT**") == 8 and "missing or empty" in text and len(text.splitlines()) < 150
+    assert _n_status(text, "INSUFFICIENT") == 8 and "missing or empty" in text and len(text.splitlines()) < 150
     bad = os.path.join(root, "bad_state")
     for sub in ("gex", "hl", "liq"):
         os.makedirs(os.path.join(bad, sub))
@@ -339,7 +370,7 @@ def test_pipeline_defects(root):
     r = df.loc[pd.Timestamp("2026-11-01", tz="UTC")]
     assert r["deribit_BTC.spot"] == 47000.5 and r["deribit_BTC.all.call_wall"] == 50000 and r["ibit.err"] == 1
     res, text = run_all.run(state=bad, prices_src="none", quiet=True)
-    assert "analysis error" not in text and text.count("**INSUFFICIENT**") == 8
+    assert "analysis error" not in text and _n_status(text, "INSUFFICIENT") == 8
     assert res["liq"]["inventory"]["n"] == 1 and res["liq"]["inventory"]["bad_lines"] >= 3
     print("ok defects: missing folders, truncated gzip, garbage lines, schema drift, empty and foreign csv files")
 
@@ -386,38 +417,71 @@ def _verdicts(res):
     return {t["id"]: t["verdict"] for fam in res.values() for t in fam["tests"]}
 
 
+def _final(res):
+    """Confirmatory verdicts frozen by the scheduled look (amendment A7): id -> verdict."""
+    return {tid: r["verdict"] for fz in res.confirmatory["frozen"]["families"].values() for tid, r in fz["tests"].items()}
+
+
 def test_synthetic(root):
     t0 = time.time()
     out = os.path.join(root, "strong")
-    synth.generate(out, days=100, seed=11, effect="strong")
-    res, text = run_all.run(state=os.path.join(out, "state"), prices_src="dir:" + os.path.join(out, "prices"),
-                            secondary=False, quiet=True)
-    v = _verdicts(res)
+    synth.generate(out, days=124, seed=11, effect="strong")
+    st, px = os.path.join(out, "state"), "dir:" + os.path.join(out, "prices")
+    T0 = pd.Timestamp(synth.START)
+    # (1) A7: before the scheduled look the daily job cannot print a verdict, even with planted strong effects
+    res, text = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, now=T0 + pd.Timedelta(days=110))
+    assert set(_verdicts(res).values()) <= {C.EXPLORATORY, "INSUFFICIENT"}, _verdicts(res)
+    assert "CONFIRMED_STAT" not in text and "CANDIDATE" not in text and not _final(res), text
+    assert "разведка" in text and "взгляд дня 120" in text and len(text.splitlines()) < 150
+    assert not os.path.exists(os.path.join(st, run_all.FROZEN_NAME))
+    # (2) the look is due (now >= T0 + 120 d + 3 d): verdicts on data before T0 + 120 d, frozen to the state folder
+    res, text = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
+                            now=T0 + pd.Timedelta(days=124))
+    v = _final(res)
     assert all(v[k] == "CONFIRMED_STAT" for k in ("G1", "G4", "G2", "G3", "L1", "L2")), v
-    assert v["W1"] in ("CANDIDATE", "CONFIRMED_STAT"), v     # daily horizon: ~46% power to confirm even a 0.5-sigma effect
-    est = {t["id"]: t["full"]["est"] for fam in res.values() for t in fam["tests"]}
-    assert est["G1"] > 0.003 and est["G2"] > 0.2 and est["G3"] > 0.1 and est["W1"] > 0.003 and est["L1"] > 0.004, est
-    assert "Bybit: side flipped" in text and len(text.splitlines()) < 150
-    chk = res["liq"]["desc"]["side_check"]
-    assert all(s[0] > 0.8 for s in chk.values()), chk                    # after the doc-based Bybit flip all agree
+    assert v["W1"] in ("NO_EFFECT", "CANDIDATE", "CONFIRMED_STAT"), v    # daily horizon: low power, see the power table
+    w1 = v["W1"]
+    fz = res.confirmatory["frozen"]["families"]
+    assert all(r["look_day"] == 120 and r["cutoff"].startswith("2026-09-29") for f in fz.values() for r in f["tests"].values())
+    assert fz["hl"]["tests"]["W1"]["full"]["est"] > 0 and fz["liq"]["tests"]["L1"]["full"]["est"] > 0.004
+    assert "Окончательные вердикты" in text and "**CONFIRMED_STAT**" in text
+    stamp = {k: r["computed_at"] for f in fz.values() for k, r in f["tests"].items()}
+    time.sleep(1.1)
+    res2, _t = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
+                           now=T0 + pd.Timedelta(days=130))
+    assert {k: r["computed_at"] for f in res2.confirmatory["frozen"]["families"].values() for k, r in f["tests"].items()} \
+        == stamp                                                                  # frozen: never recomputed
+    # (3) a technical failure (no prices) is not a verdict and freezes nothing
+    os.remove(os.path.join(st, run_all.FROZEN_NAME))
+    res3, text3 = run_all.run(state=st, prices_src="none", secondary=False, quiet=True, explore=False,
+                              now=T0 + pd.Timedelta(days=124))
+    assert not _final(res3) and "ждёт цен" in text3
     shutil.rmtree(out)
+    # (4) noise: nothing confirmed at the look, exploratory statuses only before it
     out = os.path.join(root, "noise")
-    synth.generate(out, days=100, seed=12, effect="noise")
-    res, text = run_all.run(state=os.path.join(out, "state"), prices_src="dir:" + os.path.join(out, "prices"),
-                            secondary=True, quiet=True)
-    v = _verdicts(res)
-    assert all(x == "NO_EFFECT" for x in v.values()), v
+    synth.generate(out, days=124, seed=12, effect="noise", fmt="v2")
+    st, px = os.path.join(out, "state"), "dir:" + os.path.join(out, "prices")
+    res, text = run_all.run(state=st, prices_src=px, secondary=True, quiet=True, now=T0 + pd.Timedelta(days=124))
+    assert set(_verdicts(res).values()) <= {C.EXPLORATORY, "INSUFFICIENT"}
+    v = _final(res)
+    assert len([k for k in v if k in run_all.PRIMARY["gex"] + run_all.PRIMARY["hl"] + run_all.PRIMARY["liq"]]) == 8, v
+    assert "CONFIRMED_STAT" not in v.values(), v
     assert len(text.splitlines()) < 150
+    lag = res["liq"]["inventory"]["lag"]["okx"]                    # v2: ~40% of OKX rows published hours late
+    assert 0.3 < lag["late_row_share"] < 0.5 and lag["lag_dist"][">1h"] > 0.3, lag
+    assert res["liq"]["desc"]["sensitivity_all_rows"]["L1"]["cascades"] > res["liq"]["desc"]["cascades"]
     # the pre-registered auto-flip: invert the sides of one exchange and check that the toolkit notices
     liq = os.path.join(out, "state", "liq")
     for name in os.listdir(liq):
         p = os.path.join(liq, name)
+        if not os.path.isfile(p):
+            continue
         rows = open(p).read().splitlines()
         rows = [r.replace(",long,", ",#,").replace(",short,", ",long,").replace(",#,", ",short,")
                 if ",binance," in r else r for r in rows]
         open(p, "w").write("\n".join(rows) + "\n")
     r2 = liq_eval.evaluate(liq, C.Prices("dir:" + os.path.join(out, "prices")), None, False, False)
-    assert any("binance/v1" in w and "FLIPPED" in w for w in r2["warnings"]), r2["warnings"]
+    assert any("binance/v2" in w and "FLIPPED" in w for w in r2["warnings"]), r2["warnings"]
     shutil.rmtree(out)
     for fmt in ("v1", "v2"):                         # a 12-day sample: every test must say how many days are missing
         out = os.path.join(root, "short_" + fmt)
@@ -429,10 +493,126 @@ def test_synthetic(root):
         assert text.count("insufficient data: need") >= 6 and "analysis error" not in text, text
         if fmt == "v2":
             assert "Bybit: side flipped" not in text and "v1 0 / v2" in text
+        else:
+            assert "Bybit: side flipped" in text and "без времени биржи" in text
         shutil.rmtree(out)
-    print(f"ok synthetic: planted effects found (6 confirmed + whales flow at least candidate), noise quiet (8/8), "
-          f"inverted sides caught, "
-          f"12-day samples insufficient ({time.time() - t0:.0f}s)")
+    print(f"ok synthetic: no verdict before the look; at day 120 six planted effects CONFIRMED_STAT, W1 {w1}"
+          f"; frozen and not recomputed; no prices -> nothing frozen; noise: 0 of 8 confirmed; late OKX rows excluded; "
+          f"inverted sides caught; 12-day samples insufficient ({time.time() - t0:.0f}s)")
+
+
+# ------------------------------------------------------------------ amendment A4/A5/A6: nothing reads the future
+
+def _same(a, b, cols):
+    """Row-by-row equality of two tables on `cols` (floats with tolerance, lists exactly)."""
+    assert len(a) == len(b), (len(a), len(b))
+    for c in cols:
+        x, y = list(a[c]), list(b[c])
+        for i, (p, q) in enumerate(zip(x, y)):
+            if isinstance(p, (list, np.ndarray)):
+                assert list(p) == list(q), (c, i, p, q)
+            elif isinstance(p, (float, np.floating)) and (np.isnan(p) or np.isnan(q)):
+                assert np.isnan(p) and np.isnan(q), (c, i, p, q)
+            elif isinstance(p, (float, np.floating)):
+                assert abs(p - q) <= 1e-9 * max(1.0, abs(p)), (c, i, p, q)
+            else:
+                assert p == q, (c, i, p, q)
+
+
+def _truncation_liq(matcher, c, bars, cuts):
+    """check_lookahead-style: recompute on data[: X + 1] and compare every event at k <= X with the full run.
+    Returns the list of mismatching cut points."""
+    idx = pd.date_range(synth.START, periods=len(c), freq="5min")
+    frame = pd.DataFrame({"open": c, "high": c, "low": c, "close": c}, index=idx)
+    full = liq_eval.cascade_table(bars, np.ones(len(c), bool), {"BTC": frame}, ["BTC"], matcher=matcher)
+    bad = []
+    for X in cuts:
+        cut = liq_eval.cascade_table({k: v[:X + 1] for k, v in bars.items()}, np.ones(X + 1, bool), {"BTC": frame.iloc[:X + 1]},
+                                     ["BTC"], matcher=matcher)
+        a = full[full["k"] <= X].reset_index(drop=True)
+        try:
+            _same(a, cut, ["k", "d", "usd", "z", "n_match", "controls"])
+            done = a["k"] + 48 <= X                                  # outcomes complete inside the truncated data
+            _same(a[done], cut[done], ["y1h", "y4h", "y1h_plac", "y4h_plac"])
+        except AssertionError:
+            bad.append(X)
+    return bad
+
+
+def test_truncation(root):
+    t0 = time.time()
+    # (1) L1/L2 controls on arrays: the amended past-only matcher passes, the pre-amendment one is caught
+    c, bars = synth.mechanical_arrays(days=40, seed=21)
+    rng = np.random.default_rng(7)
+    cuts = sorted(int(x) for x in rng.choice(np.arange(3 * 288, len(c) - 60), 12, replace=False))
+    assert _truncation_liq(liq_eval.match_controls, c, bars, cuts) == []
+    bad_v0 = _truncation_liq(liq_eval.match_placebo_v0, c, bars, cuts)
+    assert len(bad_v0) >= 6, bad_v0                     # +-12 bars and controls after the event: look-ahead
+    # (2) whale classes: whole-sample rule reads the future, the per-day past-only rule does not (A5)
+    n_t = 10 * 96
+    ts = pd.date_range("2026-10-01", periods=n_t, freq="15min", tz="UTC")
+    act = np.zeros((n_t, 2), bool)
+    act[:48, 0] = True                                  # wallet 0: a position for 12 h, then liquidated and gone
+    act[:, 1] = True                                    # wallet 1: always in a position
+    dd = {"ts": ts, "addr": ["0xa", "0xb"], "tracked": np.ones((n_t, 2), bool), "npos": act.astype(np.float32),
+          "two": np.zeros((n_t, 2), bool), "gross": act * 100.0, "net": act * 100.0, "meta_flags": {"0xb": {"mm_turnover"}},
+          "family": set(), "flag_first": {"0xb": pd.Timestamp("2026-10-04 12:00", tz="UTC")}}
+    cut = {k: (v[:2 * 96] if isinstance(v, np.ndarray) else v) for k, v in dd.items()}
+    cut["ts"] = ts[:2 * 96]
+    assert whales_eval.classify(dd)[0] == "inactive" and whales_eval.classify(cut)[0] == "directional"   # look-ahead
+    days, codes, _di = whales_eval.classify_asof(dd)
+    _d2, codes2, _ = whales_eval.classify_asof({**cut, "meta_flags": {}, "flag_first": {}})
+    names = np.array(whales_eval.CLASS_CODES)
+    assert list(names[codes[:, 0]]) == ["new"] + ["directional"] * 5 + ["inactive"] * 4, names[codes[:, 0]]
+    assert (codes[:2] == codes2).all()                                         # the same on truncated data
+    assert list(names[codes[:, 1]]) == ["new"] + ["directional"] * 3 + ["mm_like"] * 6   # flag known from day 5 only
+    # (3) whole pipeline, every family: cut the logger files at X, results before X must not move
+    out = os.path.join(root, "trunc")
+    synth.generate(out, days=24, seed=5, effect="strong", fmt="v2")
+    st, pdir = os.path.join(out, "state"), "dir:" + os.path.join(out, "prices")
+    X = synth.START + pd.Timedelta(days=17, hours=7, minutes=30)
+    full_l = liq_eval.evaluate(os.path.join(st, "liq"), C.Prices(pdir), None, False, False)["tables"]["cascades"]
+    cut_l = liq_eval.evaluate(os.path.join(st, "liq"), C.Prices(pdir), None, False, False, cutoff=X)["tables"]["cascades"]
+    a = full_l[full_l["t"] <= X].reset_index(drop=True)
+    b = cut_l[cut_l["t"] <= X].reset_index(drop=True)
+    assert len(a) >= 20, len(a)
+    _same(a, b, ["k", "d", "usd", "z", "n_match", "controls", "y1h", "y4h", "y1h_plac", "y4h_plac"])
+    full_w = whales_eval.evaluate(os.path.join(st, "hl"), C.Prices(pdir), None, False)["tables"]["panel24"]
+    cut_w = whales_eval.evaluate(os.path.join(st, "hl"), C.Prices(pdir), None, False, cutoff=X)["tables"]["panel24"]
+    a, b = full_w[full_w["t"] < X].reset_index(drop=True), cut_w[cut_w["t"] < X].reset_index(drop=True)
+    assert len(a) >= 40 and a["zF"].notna().sum() >= 20, (len(a), a["zF"].notna().sum())
+    _same(a, b, ["t", "coin", "zF", "zN", "n_w", "y", "past"])
+    gf = gex_eval.evaluate(os.path.join(st, "gex"), C.Prices(pdir), False)["tables"]
+    gc = gex_eval.evaluate(os.path.join(st, "gex"), C.Prices(pdir), False, cutoff=X)["tables"]
+    a, b = gf["touches"], gc["touches"]
+    a = a[(a["t"] - C.BAR) < X].sort_values(["k", "kind", "bucket", "typ", "level"]).reset_index(drop=True)
+    b = b.sort_values(["k", "kind", "bucket", "typ", "level"]).reset_index(drop=True)
+    assert (a["kind"] == "real").sum() >= 20, len(a)
+    _same(a, b, ["k", "kind", "bucket", "typ", "d", "level", "y1h", "y4h", "rev"])
+    for fr in ("fr4", "fr1"):
+        a, b = gf[fr][gf[fr]["t"] < X].reset_index(drop=True), gc[fr]
+        _same(a, b, ["t", "net", "neg", "rv_b", "rv_b24", "rv_f", "zneg"])
+    shutil.rmtree(out)
+    print(f"ok truncation (A4-A6): L controls unchanged when later data is removed (12 cuts; the pre-amendment "
+          f"controls fail at {len(bad_v0)} of 12), whale classes past-only (whole-sample rule caught), cascades / whale "
+          f"panel / GEX touches and regime rows before the cut identical on cut logger files ({time.time() - t0:.0f}s)")
+
+
+def test_null_rates():
+    """A7 and A4 under the null: false positives of the schedule and the bias of the L controls (fast versions; the
+    full studies are in results/loggers_amend.md)."""
+    t0 = time.time()
+    df = synth.schedule_null_study(sims=20_000, rates=(2.0,), chunk=5_000)
+    r = {(x.schedule, x.rule): x for x in df.itertuples()}
+    assert r[("sched", "t+p")].fpr <= C.P_STAR + 3 * r[("sched", "t+p")].mc_se, df
+    assert r[("daily", "t+p")].fpr > 0.02 and r[("daily", "t")].fpr > 10 * r[("sched", "t")].fpr, df
+    mn = synth.mechanical_null_study(source="synth")
+    sm = synth.summarize_null(mn).set_index(["test", "design"])
+    old, new = sm.loc[("L1", "v0")], sm.loc[("L1", "amended")]
+    assert old["mean_t"] < -1.5 and new["mean_t"] > old["mean_t"] + 0.8, sm
+    print(f"ok null rates: one look FPR {100 * r[('sched', 't+p')].fpr:.2f}% +- {100 * r[('sched', 't+p')].mc_se:.2f}% vs "
+          f"daily looks {100 * r[('daily', 't+p')].fpr:.1f}% (2 events/day, 20k sims); mechanical null L1 mean t "
+          f"{old['mean_t']:+.2f} (old controls) -> {new['mean_t']:+.2f} (past-only) ({time.time() - t0:.0f}s)")
 
 
 def main():
@@ -447,10 +627,12 @@ def main():
         test_pipeline_real_formats(st, root)
         test_pipeline_defects(root)
         test_status(st, root)
+        test_null_rates()
         if os.environ.get("SKIP_SLOW") != "1":
+            test_truncation(root)
             test_synthetic(root)
         else:
-            print("skipped synthetic end-to-end (SKIP_SLOW=1)")
+            print("skipped truncation and synthetic end-to-end (SKIP_SLOW=1)")
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("ALL ANALYSIS TESTS PASSED")

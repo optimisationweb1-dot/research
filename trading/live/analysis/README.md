@@ -34,7 +34,8 @@ python3 deploy/tick.py --list     # таблица задач
   `python3 deploy/tick.py --restart liq_logger`.
 - Изменить период или выключить задачу только на этом сервере: строка в `deploy/jobs.local.conf`
   (например, `hl_whales enabled=no`), затем `python3 deploy/tick.py --check-config`.
-- Обновление кода: только `python3 deploy/sync_reports.py --pull --to <номер версии от владельца>`, затем
+- Обновление кода: сначала список `python3 deploy/sync_reports.py --pull`, затем только
+  `python3 deploy/sync_reports.py --pull --to <полный номер версии от владельца, 40 знаков>`, затем
   `python3 deploy/tick.py --restart liq_logger`; `git pull` на сервере не выполняется (ранбук, раздел 5).
 - Логгеру ликвидаций нужен Python 3.9 или новее (`python3 --version`); остальным задачам хватает 3.8.
 - `pip install` вручную не нужен и `live/.env` вручную не создаётся: всё делает `deploy/install.sh`.

@@ -31,6 +31,12 @@ COST_ROUND_TRIP = 0.0014
 PRIMARY_COINS = ["BTC", "ETH", "SOL"]
 ALL_COINS = ("BTC ETH SOL HYPE XRP DOGE BNB ADA AVAX LINK LTC APT ARB ATOM BCH DOT ETC FIL NEAR OP UNI").split()
 UA = "research-analysis/1 (python-urllib)"
+# Prereg amendment A7 (2026-12-07): ONE confirmatory look per test. A test gets its verdict at the first of these days
+# after its folder's T0 at which its pre-registered minimum is met; the daily run before that is exploratory only.
+LOOK_DAYS = (120, 180, 240)
+LOOK_SETTLE = pd.Timedelta(days=3)          # a look is computed once now >= cutoff + 3 days and prices reach that far
+REPLICATION_DAYS = 120                      # CANDIDATE -> one replication look on (cutoff, cutoff + 120 days]
+EXPLORATORY = "EXPLORATORY"
 
 
 # ------------------------------------------------------------------ tolerant IO
@@ -329,6 +335,17 @@ def verdict(full, exp, conf, min_ok, econ_ok, need=None):
     if not np.isfinite(tf) or abs(tf) < T_CAND:
         return "NO_EFFECT", "|t| < 2 on the full sample"
     return "NO_EFFECT", "not confirmed on CONF"
+
+
+def explore_label(verdict):
+    """A7: before the scheduled look a run can say INSUFFICIENT or EXPLORATORY - never CANDIDATE / CONFIRMED_STAT."""
+    return verdict if verdict == "INSUFFICIENT" else EXPLORATORY
+
+
+def look_schedule(t0):
+    """[(day, cutoff, compute_after)] for a folder whose first usable record is t0."""
+    t0 = pd.Timestamp(t0)
+    return [(d, t0 + pd.Timedelta(days=d), t0 + pd.Timedelta(days=d) + LOOK_SETTLE) for d in LOOK_DAYS]
 
 
 # ------------------------------------------------------------------ misc helpers

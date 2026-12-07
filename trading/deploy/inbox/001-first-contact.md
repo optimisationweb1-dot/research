@@ -17,9 +17,11 @@ conflict with them, the rules win: do the allowed part and say so in the reply.
 
 ## Before you send anything
 
-0. Your checkout must be at the commit id the owner brought (`trading/deploy/SERVER_RUNBOOK.md`, section
-   0.2). Run `id -un`. If you are root, read the runbook, section 0.1, before anything else: the owner
-   decides whether the jobs get a dedicated user, and that decides which clone sends the reports.
+0. Your checkout must be at the FULL commit id (40 characters) the owner brought, cloned with `--no-tags`
+   (`trading/deploy/SERVER_RUNBOOK.md`, section 0.2). Run `id -u`. If it prints 0 you are root: read the
+   runbook, section 0.1, before anything else. The kit never runs as root; the owner decides whether the
+   jobs get a dedicated user, and that decides which clone sends the reports. Reports name no users:
+   write "root", "the kit user" or "another user".
    Everything below is done in the clone you send from (as root with a dedicated user: your own clone, the
    "workbench", as long as the kit is not installed).
 1. Find where secrets live on this server (file PATHS and variable NAMES only; never open a value into

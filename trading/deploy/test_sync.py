@@ -2349,6 +2349,8 @@ class ScanRound2(unittest.TestCase):
             "env-list.json": (json.dumps({"env": ["LEVERAGE=20", "BYBIT_API_KEY=%s" % k]}), [k]),
             "argv.json": (json.dumps({"args": ["--mode", "paper", "--secret", k12]}), [k12]),
             "pair.json": (json.dumps({"credentials": "%s:%s" % (k, k2)}), [k, k2]),
+            "escaped.env": ('export EXCHANGE_CONFIG="{\\"apiKey\\":\\"%s\\",\\"retries\\":3}"\n' % k, [k]),
+            "section.ini": ("[%s]\nenabled = true\n" % k, [k]),
         }
         for name, (content, values) in files.items():
             with self.subTest(name=name):

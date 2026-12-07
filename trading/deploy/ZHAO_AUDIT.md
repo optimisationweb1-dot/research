@@ -148,7 +148,8 @@ The process list shows the program name only, never its arguments (a key can be 
 runs, you learn from the folder (`readlink /proc/<pid>/cwd`, `ls` there) and from the start line of the unit,
 the crontab or the compose file. If a start line could carry a key, use MASK-ALL of section 1 on it.
 
-Record: code folder, how it is started, is it running, since when, how many restarts, which user.
+Record: code folder, how it is started, is it running, since when, how many restarts, which user (as
+"root", "the kit user" or "another user": no user names in reports).
 
 ### 3.2 What it trades, from the CODE and config (not from its README)
 
@@ -331,7 +332,7 @@ python3 deploy/journal_audit.py live/state/outbox/zhao/fills.csv \
     --funding live/state/outbox/zhao/funding.csv --label Zhao --equity-usd <average equity, USD> \
     --export-dir live/state/outbox/zhao --out-dir live/state/outbox/zhao --quiet
 
-# 3. check and send (case B1 of the runbook, section 0.1: scan in the workbench, hand over, sync from the kit)
+# 3. check and send (case B of the runbook, section 0.1: scan in the workbench, hand over, sync from the kit)
 python3 deploy/sync_reports.py --scan-only live/state/outbox
 python3 deploy/sync_reports.py
 ```

@@ -12,6 +12,11 @@ one line of a code block) and looks each of them up in the --help text of that p
 alone in a code span must exist in at least one kit program. It also checks that every `deploy/...` file and
 every `-m live.x` module named in a document exists. Exit 0 = no mismatch. Prints nothing secret: help texts
 and document text only. Written by the kit integration of 2026-12-07 (trading/results/kit_integrate.md).
+
+Since round 2 (trading/results/kit_round2_fix.md) it also checks the documents against SERVER_PROMPT.md v4: no
+root option, no short commit id, every clone with --no-tags, every update with the full id, the three checks
+after every pin in the runbook, systemctl show/cat only as a prohibition, --reviewed only as the owner's
+decision, the runbook's first line still DRAFT.  `--control` plants one mistake of every kind and must find all.
 """
 from __future__ import print_function
 
@@ -61,7 +66,7 @@ FOREIGN = set("""--format --date --no-optional-locks --disabled-password --gecos
     --no-session-persistence --output-format --keep --secret --label --generate-hashes --require-hashes
     --test-telegram --check --serve --daily --mode --live --compact --state --out --only --no-secondary --all-coins
     --prices --days --effect --no-net --upgrade --quiet --branch --calls_per_decision --max_position_size_usd
-    --porcelain --show-toplevel --count""".split())
+    --porcelain --show-toplevel --count --api-key --end-of-options""".split())
 FLAG_RE = re.compile(r"(?<![\w-])--[A-Za-z][A-Za-z0-9-]*")
 
 
@@ -96,6 +101,91 @@ def spans(text):
             for m in re.finditer(r"`([^`]+)`", line):
                 out.append((n, m.group(1)))
     return out
+
+
+# ---- consistency with SERVER_PROMPT.md v4 (added by kit_round2_fix, 2026-12-07; trading/results/kit_round2_fix.md)
+# Each rule: (name, regex that must NOT occur in the documents other than the prompt, outside the runbook's changelog).
+FORBIDDEN = [
+    ("root option (prompt rule 11)", r"ALLOW_ROOT|sudo -iu|sudo -u trader|case B2|B2:|запускать всё под root|Под root — проще"),
+    ("short commit id (prompt rule 10)", r"first 10 characters|its first 10|10 или больше|must start with the id|"
+                                         r"starts with the id|<first 10"),
+    ("update without the full id (prompt section 8)", r"--pull --to <(?!full|полн)"),
+    ("user name command in the inventory (prompt phase 0)", r"`id -un`"),
+]
+
+
+def changelog_span(doc, lines):
+    """(first, last) line numbers of the runbook's changelog: history, not instructions."""
+    if not doc.endswith("SERVER_RUNBOOK.md"):
+        return (0, -1)
+    start = next((i for i, l in enumerate(lines, 1) if l.startswith("## 10. Changelog")), 0)
+    end = next((i for i, l in enumerate(lines, 1) if i > start and l.startswith("## 11.")), len(lines))
+    return (start, end) if start else (0, -1)
+
+
+def consistency_problems(doc, text):
+    out = []
+    lines = text.splitlines()
+    lo, hi = changelog_span(doc, lines)
+    if doc.endswith("SERVER_PROMPT.md"):
+        return out
+    for n, line in enumerate(lines, 1):
+        if lo <= n <= hi:
+            continue
+        for name, rx in FORBIDDEN:
+            if re.search(rx, line):
+                out.append((doc, n, "%s: %s" % (name, line.strip()[:110])))
+        # every clone of the repository is made without tags (prompt section 5, step 2)
+        if re.search(r"git clone(?! --no-tags)[^`]*(?:research\.git|origin)", line) and "--no-tags" not in line:
+            out.append((doc, n, "git clone without --no-tags: %s" % line.strip()[:110]))
+        # systemctl show / cat only inside a prohibition (prompt phase 0, B3)
+        if re.search(r"systemctl (?:show|cat)", line) and not re.search(r"(?i)\bnever\b|\bnot\b|forbid|нельзя|\bне\b",
+                                                                         " ".join(lines[max(0, n - 4):n])):
+            out.append((doc, n, "systemctl show/cat outside a prohibition: %s" % line.strip()[:110]))
+        # --reviewed is the owner's decision: say so next to every mention
+        if "--reviewed" in line:
+            near = " ".join(lines[max(0, n - 3):n + 2])
+            if not re.search(r"(?i)\bowner|владел|\bhis\b|\bhe\b|\bвы\b|\bвас\b", near):
+                out.append((doc, n, "--reviewed without the owner's decision nearby: %s" % line.strip()[:110]))
+    if doc.endswith("SERVER_RUNBOOK.md"):
+        if not lines or not lines[0].startswith("DRAFT"):
+            out.append((doc, 1, "the first line must still start with DRAFT"))
+        # every pin of the clone is followed by the three checks of prompt section 5, step 3
+        for n, line in enumerate(lines, 1):
+            if "git checkout -B claude/serene-cori-jokmev <" in line and not (lo <= n <= hi):
+                block = "\n".join(lines[n:n + 4])
+                for check in ("git rev-parse HEAD", "git tag -l",
+                              "git merge-base --is-ancestor HEAD refs/remotes/origin/claude/serene-cori-jokmev"):
+                    if check not in block:
+                        out.append((doc, n, "the pin is not followed by the check: %s" % check))
+                if "full commit id" not in line:
+                    out.append((doc, n, "the pin does not name the full commit id"))
+    return out
+
+
+CONTROL = """DRAFT x
+echo "ALLOW_ROOT=1" >> deploy/server.env
+`python3 deploy/sync_reports.py --pull --to <commit id>`
+the id (full id or its first 10 characters)
+`git clone https://github.com/optimisationweb1-dot/research.git ~/research-trading`
+- for `crontab -l` and `systemctl show`: the same mask
+`python3 deploy/sync_reports.py --pull --to <full commit id> --reviewed`
+Run `id -un`.
+git checkout -B claude/serene-cori-jokmev <commit id>
+git rev-parse HEAD
+"""
+
+
+def control():
+    """Plant one mistake of every kind in a fake runbook: each must be found."""
+    found = consistency_problems("deploy/SERVER_RUNBOOK.md", "\n\n\n" + CONTROL)
+    kinds = ["root option", "update without the full id", "short commit id", "git clone without --no-tags",
+             "systemctl show/cat outside", "--reviewed without", "user name command", "the first line must",
+             "not followed by the check: git tag -l", "does not name the full commit id"]
+    missed = [k for k in kinds if not any(k in what for _d, _n, what in found)]
+    print("control: %d of %d planted mistakes found%s" % (len(kinds) - len(missed), len(kinds),
+                                                         ("; MISSED: " + ", ".join(missed)) if missed else ""))
+    return 1 if missed else 0
 
 
 def main():
@@ -156,6 +246,9 @@ def main():
                 elif not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(flag), all_help):
                     problems.append((doc, n, "%s is not a flag of any kit program   <- %s" % (flag, piece.strip()[:110])))
         per_doc[doc] = n_doc
+        cons = consistency_problems(doc, text)
+        checked += 1
+        problems.extend(cons)
     for doc in DOCS:
         print("%-40s %3d flag mention(s) checked" % (doc, per_doc.get(doc, 0)))
     print("%d mention(s) of flags, files and modules checked; %d problem(s)" % (checked, len(problems)))
@@ -168,4 +261,6 @@ if __name__ == "__main__":
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         print("run this as the unprivileged kit user, not as root")
         sys.exit(2)
+    if "--control" in sys.argv[1:]:
+        sys.exit(control())
     sys.exit(main())
