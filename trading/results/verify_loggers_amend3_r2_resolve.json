@@ -1,0 +1,190 @@
+{
+ "pending": [
+  {
+   "test": "G2",
+   "model": "trend30",
+   "lmodel": "maxpain",
+   "src": "BTC",
+   "t0": "2024-08-10T00:00:00+00:00",
+   "world_days": 480,
+   "look_day": 180,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.77, CONF 0.12; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G3",
+   "model": "volreg30",
+   "lmodel": "hilo7",
+   "src": "ETH",
+   "t0": "2023-09-15T00:00:00+00:00",
+   "world_days": 480,
+   "look_day": 180,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.86, CONF 0.00; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G2",
+   "model": "volreg30",
+   "lmodel": "hilo7",
+   "src": "ETH",
+   "t0": "2025-09-04T00:00:00+00:00",
+   "world_days": 449,
+   "look_day": 120,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.49, CONF 0.01; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G2",
+   "model": "volreg30",
+   "lmodel": "maxpain",
+   "src": "BTC",
+   "t0": "2025-11-21T00:00:00+00:00",
+   "world_days": 371,
+   "look_day": 180,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.38, CONF 0.06; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G2",
+   "model": "volreg30",
+   "lmodel": "round",
+   "src": "ETH",
+   "t0": "2025-09-16T00:00:00+00:00",
+   "world_days": 437,
+   "look_day": 120,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.50, CONF 0.00; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G3",
+   "model": "volreg30",
+   "lmodel": "hilo7",
+   "src": "ETH",
+   "t0": "2023-03-19T00:00:00+00:00",
+   "world_days": 480,
+   "look_day": 180,
+   "look_v": "CANDIDATE",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.48, CONF 1.00; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "CANDIDATE"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  },
+  {
+   "test": "G2",
+   "model": "trend30",
+   "lmodel": "round",
+   "src": "BTC",
+   "t0": "2023-04-18T00:00:00+00:00",
+   "world_days": 480,
+   "look_day": 120,
+   "look_v": "CONFIRMED_STAT",
+   "rep": {
+    "rep_day": 180,
+    "tries": {
+     "120": "insufficient data: one gamma regime is too rare (share of negative gamma EXP 0.50, CONF 0.11; need 0.15..0.85) - keep collecting until the regime changes"
+    },
+    "verdict": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT",
+   "pending": false,
+   "resolved_at_day": 365
+  }
+ ],
+ "fb_censored": [
+  {
+   "test": "G2",
+   "model": "volreg",
+   "lmodel": "hilo7",
+   "src": "BTC",
+   "t0": "2024-10-27T00:00:00+00:00",
+   "fb": 180,
+   "look_v": "CANDIDATE",
+   "world_days": 423,
+   "reps": {
+    "120": "INSUFFICIENT",
+    "180": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT"
+  },
+  {
+   "test": "G2",
+   "model": "volreg",
+   "lmodel": "hilo7",
+   "src": "BTC",
+   "t0": "2025-10-22T00:00:00+00:00",
+   "fb": 180,
+   "look_v": "CANDIDATE",
+   "world_days": 401,
+   "reps": {
+    "120": "INSUFFICIENT",
+    "180": "NO_EFFECT"
+   },
+   "final": "NO_EFFECT"
+  },
+  {
+   "test": "G2",
+   "model": "volreg30",
+   "lmodel": "round",
+   "src": "BTC",
+   "t0": "2025-10-04T00:00:00+00:00",
+   "fb": 240,
+   "look_v": "CONFIRMED_STAT",
+   "world_days": 419,
+   "reps": {
+    "120": "INSUFFICIENT"
+   },
+   "final": "INSUFFICIENT (replication beyond price data)"
+  }
+ ]
+}

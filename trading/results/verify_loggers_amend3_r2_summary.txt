@@ -1,0 +1,100 @@
+resolved censored cases: 7 pending finals -> ['NO_EFFECT', 'NO_EFFECT', 'NO_EFFECT', 'NO_EFFECT', 'NO_EFFECT', 'NO_EFFECT', 'NO_EFFECT']; 3 forced-look replications -> ['NO_EFFECT', 'NO_EFFECT', 'INSUFFICIENT (replication beyond price data)']
+GEX (own, A9r4): 1091 worlds, 0 error worlds, rules markers {'A9r4': 4364}, final_v in CSV == recomputed: 0.9984
+  G1: look CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | look CAND 32/1091 = 2.93% ±0.51 (clu ±0.69); UB95 3.92% | FINAL CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | final CAND 0 | pending 0 | look days {'120': 1039, '180': 45, '240': 7}
+     forced day 180: look CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | look CAND 10/361 = 2.77% ±0.86 (clu ±1.09); UB95 4.65% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+     forced day 240: look CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | look CAND 13/361 = 3.60% ±0.98 (clu ±1.69); UB95 5.66% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+  G2: look CS 4/1091 = 0.37% ±0.18 (clu ±0.18); UB95 0.84% | look CAND 35/1091 = 3.21% ±0.53 (clu ±0.53); UB95 4.23% | FINAL CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | final CAND 1 | pending 0 | look days {'120': 969, '180': 77, '240': 45}
+     forced day 180: look CS 1/361 = 0.28% ±0.28 (clu ±0.28); UB95 1.31% | look CAND 17/361 = 4.71% ±1.11 (clu ±1.22); UB95 6.98% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+     forced day 240: look CS 4/361 = 1.11% ±0.55 (clu ±0.53); UB95 2.52% | look CAND 18/361 = 4.99% ±1.15 (clu ±1.22); UB95 7.30% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | censored counted as CS: 1/361 = 0.28% ±0.28 (clu ±0.28); UB95 1.31%
+  G3: look CS 1/1091 = 0.09% ±0.09 (clu ±0.09); UB95 0.43% | look CAND 18/1091 = 1.65% ±0.39 (clu ±0.36); UB95 2.44% | FINAL CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | final CAND 0 | pending 0 | look days {'120': 968, '180': 78, '240': 45}
+     forced day 180: look CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | look CAND 3/361 = 0.83% ±0.48 (clu ±0.47); UB95 2.13% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+     forced day 240: look CS 1/361 = 0.28% ±0.28 (clu ±0.28); UB95 1.31% | look CAND 11/361 = 3.05% ±0.90 (clu ±0.87); UB95 4.99% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+  G4: look CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | look CAND 10/1091 = 0.92% ±0.29 (clu ±0.38); UB95 1.55% | FINAL CS 0/1091 = 0.00% ±0.00 (clu ±0.00); UB95 0.27% | final CAND 0 | pending 0 | look days {'120': 728, '240': 335, '180': 28}
+     forced day 180: look CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | look CAND 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+     forced day 240: look CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83% | look CAND 8/361 = 2.22% ±0.77 (clu ±1.32); UB95 3.96% | FINAL CS 0/361 = 0.00% ±0.00 (clu ±0.00); UB95 0.83%
+  G2 by model: n | mean t d120 (sd) | mean t forced d180 / d240 | look CS | look CAND | final CS | fb180/240 final CS
+    dd1        108 | +0.13 (1.24) | +0.39 / +0.71 (n 35) | 0 | 8 | 0 | 0/0 (fb look CS 1)
+    macro      109 | -0.08 (1.11) | -0.04 / -0.07 (n 36) | 0 | 3 | 0 | 0/0 (fb look CS 0)
+    mechzg     110 | +0.11 (1.36) | -0.06 / +0.10 (n 37) | 2 | 5 | 0 | 0/0 (fb look CS 2)
+    mexp       109 | -0.12 (1.01) | -0.00 / -0.11 (n 36) | 0 | 2 | 0 | 0/0 (fb look CS 0)
+    shock      109 | +0.34 (1.17) | +0.48 / +0.43 (n 36) | 0 | 5 | 0 | 0/0 (fb look CS 0)
+    trend30    109 | -0.32 (1.22) | -0.44 / -0.41 (n 36) | 2 | 5 | 0 | 0/0 (fb look CS 1)
+    usday      109 | +0.01 (0.96) | -0.07 / -0.19 (n 36) | 0 | 0 | 0 | 0/0 (fb look CS 0)
+    volreg     110 | +0.52 (0.90) | +0.70 / +0.89 (n 37) | 0 | 3 | 0 | 0/0 (fb look CS 0)
+    volreg30   108 | +0.16 (1.21) | -0.02 / +0.22 (n 32) | 0 | 4 | 0 | 0/0 (fb look CS 1)
+    wkend      110 | +0.15 (1.13) | -0.27 / -0.14 (n 37) | 0 | 0 | 0 | 0/0 (fb look CS 0)
+  look CONFIRMED_STAT cases G1-G4:
+    G2 mechzg/round ETH 2025-09-22 t -4.09 rep NO_EFFECT final NO_EFFECT
+    G2 mechzg/maxpain BTC 2025-05-31 t +3.62 rep NO_EFFECT final NO_EFFECT
+    G3 mexp/round ETH 2025-05-13 t +4.60 rep NO_EFFECT final NO_EFFECT
+    G2 trend30/round ETH 2025-01-07 t -3.67 rep NO_EFFECT final NO_EFFECT
+    G2 trend30/round BTC 2023-04-18 t -3.76 rep nan final NO_EFFECT
+    forced d180: G2 mechzg/maxpain ETH 2025-08-29 t -3.45 rep NO_EFFECT final NO_EFFECT
+    forced d240: G2 dd1/hilo7 BTC 2025-03-02 t +3.95 rep NO_EFFECT final NO_EFFECT
+    forced d240: G2 volreg30/round BTC 2025-10-04 t +3.21 rep INSUFFICIENT final CENSORED
+    forced d240: G3 dd1/hilo7 ETH 2025-05-31 t -3.59 rep NO_EFFECT final NO_EFFECT
+    forced d240: G2 trend30/round ETH 2025-01-07 t -3.67 rep NO_EFFECT final NO_EFFECT
+    forced d240: G2 mechzg/maxpain BTC 2025-04-25 t +3.07 rep NO_EFFECT final NO_EFFECT
+  family GEX per world: any FINAL CS 0/1091 = 0.00% ±0.00 (clu ±nan); UB95 0.27%; any look CS 5/1091 = 0.46% ±0.20 (clu ±nan); UB95 0.96%; any look CS/CAND 98/1091 = 8.98% ±0.87 (clu ±nan); UB95 10.54%
+hl: rows 3072; files ['verify_loggers_amend2_r2_null_hl.csv', 'verify_loggers_amend2_r2_null_hl_s2.csv', 'verify_loggers_amend2_r2_null_hl_s3.csv']; CSV final == recomputed 1.0000
+  W1: look CS 0/1536 = 0.00% ±0.00 (clu ±0.00); UB95 0.19% | look CAND 17/1536 = 1.11% ±0.27 (clu ±0.27); UB95 1.66% | FINAL CS 0/1536 = 0.00% ±0.00 (clu ±0.00); UB95 0.19% | final CAND 0 | pending 0 | look days {'120': 1536}
+     forced day 180: look CS 1/512 = 0.20% ±0.20 (clu ±0.20); UB95 0.92% | look CAND 11/512 = 2.15% ±0.64 (clu ±0.74); UB95 3.53% | FINAL CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58%
+     forced day 240: look CS 2/512 = 0.39% ±0.28 (clu ±0.28); UB95 1.22% | look CAND 11/512 = 2.15% ±0.64 (clu ±0.68); UB95 3.53% | FINAL CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58%
+     by distinct price window (src|t0): final CS 0/512, UB95 0.58%
+       verify_loggers_amend2_r2_null_hl.csv: n 512 look CS 0 CAND 10 final CS 0
+       verify_loggers_amend2_r2_null_hl_s2.csv: n 512 look CS 0 CAND 4 final CS 0
+       verify_loggers_amend2_r2_null_hl_s3.csv: n 512 look CS 0 CAND 3 final CS 0
+       model wmom: n 384 look CS 0 CAND 2 final CS 0
+       model wrebal: n 384 look CS 0 CAND 4 final CS 0
+       model wrw: n 384 look CS 0 CAND 7 final CS 0
+       model wvol: n 384 look CS 0 CAND 4 final CS 0
+  W2: look CS 0/1536 = 0.00% ±0.00 (clu ±0.00); UB95 0.19% | look CAND 19/1536 = 1.24% ±0.28 (clu ±0.28); UB95 1.81% | FINAL CS 0/1536 = 0.00% ±0.00 (clu ±0.00); UB95 0.19% | final CAND 1 | pending 0 | look days {'120': 1536}
+     forced day 180: look CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58% | look CAND 5/512 = 0.98% ±0.43 (clu ±0.43); UB95 2.04% | FINAL CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58%
+     forced day 240: look CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58% | look CAND 8/512 = 1.56% ±0.55 (clu ±0.54); UB95 2.80% | FINAL CS 0/512 = 0.00% ±0.00 (clu ±0.00); UB95 0.58%
+     by distinct price window (src|t0): final CS 0/512, UB95 0.58%
+       verify_loggers_amend2_r2_null_hl.csv: n 512 look CS 0 CAND 7 final CS 0
+       verify_loggers_amend2_r2_null_hl_s2.csv: n 512 look CS 0 CAND 5 final CS 0
+       verify_loggers_amend2_r2_null_hl_s3.csv: n 512 look CS 0 CAND 7 final CS 0
+       model wmom: n 384 look CS 0 CAND 0 final CS 0
+       model wrebal: n 384 look CS 0 CAND 8 final CS 0
+       model wrw: n 384 look CS 0 CAND 7 final CS 0
+       model wvol: n 384 look CS 0 CAND 4 final CS 0
+  family hl per world: any FINAL CS 0/1536 = 0.00% ±0.00 (clu ±nan); UB95 0.19%; any look CS/CAND 35/1536 = 2.28% ±0.38 (clu ±nan); UB95 3.01%
+liq: rows 4594; files ['verify_loggers_amend2_r2_null_liq.csv', 'verify_loggers_amend2_r2_null_liq_s2.csv', 'verify_loggers_amend2_r2_null_liq_s3.csv', 'verify_loggers_amend3_null_liq_s4.csv', 'own']; CSV final == recomputed 1.0000
+  L1: look CS 2/2297 = 0.09% ±0.06 (clu ±0.06); UB95 0.27% | look CAND 46/2297 = 2.00% ±0.29 (clu ±0.31); UB95 2.55% | FINAL CS 2/2297 = 0.09% ±0.06 (clu ±0.06); UB95 0.27% | final CAND 1 | pending 0 | look days {'120': 2297}
+     forced day 180: look CS 1/767 = 0.13% ±0.13 (clu ±0.13); UB95 0.62% | look CAND 14/767 = 1.83% ±0.48 (clu ±0.47); UB95 2.84% | FINAL CS 0/767 = 0.00% ±0.00 (clu ±0.00); UB95 0.39%
+     forced day 240: look CS 0/767 = 0.00% ±0.00 (clu ±0.00); UB95 0.39% | look CAND 16/767 = 2.09% ±0.52 (clu ±0.57); UB95 3.15% | FINAL CS 0/767 = 0.00% ±0.00 (clu ±0.00); UB95 0.39%
+     by distinct price window (src|t0): final CS 2/1400, UB95 0.45%
+       own_lnull: n 1017 look CS 1 CAND 21 final CS 1
+       verify_loggers_amend2_r2_null_liq.csv: n 512 look CS 0 CAND 14 final CS 0
+       verify_loggers_amend2_r2_null_liq_s2.csv: n 256 look CS 1 CAND 6 final CS 1
+       verify_loggers_amend2_r2_null_liq_s3.csv: n 256 look CS 0 CAND 5 final CS 0
+       verify_loggers_amend3_null_liq_s4.csv: n 256 look CS 0 CAND 0 final CS 0
+       model brk: n 723 look CS 2 CAND 18 final CS 2
+       model hourmv: n 256 look CS 0 CAND 6 final CS 0
+       model pdl: n 723 look CS 0 CAND 5 final CS 0
+       model rnd: n 339 look CS 0 CAND 9 final CS 0
+       model vwapdev: n 256 look CS 0 CAND 8 final CS 0
+       FINAL CS: verify_loggers_amend2_r2_null_liq_s2.csv brk ADA+AVAX+LINK 2023-08-11 look CONFIRMED_STAT t 3.5153004271624417 rep CANDIDATE
+       FINAL CS: own_lnull brk ADA+AVAX+LINK 2023-08-23 look CONFIRMED_STAT t 3.4813238765365044 rep CANDIDATE
+  L2: look CS 1/2297 = 0.04% ±0.04 (clu ±0.04); UB95 0.21% | look CAND 34/2297 = 1.48% ±0.25 (clu ±0.26); UB95 1.97% | FINAL CS 0/2297 = 0.00% ±0.00 (clu ±0.00); UB95 0.13% | final CAND 0 | pending 0 | look days {'120': 2297}
+     forced day 180: look CS 1/767 = 0.13% ±0.13 (clu ±0.13); UB95 0.62% | look CAND 8/767 = 1.04% ±0.37 (clu ±0.36); UB95 1.87% | FINAL CS 0/767 = 0.00% ±0.00 (clu ±0.00); UB95 0.39%
+     forced day 240: look CS 2/767 = 0.26% ±0.18 (clu ±0.18); UB95 0.82% | look CAND 6/767 = 0.78% ±0.32 (clu ±0.32); UB95 1.54% | FINAL CS 0/767 = 0.00% ±0.00 (clu ±0.00); UB95 0.39%
+     by distinct price window (src|t0): final CS 0/1400, UB95 0.21%
+       own_lnull: n 1017 look CS 0 CAND 19 final CS 0
+       verify_loggers_amend2_r2_null_liq.csv: n 512 look CS 0 CAND 8 final CS 0
+       verify_loggers_amend2_r2_null_liq_s2.csv: n 256 look CS 1 CAND 3 final CS 0
+       verify_loggers_amend2_r2_null_liq_s3.csv: n 256 look CS 0 CAND 4 final CS 0
+       verify_loggers_amend3_null_liq_s4.csv: n 256 look CS 0 CAND 0 final CS 0
+       model brk: n 723 look CS 1 CAND 12 final CS 0
+       model hourmv: n 256 look CS 0 CAND 5 final CS 0
+       model pdl: n 723 look CS 0 CAND 8 final CS 0
+       model rnd: n 339 look CS 0 CAND 5 final CS 0
+       model vwapdev: n 256 look CS 0 CAND 4 final CS 0
+  family liq per world: any FINAL CS 2/2297 = 0.09% ±0.06 (clu ±nan); UB95 0.27%; any look CS/CAND 74/2297 = 3.22% ±0.37 (clu ±nan); UB95 3.90%
+ALL 8 tests (families independent): any FINAL CS 0.087% (UB from family UBs 0.74%); any look CS/CAND 13.9%
+G2 power (own plant in prices, A9r4): model b | n | mean t d120 | look CS | look CAND | FINAL CS (UB/LB) | look day 120 share
+  mk12 0.0: 40 | +0.06 | 0 | 0 | 0/40 = 0.0% [0.0; 8.8] | 1.00
+  mk12 0.3: 40 | +2.88 | 15 | 15 | 15/40 = 37.5% [22.7; 54.2] | 1.00
+  mk12 0.5: 40 | +4.48 | 33 | 7 | 39/40 = 97.5% [86.8; 99.9] | 1.00
+  wkmix 0.5: 40 | +5.35 | 37 | 3 | 40/40 = 100.0% [91.2; 100.0] | 1.00

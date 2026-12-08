@@ -1,0 +1,202 @@
+[
+ {
+  "fam": "gex",
+  "t0": "2024-01-15 00:00:20+00:00",
+  "day": 120,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "positive_control_differs": 19,
+  "rep_changed_by_data_before_c_minus_10d": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "gex",
+  "t0": "2024-01-15 00:00:20+00:00",
+  "day": 180,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "CANDIDATE"
+  }
+ },
+ {
+  "fam": "gex",
+  "t0": "2024-01-15 00:00:20+00:00",
+  "day": 240,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "liq",
+  "t0": "2023-09-04 00:04:40+00:00",
+  "day": 120,
+  "n_tests": 5,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "positive_control_differs": 5,
+  "rep_changed_by_data_before_c_minus_10d": [
+   "L1",
+   "L2"
+  ],
+  "A_primary": {
+   "L1": "NO_EFFECT",
+   "L2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "liq",
+  "t0": "2023-09-04 00:04:40+00:00",
+  "day": 180,
+  "n_tests": 5,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "L1": "NO_EFFECT",
+   "L2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "liq",
+  "t0": "2023-09-04 00:04:40+00:00",
+  "day": 240,
+  "n_tests": 5,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "L1": "NO_EFFECT",
+   "L2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "hl",
+  "t0": "2024-07-01 00:00:20+00:00",
+  "day": 120,
+  "n_tests": 15,
+  "A_vs_B": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h"
+  ],
+  "A_vs_D": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h",
+   "h.flow.P.72h",
+   "h.level.P.72h"
+  ],
+  "positive_control_differs": 13,
+  "rep_changed_by_data_before_c_minus_10d": [
+   "W1",
+   "W2"
+  ],
+  "A_primary": {
+   "W1": "NO_EFFECT",
+   "W2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "hl",
+  "t0": "2024-07-01 00:00:20+00:00",
+  "day": 180,
+  "n_tests": 15,
+  "A_vs_B": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h"
+  ],
+  "A_vs_D": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h",
+   "h.flow.P.72h",
+   "h.level.P.72h"
+  ],
+  "A_primary": {
+   "W1": "NO_EFFECT",
+   "W2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "hl",
+  "t0": "2024-07-01 00:00:20+00:00",
+  "day": 240,
+  "n_tests": 15,
+  "A_vs_B": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h"
+  ],
+  "A_vs_D": [
+   "h.event.24h",
+   "h.event.4h",
+   "h.event.72h",
+   "h.flow.P.72h",
+   "h.level.P.72h"
+  ],
+  "A_primary": {
+   "W1": "NO_EFFECT",
+   "W2": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "gex",
+  "t0": "2025-02-10 00:00:20+00:00",
+  "day": 120,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "positive_control_differs": 19,
+  "rep_changed_by_data_before_c_minus_10d": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "gex",
+  "t0": "2025-02-10 00:00:20+00:00",
+  "day": 180,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "NO_EFFECT"
+  }
+ },
+ {
+  "fam": "gex",
+  "t0": "2025-02-10 00:00:20+00:00",
+  "day": 240,
+  "n_tests": 29,
+  "A_vs_B": [],
+  "A_vs_D": [],
+  "A_primary": {
+   "G1": "NO_EFFECT",
+   "G4": "NO_EFFECT",
+   "G2": "NO_EFFECT",
+   "G3": "NO_EFFECT"
+  }
+ }
+]
