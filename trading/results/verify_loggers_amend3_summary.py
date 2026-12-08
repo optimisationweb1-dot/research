@@ -42,7 +42,7 @@ def P(*a):
 
 def block(d, label):
     d = d[~d.test.isin(["ERR", "MISSING"])].copy()
-    d["clu"] = pd.to_datetime(d.t0).dt.year.astype(str) + "-" + (pd.to_datetime(d.t0).dt.dayofyear // 120).astype(str) + \
+    d["clu"] = pd.to_datetime(d.t0).dt.year.astype(str) + "-" + (pd.to_datetime(d.t0).dt.day_of_year // 120).astype(str) + \
         "-" + d.src.astype(str)
     res = {}
     for tid, x in d.groupby("test"):
@@ -113,13 +113,20 @@ def main():
     js["gex_hits"] = hits(g, "GEX A9r3")
     js["gex_fw"] = fw(g, ["G1", "G2", "G3", "G4"], "GEX")
     for fam, tests in (("hl", ["W1", "W2"]), ("liq", ["L1", "L2"])):
-        fs = sorted(glob.glob(os.path.join(HERE, f"verify_loggers_amend2_r2_null_{fam}*.csv")))
+        fs = sorted(glob.glob(os.path.join(HERE, f"verify_loggers_amend2_r2_null_{fam}*.csv")) +
+                    glob.glob(os.path.join(HERE, f"verify_loggers_amend3_null_{fam}_s4.csv")))
         d = pd.concat([pd.read_csv(f).assign(f=os.path.basename(f).replace(".csv", "")[-6:]) for f in fs])
         P(f"{fam}: worlds {d.groupby(['f','model','src','t0']).ngroups} from {len(fs)} files, errors {(d.test == 'ERR').sum()}")
         js[fam] = block(d, fam)
         js[fam + "_models"] = per_model(d, fam, tests)
         js[fam + "_hits"] = hits(d, fam)
         js[fam + "_fw"] = fw(d, tests, fam)
+        # conservative count: distinct price windows (model, coins, start); a window counts once if any seed hit
+        win = d[d.test.isin(tests)].groupby(["model", "src", "t0", "test"]).final_v.apply(lambda v: bool((v == "CONFIRMED_STAT").any()))
+        for tid in tests:
+            r = rate(win.xs(tid, level="test"))
+            js[f"{fam}_{tid}_by_window"] = r
+            P(f"[{fam}] {tid} FINAL CS by distinct price window: {fmt(r)}")
     # combined family-wise (independent worlds per family; real tests share prices, so this is an approximation)
     q = 1.0
     for fam in ("gex_fw", "hl_fw", "liq_fw"):

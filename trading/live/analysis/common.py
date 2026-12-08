@@ -454,11 +454,11 @@ def code_hashes():
     return out
 
 
-# Amendment A9, second round (A9.9-A9.12) and its continuation (A9.15-A9.20, rules A9r3), 2026-12-07. RULES is stored
-# with every look and replication. A frozen look WITHOUT a marker (or with one of PRE_A9R2_RULES) was computed by code
-# before A9r2 and is recomputed once on the same cutoff (A9.10 / A9.17); a look with any other marker (e.g. A9r2 under
-# A9r3) stays frozen and is recorded as a deviation (A9.17, F15).
-RULES = "A9r3"
+# Amendment A9, second round (A9.9-A9.12) and its continuation (A9.15-A9.20, rules A9r3, 2026-12-07; A9.21-A9.26, rules
+# A9r4, 2026-12-08). RULES is stored with every look and replication. A frozen look WITHOUT a marker (or with one of
+# PRE_A9R2_RULES) was computed by code before A9r2 and is recomputed once on the same cutoff (A9.10 / A9.17); a look with
+# any other marker (e.g. A9r2 or A9r3 under A9r4) stays frozen and is recorded as a deviation (A9.17, F15).
+RULES = "A9r4"
 PRE_A9R2_RULES = ("A7", "A8", "A9", "A9r1")   # labels of rule sets before the marker existed (code never wrote them)
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "A9_BASELINE.sha256")
 REP_DAYS = (120, 180, 240)                  # A9.9: replication window (cutoff, cutoff + d]; 180 / 240 only if the minimum

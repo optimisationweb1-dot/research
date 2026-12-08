@@ -108,7 +108,7 @@ def liq_world(lev, t0, i):
     return ld, {k: (v, 1.0) for k, v in alias.items()}
 
 
-PLAN = [("G2", 0.15), ("G2", 0.3), ("G1", 0.3), ("G1", 0.6), ("W", 0.5), ("W", 1.0), ("L", 0.3), ("L", 0.7)]
+PLAN = [("G2", 0.15), ("G2", 0.3), ("G1", 0.3), ("G1", 0.6), ("W", 0.5), ("W", 1.0), ("L", 0.3), ("L", 0.1)]
 
 
 def main():
@@ -117,7 +117,7 @@ def main():
         done = {(r["kind"], r["lev"], r["t0"]) for r in csv.DictReader(open(PATH))}
     for kind, lev in PLAN:
         for i, t0 in enumerate(STARTS):
-            if kind == "L" and i % 2:           # liquidation worlds are slow (shuffle placebo): every other start
+            if kind == "L" and i % 4 and not (lev == 0.3 and i < 18 and i % 2 == 0):   # slow worlds: every 4th start (0.3: also the even starts done earlier)
                 continue
             if (kind, str(lev), t0.isoformat()) in done:
                 continue

@@ -1,27 +1,40 @@
-GEX worlds (own, A9r3): 62, errors 0, rules ['A9r3']
-[GEX A9r3] G1: look CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | look CAND 4/62 = 6.45% ±3.12 (clu ±3.66), UB95 14.16% | FINAL CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | pending 0 | INSUFF 0 | look days {120: 48, 180: 12, 240: 2} | mean t -0.79 sd 0.92 | fb180 {'n': 17, 'look_CS': 0, 'look_CAND': 1, 'final_CS': 0} | fb240 {'n': 17, 'look_CS': 0, 'look_CAND': 4, 'final_CS': 0}
-[GEX A9r3] G2: look CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | look CAND 1/62 = 1.61% ±1.60 (clu ±1.74), UB95 7.42% | FINAL CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | pending 0 | INSUFF 0 | look days {120: 59, 180: 3} | mean t +0.02 sd 1.04 | fb180 {'n': 17, 'look_CS': 0, 'look_CAND': 0, 'final_CS': 0} | fb240 {'n': 17, 'look_CS': 0, 'look_CAND': 0, 'final_CS': 0}
-[GEX A9r3] G3: look CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | look CAND 3/62 = 4.84% ±2.73 (clu ±3.15), UB95 12.03% | FINAL CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | pending 2 | INSUFF 0 | look days {120: 59, 180: 3} | mean t -0.15 sd 1.56 | fb180 {'n': 17, 'look_CS': 0, 'look_CAND': 1, 'final_CS': 0} | fb240 {'n': 17, 'look_CS': 0, 'look_CAND': 0, 'final_CS': 0}
-[GEX A9r3] G4: look CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | look CAND 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | FINAL CS 0/62 = 0.00% ±0.00 (clu ±0.00), UB95 4.72% | pending 0 | INSUFF 20 | look days {120: 42, 240: 20} | mean t +0.37 sd 1.22 | fb180 {'n': 17, 'look_CS': 0, 'look_CAND': 0, 'final_CS': 0} | fb240 {'n': 17, 'look_CS': 0, 'look_CAND': 0, 'final_CS': 0}
+GEX worlds (own, A9r3): 1014, errors 0, rules ['A9r3']
+[GEX A9r3] G1: look CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | look CAND 29/1014 = 2.86% ±0.52 (clu ±1.16), UB95 3.88% | FINAL CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | pending 0 | INSUFF 0 | look days {120: 961, 180: 47, 240: 6} | mean t -0.30 sd 1.00 | fb180 {'n': 258, 'look_CS': 0, 'look_CAND': 8, 'final_CS': 0} | fb240 {'n': 258, 'look_CS': 0, 'look_CAND': 10, 'final_CS': 0}
+[GEX A9r3] G2: look CS 7/1014 = 0.69% ±0.26 (clu ±0.34), UB95 1.29% | look CAND 47/1014 = 4.64% ±0.66 (clu ±0.69), UB95 5.87% | FINAL CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | pending 4 | INSUFF 0 | look days {120: 941, 180: 67, 240: 6} | mean t -0.08 sd 1.22 | fb180 {'n': 258, 'look_CS': 1, 'look_CAND': 15, 'final_CS': 0} | fb240 {'n': 258, 'look_CS': 2, 'look_CAND': 19, 'final_CS': 3}
+[GEX A9r3] G3: look CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | look CAND 18/1014 = 1.78% ±0.41 (clu ±0.39), UB95 2.62% | FINAL CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | pending 4 | INSUFF 0 | look days {120: 948, 180: 62, 240: 4} | mean t -0.13 sd 1.15 | fb180 {'n': 258, 'look_CS': 0, 'look_CAND': 3, 'final_CS': 0} | fb240 {'n': 258, 'look_CS': 0, 'look_CAND': 1, 'final_CS': 0}
+[GEX A9r3] G4: look CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | look CAND 10/1014 = 0.99% ±0.31 (clu ±0.39), UB95 1.67% | FINAL CS 0/1014 = 0.00% ±0.00 (clu ±0.00), UB95 0.30% | pending 0 | INSUFF 163 | look days {120: 676, 240: 313, 180: 25} | mean t +0.10 sd 1.13 | fb180 {'n': 258, 'look_CS': 0, 'look_CAND': 3, 'final_CS': 0} | fb240 {'n': 258, 'look_CS': 0, 'look_CAND': 6, 'final_CS': 0}
 [GEX A9r3] per model:
-  model test  n  mean_t  sd_t  look_CAND  look_CS  final_CS  final_CAND
- thuexp   G2 21    0.03  0.86          0        0         0           0
- thuexp   G3 21    0.17  1.60          0        0         0           0
-trend30   G2 20   -0.49  1.15          0        0         0           0
-trend30   G3 20   -1.12  1.42          3        0         0           0
-  wkend   G2 21    0.48  0.91          1        0         0           0
-  wkend   G3 21    0.44  1.26          0        0         0           0
+  model test   n  mean_t  sd_t  look_CAND  look_CS  final_CS  final_CAND
+ mechzg   G2 169    0.07  1.39          7        5         0           0
+ mechzg   G3 169   -0.15  1.17          3        0         0           0
+ thuexp   G2 169    0.28  1.08          4        0         0           0
+ thuexp   G3 169   -0.18  1.17          1        0         0           0
+trend30   G2 169   -0.49  1.13          4        0         0           0
+trend30   G3 169   -0.47  1.20          7        0         0           0
+  usday   G2 169   -0.87  1.06         18        1         0           3
+  usday   G3 169    0.19  1.17          7        0         0           1
+ volreg   G2 169    0.49  1.01          9        1         0           0
+ volreg   G3 169   -0.08  0.94          0        0         0           0
+  wkend   G2 169    0.07  1.04          5        0         0           0
+  wkend   G3 169   -0.08  1.17          0        0         0           0
 [GEX A9r3 by level model] per model:
-  model test  n  mean_t  sd_t  look_CAND  look_CS  final_CS  final_CAND
-  hilo7   G1 21   -0.66  0.93          1        0         0           0
-  hilo7   G4 21    0.42  1.58          0        0         0           0
-maxpain   G1 21   -1.28  0.96          3        0         0           0
-maxpain   G4 21    0.21  0.79          0        0         0           0
-  round   G1 20   -0.40  0.63          0        0         0           0
-  round   G4 20    0.47  1.22          0        0         0           0
+  model test   n  mean_t  sd_t  look_CAND  look_CS  final_CS  final_CAND
+  hilo7   G1 338   -0.21  0.95          8        0         0           0
+  hilo7   G4 338   -0.19  1.29          9        0         0           0
+maxpain   G1 338   -0.40  1.12         10        0         0           0
+maxpain   G4 338    0.27  1.01          1        0         0           0
+  round   G1 338   -0.30  0.92         11        0         0           0
+  round   G4 338    0.21  1.00          0        0         0           0
 [GEX A9r3] look or final CONFIRMED_STAT rows:
-none
-[GEX] family-wise per world: any FINAL CS 0/62 = 0.00% ±0.00 (clu ±nan), UB95 4.72% | any look CS 0/62 = 0.00% ±0.00 (clu ±nan), UB95 4.72% | any look CAND/CS 8/62 = 12.90% ±4.26 (clu ±nan), UB95 22.08%
+ model  lmodel src                        t0 test  look_day         look_v    look_t  look_est     rep_v  rep_est   final_v  f
+ usday   hilo7 BTC 2023-03-10T00:00:00+00:00   G2       120 CONFIRMED_STAT -3.250506 -0.374062 NO_EFFECT 0.028090 NO_EFFECT a3
+volreg   round BTC 2024-12-05T00:00:00+00:00   G2       120 CONFIRMED_STAT  3.332135  0.467265 NO_EFFECT 0.027422 NO_EFFECT a3
+mechzg   round BTC 2025-08-26T00:00:00+00:00   G2       120 CONFIRMED_STAT  3.384568  0.357610 NO_EFFECT 0.097434 NO_EFFECT a3
+mechzg maxpain BTC 2025-09-07T00:00:00+00:00   G2       120 CONFIRMED_STAT  3.968559  0.370926 NO_EFFECT 0.081057 NO_EFFECT a3
+mechzg   round ETH 2025-09-13T00:00:00+00:00   G2       120 CONFIRMED_STAT -3.243939 -0.367339 NO_EFFECT 0.056214 NO_EFFECT a3
+mechzg maxpain ETH 2025-09-25T00:00:00+00:00   G2       120 CONFIRMED_STAT -3.778429 -0.421700 NO_EFFECT 0.065019 NO_EFFECT a3
+mechzg   round ETH 2025-10-19T00:00:00+00:00   G2       120 CONFIRMED_STAT -3.431824 -0.367576 NO_EFFECT 0.071052 NO_EFFECT a3
+[GEX] family-wise per world: any FINAL CS 0/1014 = 0.00% ±0.00 (clu ±nan), UB95 0.30% | any look CS 7/1014 = 0.69% ±0.26 (clu ±nan), UB95 1.29% | any look CAND/CS 107/1014 = 10.55% ±0.96 (clu ±nan), UB95 12.27%
 hl: worlds 1536 from 3 files, errors 0
 [hl] W1: look CS 0/1536 = 0.00% ±0.00 (clu ±0.00), UB95 0.19% | look CAND 17/1536 = 1.11% ±0.27 (clu ±0.30), UB95 1.66% | FINAL CS 0/1536 = 0.00% ±0.00 (clu ±0.00), UB95 0.19% | pending 0 | INSUFF 0 | look days {120: 1536} | mean t +0.06 sd 1.04 | fb180 {'n': 512, 'look_CS': 1, 'look_CAND': 11, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 2, 'look_CAND': 11, 'final_CS': 0}
 [hl] W2: look CS 0/1536 = 0.00% ±0.00 (clu ±0.00), UB95 0.19% | look CAND 19/1536 = 1.24% ±0.28 (clu ±0.27), UB95 1.81% | FINAL CS 0/1536 = 0.00% ±0.00 (clu ±0.00), UB95 0.19% | pending 0 | INSUFF 0 | look days {120: 1536} | mean t -0.00 sd 1.04 | fb180 {'n': 512, 'look_CS': 0, 'look_CAND': 5, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 0, 'look_CAND': 8, 'final_CS': 0}
@@ -38,23 +51,41 @@ wrebal   W2 384    0.00  1.08          8        0         0           0
 [hl] look or final CONFIRMED_STAT rows:
 none
 [hl] family-wise per world: any FINAL CS 0/1536 = 0.00% ±0.00 (clu ±nan), UB95 0.19% | any look CS 0/1536 = 0.00% ±0.00 (clu ±nan), UB95 0.19% | any look CAND/CS 35/1536 = 2.28% ±0.38 (clu ±nan), UB95 3.01%
-liq: worlds 1024 from 3 files, errors 0
-[liq] L1: look CS 1/1024 = 0.10% ±0.10 (clu ±0.10), UB95 0.46% | look CAND 25/1024 = 2.44% ±0.48 (clu ±0.66), UB95 3.39% | FINAL CS 1/1024 = 0.10% ±0.10 (clu ±0.10), UB95 0.46% | pending 0 | INSUFF 0 | look days {120: 1024} | mean t +0.06 sd 1.08 | fb180 {'n': 512, 'look_CS': 1, 'look_CAND': 10, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 0, 'look_CAND': 11, 'final_CS': 0}
-[liq] L2: look CS 1/1024 = 0.10% ±0.10 (clu ±0.10), UB95 0.46% | look CAND 15/1024 = 1.46% ±0.38 (clu ±0.49), UB95 2.25% | FINAL CS 0/1024 = 0.00% ±0.00 (clu ±0.00), UB95 0.29% | pending 0 | INSUFF 0 | look days {120: 1024} | mean t +0.03 sd 0.98 | fb180 {'n': 512, 'look_CS': 1, 'look_CAND': 8, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 2, 'look_CAND': 5, 'final_CS': 0}
+[hl] W1 FINAL CS by distinct price window: 0/512 = 0.00% ±0.00 (clu ±nan), UB95 0.58%
+[hl] W2 FINAL CS by distinct price window: 0/512 = 0.00% ±0.00 (clu ±nan), UB95 0.58%
+liq: worlds 1280 from 4 files, errors 0
+[liq] L1: look CS 1/1280 = 0.08% ±0.08 (clu ±0.08), UB95 0.37% | look CAND 25/1280 = 1.95% ±0.39 (clu ±0.53), UB95 2.72% | FINAL CS 1/1280 = 0.08% ±0.08 (clu ±0.08), UB95 0.37% | pending 0 | INSUFF 0 | look days {120: 1280} | mean t +0.05 sd 1.06 | fb180 {'n': 512, 'look_CS': 1, 'look_CAND': 10, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 0, 'look_CAND': 11, 'final_CS': 0}
+[liq] L2: look CS 1/1280 = 0.08% ±0.08 (clu ±0.08), UB95 0.37% | look CAND 15/1280 = 1.17% ±0.30 (clu ±0.39), UB95 1.80% | FINAL CS 0/1280 = 0.00% ±0.00 (clu ±0.00), UB95 0.23% | pending 0 | INSUFF 0 | look days {120: 1280} | mean t +0.02 sd 0.97 | fb180 {'n': 512, 'look_CS': 1, 'look_CAND': 8, 'final_CS': 0} | fb240 {'n': 512, 'look_CS': 2, 'look_CAND': 5, 'final_CS': 0}
 [liq] per model:
   model test   n  mean_t  sd_t  look_CAND  look_CS  final_CS  final_CAND
-    brk   L1 256    0.03  1.11          9        1         1           0
-    brk   L2 256    0.08  0.98          3        1         0           0
+    brk   L1 384    0.03  1.07          9        1         1           0
+    brk   L2 384    0.06  0.94          3        1         0           0
  hourmv   L1 256    0.06  1.18          6        0         0           0
  hourmv   L2 256   -0.02  1.07          5        0         0           0
-    pdl   L1 256    0.09  0.98          2        0         0           0
-    pdl   L2 256   -0.04  0.95          3        0         0           0
+    pdl   L1 384    0.06  0.97          2        0         0           0
+    pdl   L2 384   -0.04  0.96          3        0         0           0
 vwapdev   L1 256    0.06  1.03          8        0         0           0
 vwapdev   L2 256    0.10  0.93          4        0         0           0
 [liq] look or final CONFIRMED_STAT rows:
 model           src                        t0 test  look_day         look_v   look_t  look_est     rep_v   rep_est        final_v      f
   brk ADA+AVAX+LINK 2023-08-11T00:00:00+00:00   L1       120 CONFIRMED_STAT 3.515300  0.002569 CANDIDATE  0.002855 CONFIRMED_STAT liq_s2
   brk   LTC+DOT+UNI 2023-11-23T00:00:00+00:00   L2       120 CONFIRMED_STAT 3.169409  0.004589 NO_EFFECT -0.001282      NO_EFFECT liq_s2
-[liq] family-wise per world: any FINAL CS 1/1024 = 0.10% ±0.10 (clu ±nan), UB95 0.46% | any look CS 2/1024 = 0.20% ±0.14 (clu ±nan), UB95 0.61% | any look CAND/CS 38/1024 = 3.71% ±0.59 (clu ±nan), UB95 4.84%
-all 8 tests: P(any FINAL CS) ~ 0.10% (1 - product over the three families)
-IDENTITY (A9r2 CSV vs rerun under A9r3): {'sum': {'hl': 116, 'liq': 106}, 'count': {'hl': 116, 'liq': 106}}
+[liq] family-wise per world: any FINAL CS 1/1280 = 0.08% ±0.08 (clu ±nan), UB95 0.37% | any look CS 2/1280 = 0.16% ±0.11 (clu ±nan), UB95 0.49% | any look CAND/CS 38/1280 = 2.97% ±0.47 (clu ±nan), UB95 3.87%
+[liq] L1 FINAL CS by distinct price window: 1/512 = 0.20% ±0.20 (clu ±nan), UB95 0.92%
+[liq] L2 FINAL CS by distinct price window: 0/512 = 0.00% ±0.00 (clu ±nan), UB95 0.58%
+all 8 tests: P(any FINAL CS) ~ 0.08% (1 - product over the three families)
+POWER (planted, own design):
+kind  lev test  n  med_est  mean_t  look_CS%  look_CAND%  final_CS%  final_CS_or_CAND%
+  G1 0.30   G1 40  0.00114    2.68      10.0        60.0       17.5               52.5
+  G1 0.60   G1 40  0.00217    5.01      57.5        35.0       75.0               90.0
+  G2 0.15   G2 40  0.12643    1.34       0.0        20.0        0.0                0.0
+  G2 0.30   G2 40  0.21683    2.54      20.0        50.0       22.5               52.5
+   L 0.10   L1 10  0.00418    5.52      80.0        20.0       90.0               90.0
+   L 0.10   L2 10  0.00329    3.02      50.0        20.0       50.0               60.0
+   L 0.30   L1 15  0.00700   12.46     100.0         0.0      100.0              100.0
+   L 0.30   L2 15  0.00723    8.08     100.0         0.0      100.0              100.0
+   W 0.50   W1 40  0.01562    3.97      80.0        12.5       90.0               90.0
+   W 0.50   W2 40  0.01646    4.82      90.0        10.0      100.0              100.0
+   W 1.00   W1 40  0.02083    5.39      92.5         7.5      100.0              100.0
+   W 1.00   W2 40  0.02120    6.19     100.0         0.0      100.0              100.0
+IDENTITY (A9r2 CSV vs rerun under A9r3): {'sum': {'hl': 116, 'liq': 122}, 'count': {'hl': 116, 'liq': 122}}

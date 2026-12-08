@@ -1,0 +1,55 @@
+{
+ "live/analysis/common.py": {
+  "file_identical": false,
+  "changed": [
+   "RULES"
+  ],
+  "added": [],
+  "removed": []
+ },
+ "live/analysis/gex_eval.py": {
+  "file_identical": false,
+  "changed": [
+   "_rv_prep",
+   "evaluate",
+   "regime_test"
+  ],
+  "added": [
+   "_block4",
+   "calendar_cell",
+   "calendar_link"
+  ],
+  "removed": []
+ },
+ "live/analysis/whales_eval.py": {
+  "file_identical": true,
+  "changed": [],
+  "added": [],
+  "removed": []
+ },
+ "live/analysis/liq_eval.py": {
+  "file_identical": true,
+  "changed": [],
+  "added": [],
+  "removed": []
+ },
+ "live/analysis/run_all.py": {
+  "file_identical": false,
+  "changed": [
+   "HIDE_EXTRA",
+   "_load_frozen",
+   "_save_frozen",
+   "_set_final",
+   "_supersede",
+   "build_report",
+   "confirmatory"
+  ],
+  "added": [
+   "RV_FALLBACK_CAP",
+   "_empty_frozen",
+   "_load_frozen_checked",
+   "_rv_test"
+  ],
+  "removed": []
+ }
+}

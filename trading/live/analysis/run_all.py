@@ -9,21 +9,23 @@ Prices  5m perp candles: data.binance.vision for history + BingX (ccxt) for the 
 Writes  live/state/analysis_report.md  (< 150 lines, safe to paste into chat: no keys, no account data)
         live/state/analysis_report.json (all numbers)
         live/state/analysis_confirmatory.json (final verdicts, written once per scheduled look - amendment A7)
-Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07, A3-A9 and A9.15-A9.20). A test gets ONE
+Protocol: trading/research/loggers_prereg.md (with the amendments of 2026-12-07/08, A3-A9, A9.15-A9.26). A test gets ONE
 confirmatory verdict, on data up to day 120 of collection (180 / 240 if its minimum is not met earlier); every other
 number in the daily report is exploratory and labelled so (A9: no p and no would-be verdict before the look; A9.12 /
 A9.15: from 10 days before the look every estimate / t / p of the open tests and of the family's descriptive block is
-removed at any depth of the JSON and replaced by "hidden" in the report). Each look freezes the sha256 of the prereg and
-of the analysis code and the rules marker (A9r3) next to its verdicts; a look frozen without a marker (code before A9r2)
-is recomputed (A9.10), a look with another marker stays frozen and is recorded as a deviation (A9.17).
+removed at any depth of the JSON and replaced by "hidden" in the report; A9.23: MDE too). Each look freezes the sha256 of
+the prereg and of the analysis code and the rules marker (A9r4) next to its verdicts; a look frozen without a marker (code
+before A9r2) is recomputed (A9.10), a look with another marker stays frozen and is recorded as a deviation (A9.17).
 A9.9: a CONFIRMED_STAT / CANDIDATE of the look is final only after one replication look on the next 120 days; until
-then final.verdict is PENDING (A9.18).
+then final.verdict is PENDING (A9.18). A9.22: an unreadable (or vanished, with a .bak left) frozen-verdict file stops
+every look until it is restored - the code never starts the looks again from an empty file.
 Nothing here places orders or needs API keys.
 """
 import argparse
 import json
 import math
 import os
+import shutil
 import sys
 import time
 import traceback
@@ -188,8 +190,12 @@ def build_report(res, conf, prices, args, elapsed, now):
     base = C.baseline_hashes()
     now_h = C.code_hashes()
     diff = C.hash_diff(now_h, base) if base else ["нет файла A9_BASELINE.sha256"]
-    L.append(f"- Правила анализа: **{C.RULES}** (поправка A9 с продолжением A9.15–A9.20); текущий код = база {C.RULES}: "
+    L.append(f"- Правила анализа: **{C.RULES}** (поправка A9 с продолжением A9.15–A9.26); текущий код = база {C.RULES}: "
              + ("да" if not diff else "**нет** (" + ", ".join(d.split("/")[-1] for d in diff) + ")"))
+    if conf.get("frozen_error"):                                  # A9.22 (F22)
+        L.append(f"- **Файл заморозки `{FROZEN_NAME}` не читается** ({conf['frozen_error']}): окончательные вердикты не "
+                 "показаны, взгляды и повторы не считаются (A9.22). Восстановить файл (копия предыдущей записи — "
+                 f"`{FROZEN_NAME}.bak`, или резервная копия) тем же кодом; до этого отчёт вердиктов не даёт.")
     for fam, name in FAMILIES:
         L.append(f"- {fam}: {conf['status'].get(fam, 'нет данных')}")
     fams = conf["frozen"].get("families", {})
@@ -235,15 +241,16 @@ def build_report(res, conf, prices, args, elapsed, now):
                      "хотя бы один CANDIDATE из 8 бывает примерно в 12% случаев (10–25%, A9.11) — это не результат.")
         g2a = [tid for fam, tid, r in fin if r.get("attribution") and fam == "gex"]
         if g2a:
-            L.append(f"- {', '.join(g2a)}: эффект гаммы сверх RV за 4 ч, 24 ч и 7 суток, недельного тренда цены и дня "
-                     "недели (A9.8, A9.16); другие черты пути цены не контролируются, а гамму, совпадающую с календарём, "
-                     "G2 от календаря не отличает — перед стратегией сравнить с ценовыми правилами.")
+            L.append(f"- {', '.join(g2a)}: эффект гаммы сверх RV за 4 ч, 24 ч и 7 суток, недельного тренда цены и "
+                     "недельного календаря с точностью до 4 часов (день недели × 4-часовой блок; A9.8, A9.21); другие "
+                     "черты пути цены и календарь внутри 4-часового блока не контролируются, а гамму, почти целиком "
+                     "заданную календарём, G2 от календаря не отличает — перед стратегией сравнить с ценовыми правилами.")
         attr = [tid for fam, tid, r in fin if r.get("attribution") and fam == "liq"]
         if attr:
             L.append(f"- {', '.join(attr)}: эффект любого знака сверх движения самого бара (плацебо-перестановка "
                      "ликвидаций пройдена, A9); другие черты пути цены (пробой суточного минимума/максимума, часовое "
                      "движение) не контролируются — причина не обязательно ликвидации.")
-    else:
+    elif not conf.get("frozen_error"):
         L.append("Окончательных вердиктов пока нет — когда и по каким данным будет взгляд, написано в строках выше. "
                  "Когда появятся: «кандидат» — не результат (без всякого эффекта хотя бы один кандидат из 8 тестов "
                  "бывает примерно в 12% случаев, 10–25% в зависимости от рынка), «подтверждено» на взгляде — тоже ещё "
@@ -282,6 +289,8 @@ def build_report(res, conf, prices, args, elapsed, now):
             tc, which = C.decision_t(t.get("conf") or {})
             mde = t.get("mde", float("nan"))
             mde_s = "n/a" if mde is None or not np.isfinite(mde) else (f"{100 * mde:.2f}%" if u.startswith("ret") else f"{mde:.2f}")
+            if t.get("hidden_conf"):                                       # A9.23 (F23): MDE reveals the hidden sd
+                mde_s = HIDDEN_CELL
             st = "разведка" if t["verdict"] == C.EXPLORATORY else t["verdict"]
             if t.get("hidden_conf"):                                       # A9.12 (F12): all parts hidden
                 cells = [HIDDEN_CELL] * 6
@@ -318,10 +327,16 @@ def build_report(res, conf, prices, args, elapsed, now):
         if dg.get("g2_trend_phi") is not None and np.isfinite(dg.get("g2_trend_phi", np.nan)):
             L.append(f"- GEX: связь знака гаммы с «цена ниже 7-дневной средней» (корреляция 0/1 на 4-часовой сетке) "
                      f"{dg['g2_trend_phi']:+.2f}; чем дальше она от нуля, тем меньше G2 говорит о гамме сверх тренда цены (A9.7)")
-        if dg.get("g2_weekend_phi") is not None and np.isfinite(dg.get("g2_weekend_phi", np.nan)):
+        r2c = dg.get("g2_calendar_r2")
+        if r2c is not None and np.isfinite(r2c):                   # A9.21 (F18)
+            L.append(f"- GEX: связь знака гаммы с недельным календарём (4-часовая сетка G2): доля знака гаммы, заданная "
+                     f"ячейками «день недели × 4-часовой блок», R² {r2c:.2f}; наибольший |φ| с одной ячейкой "
+                     f"{C.fmt(dg.get('g2_calendar_phi_max'))}; φ с выходными (сб/вс UTC) {C.fmt(dg.get('g2_weekend_phi'))}. "
+                     "G2 сравнивает гамму только внутри одной ячейки (A9.21): чем ближе R² к 1, тем меньше G2 может "
+                     "отличить гамму от календаря")
+        elif dg.get("g2_weekend_phi") is not None and np.isfinite(dg.get("g2_weekend_phi", np.nan)):
             L.append(f"- GEX: связь знака гаммы с выходными (сб/вс UTC, корреляция 0/1 на 4-часовой сетке) "
-                     f"{dg['g2_weekend_phi']:+.2f}; G2 сравнивает гамму внутри одного дня недели (A9.16): чем ближе к ±1, "
-                     "тем меньше G2 может отличить гамму от календаря")
+                     f"{dg['g2_weekend_phi']:+.2f}")
         L.append("- GEX: доля снимков с отрицательной гаммой all/0dte/1dte: "
                  + " / ".join(C.fmt(dg.get(f"share_neg_{b}")) for b in ("all", "0dte", "1dte"))
                  + "; медианное расстояние уровней all от цены (call/put/zero): "
@@ -463,21 +478,41 @@ def _summary(t, look_day, cutoff, kind="look"):
     return r
 
 
-def _load_frozen(path):
-    try:
-        with open(path) as f:
-            d = json.load(f)
-        if isinstance(d, dict) and isinstance(d.get("families"), dict):
-            return d
-    except Exception:  # noqa: BLE001 - missing or unreadable: start empty (verdicts are recomputed deterministically)
-        pass
+def _empty_frozen():
     return {"protocol": "loggers_prereg.md + amendments 2026-12-07 (A7, A9)", "families": {}}
 
 
+def _load_frozen_checked(path):
+    """A9.22 (F22): (frozen dict, error). error is None for a readable file and for a true first run (neither the file
+    nor its .bak exists); otherwise a short reason - the file exists but cannot be read / parsed, or it vanished while
+    its .bak copy is there. With an error the caller computes no look (never restart the looks from an empty file)."""
+    if not os.path.exists(path):
+        if os.path.exists(path + ".bak"):
+            return _empty_frozen(), f"файла нет, но есть {os.path.basename(path)}.bak (файл удалён или перемещён?)"
+        return _empty_frozen(), None
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        return _empty_frozen(), f"не разбирается: {type(e).__name__}"
+    if not (isinstance(d, dict) and isinstance(d.get("families"), dict)):
+        return _empty_frozen(), "не тот формат (нет словаря families)"
+    return d, None
+
+
+def _load_frozen(path):
+    """Frozen verdicts, or an empty structure when the file is missing / unreadable (callers that must not start from
+    an empty file use _load_frozen_checked; kept for old scripts)."""
+    return _load_frozen_checked(path)[0]
+
+
 def _save_frozen(path, d):
+    """Write atomically; A9.22 (F22): the previous version is kept as <file>.bak."""
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(_jsonable(d), f, indent=1)
+    if os.path.exists(path):
+        shutil.copy2(path, path + ".bak")
     os.replace(tmp, path)
 
 
@@ -497,11 +532,22 @@ def _rep_due(cutoff, rep_day):
     return (pd.Timestamp(cutoff) + pd.Timedelta(days=rep_day) + C.LOOK_SETTLE).isoformat()
 
 
+# A9.21 (F18), switch decided before the null check: when on, G2 and the gamma -> RV variants cannot become a final
+# CONFIRMED_STAT at a fallback look (day 180 / 240) - at most CANDIDATE. Set from the A9.26 result (see the prereg).
+RV_FALLBACK_CAP = False
+
+
+def _rv_test(tid):
+    return tid == "G2" or str(tid).startswith("g.rv.")
+
+
 def _set_final(sm):
     """A9.9: (re)compute the final verdict of a frozen test summary from its look and replication."""
     rp = sm.get("replication") or {}
     rep = (rp["verdict"], (rp.get("conf") or {}).get("est")) if "verdict" in rp else None
     v, why, pending = C.final_verdict((sm["verdict"], (sm.get("conf") or {}).get("est")), rep)
+    if RV_FALLBACK_CAP and v == "CONFIRMED_STAT" and _rv_test(sm.get("id")) and int(sm.get("look_day") or 0) > C.LOOK_DAYS[0]:
+        v, why = "CANDIDATE", f"{why}; capped at CANDIDATE: gamma -> RV at a fallback look (day {sm.get('look_day')}, A9.21)"
     sm["final"] = {"verdict": v, "why": why, "pending": pending, "look_verdict": sm["verdict"]}   # A9.18: PENDING
     if pending:
         sm["final"]["due"] = rp.get("due")
@@ -516,7 +562,7 @@ def _pre_a9r2(rules):
 def _supersede(fz, now, warns, fam):
     """A9.10 / A9.17 (F15): looks frozen by code before A9r2 (no rules marker) are not looks under this protocol - keep
     them under 'superseded' (printed, not used) and let the current code recompute every due look on the same cutoffs.
-    A look frozen under any OTHER marker than the current one (e.g. A9r2 under A9r3) stays frozen: its verdicts are not
+    A look frozen under any OTHER marker than the current one (e.g. A9r2 or A9r3 under A9r4) stays frozen: its verdicts are not
     recomputed; a warning is printed and the deviation is recorded once in fz['deviations']. Returns True if fz changed."""
     looks = fz.get("looks") or {}
     changed = False
@@ -549,8 +595,20 @@ def confirmatory(res, evaluate, state, prices, now, secondary=True):
     A9.9: every CONFIRMED_STAT / CANDIDATE of a look gets one replication look on (cutoff, cutoff + 120 d] (180 / 240 if
     its minimum is not met); the final verdict is in sm['final']. A9.10: looks without the rules marker are superseded."""
     path = os.path.join(state, FROZEN_NAME)
-    frozen = _load_frozen(path)
+    frozen, err = _load_frozen_checked(path)
     status, warns = {}, []
+    if err:                                                    # A9.22 (F22): no look from an empty file
+        for fam, _name in FAMILIES:
+            if fam not in res:
+                continue
+            t0 = (res[fam].get("inventory") or {}).get("t0")
+            if t0 is not None and not (isinstance(t0, float) and not np.isfinite(t0)):
+                frozen["families"][fam] = {"t0": pd.Timestamp(t0).isoformat(), "tests": {}, "secondary_read": [],
+                                           "looks": {}}                       # only for the A9.12 hiding window
+            status[fam] = f"взгляды не считаются: файл заморозки {FROZEN_NAME} {err} (A9.22)"
+        warns.append(f"{FROZEN_NAME}: {err} - no look or replication computed, the file is not overwritten (A9.22); "
+                     f"restore it (previous write: {FROZEN_NAME}.bak) with the same code")
+        return {"frozen": frozen, "status": status, "warnings": warns, "frozen_error": err}
     changed = False
     for fam, _name in FAMILIES:
         if fam not in res:
@@ -719,7 +777,7 @@ HIDDEN_CELL = "скрыто"
 HIDE_KEYS = ("est", "t", "t_day", "t_week", "p", "p_floor", "placebo_t_mean", "sd")
 CONF_HIDE = HIDE_KEYS                                   # name used by A9r2 code and tests
 HIDE_PARTS = ("full", "exp", "conf")
-HIDE_EXTRA = ("real_vs0", "follow_full", "rev_real", "rev_plac", "q_exp")
+HIDE_EXTRA = ("real_vs0", "follow_full", "rev_real", "rev_plac", "q_exp", "mde")   # A9.23 (F23): + MDE
 
 
 def _strip(o, keys=HIDE_KEYS):

@@ -527,8 +527,14 @@ def test_synthetic(root):
                  for k, r in d["families"][f]["tests"].items()} for f in ("gex", "liq")}
     assert after == before and all(d["families"][f]["superseded"] for f in ("gex", "liq")), (before, after)
     assert "не действуют" in text4 and "hl" in d["families"] and "superseded" not in d["families"]["hl"]
-    # (3) a technical failure (no prices) is not a verdict and freezes nothing
+    # A9.22 (F22): the frozen file removed while its .bak is there -> no look is recomputed from scratch
     os.remove(os.path.join(st, run_all.FROZEN_NAME))
+    assert os.path.exists(os.path.join(st, run_all.FROZEN_NAME + ".bak"))
+    res5, text5 = run_all.run(state=st, prices_src=px, secondary=False, quiet=True, explore=False,
+                              now=T0 + pd.Timedelta(days=133))
+    assert not _final(res5) and "не читается" in text5 and not os.path.exists(os.path.join(st, run_all.FROZEN_NAME))
+    # (3) a technical failure (no prices) is not a verdict and freezes nothing (a true first run: no file, no .bak)
+    os.remove(os.path.join(st, run_all.FROZEN_NAME + ".bak"))
     res3, text3 = run_all.run(state=st, prices_src="none", secondary=False, quiet=True, explore=False,
                               now=T0 + pd.Timedelta(days=124))
     assert not _final(res3) and "ждёт цен" in text3
@@ -1047,6 +1053,7 @@ def test_a9r3_hiding_supersede(root):
     assert set(h) == {"hl", "liq"} and not _est_paths(r), _est_paths(r)
     assert r["liq"]["desc"]["sensitivity_all_rows"]["L1"] == {"n": 30, "cascades": 31} and r["liq"]["desc"]["cascades"] == 12
     assert r["hl"]["tests"][0]["conf"]["follow"] == {"n": 40} and "follow_full" not in r["hl"]["tests"][0]
+    assert all("mde" not in t for f in ("hl", "liq") for t in r[f]["tests"]), "A9.23: MDE must be hidden in the window"
     # frozen tests keep their exploratory numbers (A9.12: only tests not yet frozen are hidden)
     fr["frozen"]["families"]["liq"]["tests"] = {"L1": {}}
     r = {"liq": fam_res(run_all.PRIMARY["liq"])}
@@ -1070,6 +1077,8 @@ def test_a9r3_hiding_supersede(root):
     s4 = txt.split("## 4.")[1].split("## 5.")[0]
     assert "t_day" not in s4 and "(t " not in s4 and "%" not in s4 and run_all.HIDDEN in s4, s4
     assert not _est_paths(rp["liq"]) and "## 3." in txt and txt.split("## 3.")[1].count(run_all.HIDDEN_CELL) >= 12
+    s3rows = [ln for ln in txt.split("## 3.")[1].split("## 4.")[0].splitlines() if ln.startswith("| L")]
+    assert s3rows and all(ln.split("|")[9].strip() == run_all.HIDDEN_CELL for ln in s3rows), s3rows   # A9.23: MDE column
     # (2) F15: looks frozen under other rules stay frozen (deviation recorded once); pre-A9r2 ones are recomputed
     st = os.path.join(root, "a9r3")
     os.makedirs(st)
@@ -1088,7 +1097,7 @@ def test_a9r3_hiding_supersede(root):
     for i in tests:
         run_all._set_final(tests[i])
     assert tests["G2"]["final"]["verdict"] == "PENDING" and tests["G2"]["final"]["look_verdict"] == "CONFIRMED_STAT"
-    for rules, kept in (("A9r2", True), ("A9r1", False), (None, False), ("", False), ("A8", False)):
+    for rules, kept in (("A9r2", True), ("A9r3", True), ("A9r1", False), (None, False), ("", False), ("A8", False)):
         lk = dict(look, **({"rules": rules} if rules is not None else {}))
         json.dump({"families": {"gex": {"t0": T0.isoformat(), "tests": json.loads(json.dumps(tests)),
                                         "secondary_read": [], "looks": {"120": lk}}}}, open(path, "w"))
@@ -1097,7 +1106,7 @@ def test_a9r3_hiding_supersede(root):
         fz = conf["frozen"]["families"]["gex"]
         if kept:
             assert len(calls) == n0 and fz["tests"]["G2"]["verdict"] == "CONFIRMED_STAT" and "superseded" not in fz, fz
-            assert fz["deviations"] == [dict(fz["deviations"][0], look="120", rules="A9r2", current=C.RULES)]
+            assert fz["deviations"] == [dict(fz["deviations"][0], look="120", rules=rules, current=C.RULES)]
             assert any("kept frozen" in w for w in conf["warnings"]), conf["warnings"]
             conf2 = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=131), secondary=False)
             assert len(conf2["frozen"]["families"]["gex"]["deviations"]) == 1 and len(calls) == n0   # recorded once
@@ -1105,21 +1114,21 @@ def test_a9r3_hiding_supersede(root):
                                          for f in ("gex", "hl", "liq")}, conf2, fp, type("A", (), {"state": st}), 1.0,
                                         T0 + pd.Timedelta(days=131))
             sec7 = text.split("## 7.")[1].split("## 8.")[0]
-            assert "A9r2" in sec7 and "A9.17" in sec7 and "не пересчитан" in sec7, sec7
+            assert rules in sec7 and "A9.17" in sec7 and "не пересчитан" in sec7, sec7
             assert "ждёт повтора" in text and "**CONFIRMED_STAT**" not in text
         else:
             assert len(calls) == n0 + 1 and fz["superseded"] and fz["looks"]["120"]["rules"] == C.RULES, (rules, fz)
             assert all(r["verdict"] == "NO_EFFECT" for r in fz["tests"].values()) and not fz.get("deviations")
-    # the next bump (A9r3 -> A9r4) keeps A9r3 looks frozen as well
+    # the next bump (current -> a later marker) keeps looks of the current marker frozen as well
     old_rules = C.RULES
     try:
         json.dump({"families": {"gex": {"t0": T0.isoformat(), "tests": json.loads(json.dumps(tests)), "secondary_read": [],
                                         "looks": {"120": dict(look, rules=old_rules)}}}}, open(path, "w"))
-        C.RULES = "A9r4"
+        C.RULES = old_rules + "x"                                  # e.g. A9r4 -> A9r4x (stands for a later bump)
         n0 = len(calls)
         conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=130), secondary=False)
         fz = conf["frozen"]["families"]["gex"]
-        assert len(calls) == n0 and fz["deviations"][0]["rules"] == old_rules and fz["deviations"][0]["current"] == "A9r4"
+        assert len(calls) == n0 and fz["deviations"][0]["rules"] == old_rules and fz["deviations"][0]["current"] == C.RULES
     finally:
         C.RULES = old_rules
     shutil.rmtree(st)
@@ -1128,8 +1137,144 @@ def test_a9r3_hiding_supersede(root):
           "final.verdict PENDING until the replication")
 
 
+# ------------------------------------------------------------------ amendment A9 continuation (rules A9r4, A9.21-A9.25)
+
+def _additive_a9r3(fr):
+    """The A9r3 regression (A9.16: separate 4h-slot and day-of-week dummies), for comparison only."""
+    y = np.log(fr["rv_f"].to_numpy(float))
+    rest = [np.log(fr[c].to_numpy(float)) for c in ("rv_b", "rv_b24", "rv_b7d")] + [fr["below7"].to_numpy(float)]
+    rest += [(fr["slot"].to_numpy() == v).astype(float) for v in sorted(fr["slot"].unique())[1:]]
+    rest += [(fr["dow"].to_numpy() == v).astype(float) for v in sorted(fr["dow"].unique())[1:]]
+    return C.ols_cluster(np.column_stack([fr["neg"].to_numpy(float)] + rest), y, pd.DatetimeIndex(fr["t"]))
+
+
+def test_a9r4_cells():
+    """F18 (A9.21): day-of-week x 4-hour-block cells remove a weekday x session calendar confound that the additive
+    day-of-week + slot dummies of A9r3 leave; cell coding per grid; calendar R^2 / max |phi| in the report."""
+    rng = np.random.default_rng(21)
+    m = 6 * 7 * 24
+    t = pd.date_range("2026-10-05", periods=m, freq="4h", tz="UTC")               # a Monday
+    dow = np.asarray([d.weekday() for d in t])
+    hr = np.asarray([d.hour for d in t])
+    us = ((dow < 5) & (hr >= 12) & (hr < 20)).astype(float)                       # weekday x US session
+    neg = np.where(rng.random(m) < 0.15, 1 - us, us)
+    # ln RV: weekday US session much higher than weekend afternoons (an interaction, not dow + slot)
+    lw = -9 + 0.5 * us - 0.3 * (dow >= 5) + 0.2 * ((hr >= 12) & (hr < 20)) + 0.3 * rng.normal(0, 1, m)
+    fake = pd.DataFrame({"t": t, "rv_f": np.exp(lw), "rv_b": np.exp(-9 + 0.3 * rng.normal(0, 1, m)),
+                         "rv_b24": np.exp(-9 + 0.1 * rng.normal(0, 1, m)), "rv_b7d": np.exp(-9 + 0.01 * rng.normal(0, 1, m)),
+                         "below7": (rng.random(m) < 0.5) * 1.0, "slot": hr // 4, "neg": neg, "dow": dow})
+    add = _additive_a9r3(fake)
+    cells = gex_eval._rv_prep(fake)()
+    assert add["t_day"] > 4 and abs(cells["t_day"]) < 2.5, (add["t_day"], cells["t_day"])
+    cl = gex_eval.calendar_cell(fake)
+    assert set(np.unique(cl)) == {d * 10 + b for d in range(7) for b in range(6)}
+    r2, phmax = gex_eval.calendar_link(fake)
+    phiw = gex_eval._phi(fake["neg"], (fake["dow"] >= 5).astype(float))
+    assert 0.3 < r2 < 0.8 and 0.1 < phmax < 0.5 and abs(phiw) < 0.4, (r2, phmax, phiw)
+    r2_0, _ = gex_eval.calendar_link(fake.assign(neg=(rng.random(m) < 0.5) * 1.0))
+    assert r2_0 < 0.1, r2_0
+    res = gex_eval.regime_test("G2", "x", fake, t[0], t[-1], gex_eval._rv_prep, gex_eval.ECON_RV, 48)
+    assert abs(res["cal_r2"] - r2) < 1e-9 and abs(res["cal_phi_max"] - phmax) < 1e-9
+    # cell coding on the real grids: 4h grid -> cells only; 1h grid -> cells + hour slots; 24h grid -> day of week
+    rng = np.random.default_rng(3)
+    n = 21 * 288
+    idx = pd.date_range("2026-10-05", periods=n, freq="5min", tz="UTC")
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.001, n)))
+    px = pd.DataFrame({"open": c, "high": c, "low": c, "close": c}, index=idx)
+    ts = idx[::3] + pd.Timedelta(seconds=30)
+    df = pd.DataFrame({"x.net": rng.choice([-1.0, 1.0], len(ts))}, index=ts)
+    for hz, n_slot, n_blk in ((48, 6, 6), (12, 24, 6), (288, 1, 1)):
+        fr = gex_eval.regime_frame(df, px, "x.net", hz).dropna(subset=["neg"]).reset_index(drop=True)
+        cl = gex_eval.calendar_cell(fr)
+        assert len(np.unique(cl)) == 7 * n_blk and fr["slot"].nunique() == n_slot, (hz, len(np.unique(cl)))
+        assert (cl // 10 == fr["dow"].to_numpy()).all() and (cl % 10 == pd.DatetimeIndex(fr["t"]).hour // 4).all()
+    # 1h grid: a within-block hour pattern shared by gamma and RV is absorbed by the hour slots kept on top of the cells
+    m1 = 24 * 7 * 6
+    t1 = pd.date_range("2026-10-05", periods=m1, freq="1h", tz="UTC")
+    h1 = np.asarray([d.hour for d in t1])
+    d1 = np.asarray([d.weekday() for d in t1])
+    g1 = ((h1 % 4) == 1).astype(float)
+    g1 = np.where(rng.random(m1) < 0.15, 1 - g1, g1)
+    fr1 = pd.DataFrame({"t": t1, "rv_f": np.exp(-9 + 0.5 * ((h1 % 4) == 1) + 0.3 * rng.normal(0, 1, m1)),
+                        "rv_b": np.exp(-9 + 0.3 * rng.normal(0, 1, m1)), "rv_b24": np.exp(-9 + 0.1 * rng.normal(0, 1, m1)),
+                        "rv_b7d": np.exp(-9 + 0.01 * rng.normal(0, 1, m1)), "below7": (rng.random(m1) < 0.5) * 1.0,
+                        "slot": h1, "neg": g1, "dow": d1})
+    assert abs(gex_eval._rv_prep(fr1)()["t_day"]) < 2.5
+    print(f"ok A9.21 (F18): weekday x session gamma t {add['t_day']:+.1f} with additive day + slot dummies (A9r3) -> "
+          f"{cells['t_day']:+.1f} with day x 4h-block cells; calendar R^2 {r2:.2f} (random gamma {r2_0:.2f}), "
+          f"max |phi| {phmax:.2f}, phi(weekend) {phiw:+.2f}; cells 42 / 42 + 24 hour slots / 7 on the 4h / 1h / 24h grids")
+
+
+def test_a9r4_frozen_and_cap(root):
+    """F22 (A9.22): an unreadable or vanished (with .bak left) frozen file computes no look and is not overwritten; a
+    .bak copy is kept on every save; a true first run still starts. A9.21 switch: fallback-look cap for gamma -> RV."""
+    T0 = pd.Timestamp("2026-10-01 00:07", tz="UTC")
+    st = os.path.join(root, "a9r4")
+    os.makedirs(st)
+    path = os.path.join(st, run_all.FROZEN_NAME)
+    calls = []
+
+    def evaluate(fam, cutoff, start):
+        calls.append((fam, cutoff, start))
+        return {"tests": [_fake_test(i, "NO_EFFECT", 0.01) for i in run_all.PRIMARY["gex"]], "secondary": []}
+    res = {"gex": {"inventory": {"t0": T0}}}
+    fp = _FakePrices()
+    blank = {f: {"inventory": {}, "tests": [], "secondary": [], "desc": {}, "warnings": []} for f in ("gex", "hl", "liq")}
+    A = type("A", (), {"state": st})
+    # first run: no file, no .bak -> the look is computed and frozen; the second save keeps a .bak of the first
+    conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=130), secondary=False)
+    assert len(calls) == 1 and not conf.get("frozen_error") and os.path.exists(path) and not os.path.exists(path + ".bak")
+    good = open(path).read()
+    fz = json.loads(good)
+    fz["families"]["gex"]["note"] = "second write"
+    run_all._save_frozen(path, fz)
+    assert open(path + ".bak").read() == good and "second write" in open(path).read()
+    # unreadable file: nothing computed, nothing written, the report says so and gives no verdicts
+    for bad in ("{not json", json.dumps({"families": []}), ""):
+        with open(path, "w") as f:
+            f.write(bad)
+        n0 = len(calls)
+        conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=260), secondary=False)
+        assert len(calls) == n0 and conf.get("frozen_error") and open(path).read() == bad, (bad, conf)
+        assert "A9.22" in conf["status"]["gex"] and any("A9.22" in w for w in conf["warnings"])
+        text = run_all.build_report(blank, conf, fp, A, 1.0, T0 + pd.Timedelta(days=260))
+        s2 = text.split("## 2.")[1].split("## 3.")[0]
+        assert "не читается" in s2 and "Окончательных вердиктов пока нет" not in s2 and "NO_EFFECT" not in s2, s2
+    # the hiding window still applies (T0 from the data, no frozen test): day 112 hides the open tests
+    rr = {"gex": {"inventory": {"t0": T0}, "tests": [{"id": "G1", "verdict": C.EXPLORATORY, "mde": 0.1,
+                                                      "conf": {"est": 0.1, "t_day": 2.0, "n": 5}}], "desc": {}}}
+    conf = run_all.confirmatory(rr, evaluate, st, fp, T0 + pd.Timedelta(days=112), secondary=False)
+    hid = run_all.hide_before_look(rr, conf, T0 + pd.Timedelta(days=112), secondary=False)
+    assert "gex" in hid and not _est_paths(rr) and "mde" not in rr["gex"]["tests"][0]
+    # vanished file with a .bak left: same as unreadable; restoring the .bak lets the code go on without a new look
+    os.remove(path)
+    n0 = len(calls)
+    conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=260), secondary=False)
+    assert len(calls) == n0 and conf.get("frozen_error") and not os.path.exists(path)
+    shutil.copy2(path + ".bak", path)
+    conf = run_all.confirmatory(res, evaluate, st, fp, T0 + pd.Timedelta(days=131), secondary=False)
+    assert len(calls) == n0 and not conf.get("frozen_error") and conf["frozen"]["families"]["gex"]["looks"]["120"]
+    # A9.21 switch (decided by the A9.26 null check): fallback looks of gamma -> RV capped at CANDIDATE when it is on
+    def sm(tid, day, rv="CONFIRMED_STAT"):
+        x = dict(_fake_test(tid, "CONFIRMED_STAT", 0.2), look_day=day)
+        x["replication"] = {"verdict": rv, "conf": {"est": 0.2}}
+        return run_all._set_final(x)["final"]["verdict"]
+    old = run_all.RV_FALLBACK_CAP
+    try:
+        run_all.RV_FALLBACK_CAP = True
+        assert [sm("G2", 120), sm("G2", 180), sm("g.rv.deribit_BTC.all.1h", 240), sm("W1", 240), sm("G1", 180)] == \
+            ["CONFIRMED_STAT", "CANDIDATE", "CANDIDATE", "CONFIRMED_STAT", "CONFIRMED_STAT"]
+        run_all.RV_FALLBACK_CAP = False
+        assert sm("G2", 240) == "CONFIRMED_STAT"
+    finally:
+        run_all.RV_FALLBACK_CAP = old
+    shutil.rmtree(st)
+    print(f"ok A9.22 (F22): unreadable / vanished frozen file -> no look, file untouched, report says so; .bak kept on "
+          f"save; first run unchanged; A9.21 fallback cap switch works (now {'on' if old else 'off'})")
+
+
 def test_a9r2_baseline():
-    """F10: live/analysis/A9_BASELINE.sha256 pins the prereg and the five analysis files of the current rules (A9r3). A
+    """F10: live/analysis/A9_BASELINE.sha256 pins the prereg and the five analysis files of the current rules (A9r4). A
     failure means
     the code that decides verdicts (or the protocol) changed after the freeze: record the change under 'Отклонения от
     предрегистрации' (A9.5) and only then write a new baseline (sha256sum, paths relative to trading/)."""
@@ -1158,6 +1303,8 @@ def main():
         test_a9r2_replication(root)
         test_a9r3_f14()
         test_a9r3_hiding_supersede(root)
+        test_a9r4_cells()
+        test_a9r4_frozen_and_cap(root)
         test_null_rates()
         if os.environ.get("SKIP_SLOW") != "1":
             test_truncation(root)

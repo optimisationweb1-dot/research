@@ -428,16 +428,54 @@ def _week_controls(src, idx):
     return rv7.reindex(idx).to_numpy(float), ma7.reindex(idx).to_numpy(float)
 
 
+def _block4(fr):
+    """4-hour block of the UTC day (0..5) of each grid node."""
+    return (pd.DatetimeIndex(fr["t"]).hour.to_numpy() // 4).astype(int)
+
+
+def calendar_cell(fr):
+    """A9.21 (F18): weekly calendar cell of each grid node = UTC day of week (Monday = 0) x 4-hour block of the day,
+    coded dow * 10 + block (0..65); None for a frame without the 'dow' column."""
+    if fr is None or "dow" not in fr or len(fr) == 0:
+        return None
+    return fr["dow"].to_numpy().astype(int) * 10 + _block4(fr)
+
+
+def calendar_link(fr, col="neg"):
+    """A9.21: descriptive link of the gamma sign with the weekly calendar on a regime frame: (R^2 of the 0/1 sign on the
+    cell indicators = share of its variance between cells, max |phi| of the sign with one cell). NaN when undefined."""
+    cell = calendar_cell(fr)
+    if cell is None or col not in fr:
+        return float("nan"), float("nan")
+    x = fr[col].to_numpy(float)
+    ok = np.isfinite(x)
+    if ok.sum() < 20 or np.ptp(x[ok]) == 0:
+        return float("nan"), float("nan")
+    x, cl = x[ok], cell[ok]
+    m = pd.Series(x).groupby(cl).transform("mean").to_numpy()
+    r2 = float(((m - x.mean()) ** 2).sum() / ((x - x.mean()) ** 2).sum())
+    phis = [abs(_phi(x, (cl == c).astype(float))) for c in np.unique(cl)]
+    phis = [p for p in phis if np.isfinite(p)]
+    return r2, (float(max(phis)) if phis else float("nan"))
+
+
 def _rv_prep(fr, col="neg"):
     with np.errstate(divide="ignore", invalid="ignore"):
         y = np.log(fr["rv_f"].to_numpy(float))
         rest = [np.log(fr["rv_b"].to_numpy(float)), np.log(fr["rv_b24"].to_numpy(float))]
         if "rv_b7d" in fr:                     # A9.8 (F8): weekly volatility regime and weekly price trend
             rest += [np.log(fr["rv_b7d"].to_numpy(float)), fr["below7"].to_numpy(float)]
-    slots = sorted(fr["slot"].unique())[1:]
-    rest += [(fr["slot"].to_numpy() == s).astype(float) for s in slots]
-    if "dow" in fr:                            # A9.16 (F14): day-of-week fixed effects (weekly calendar, e.g. expiries)
-        rest += [(fr["dow"].to_numpy() == d).astype(float) for d in sorted(fr["dow"].unique())[1:]]
+    slot = fr["slot"].to_numpy()
+    cell = calendar_cell(fr)
+    if cell is None:                           # frame without 'dow' (old layout): time-of-day slots only (A9r2)
+        rest += [(slot == s).astype(float) for s in sorted(np.unique(slot))[1:]]
+    else:
+        # A9.21 (F18): weekly calendar at 4h resolution - one indicator per (UTC day of week x 4-hour block) cell (replaces
+        # the separate slot and day-of-week dummies of A9.16, which are nested in the cells); on a grid finer than 4 h (the
+        # 1h variant) the hour-of-day slots are added as before (collinear combinations: pinv in ols_cluster)
+        rest += [(cell == c).astype(float) for c in sorted(np.unique(cell))[1:]]
+        if not np.array_equal(slot, _block4(fr)):
+            rest += [(slot == s).astype(float) for s in sorted(np.unique(slot))[1:]]
     rest = np.column_stack(rest)
     rest[~np.isfinite(rest)] = np.nan
     y[~np.isfinite(y)] = np.nan
@@ -498,15 +536,17 @@ def regime_test(tid, label, fr, t0, t1, fit, econ_thr, hz, primary=True, col="ne
     econ = np.isfinite(stats["conf"].get("est", np.nan)) and abs(stats["conf"]["est"]) >= econ_thr
     res["verdict"], res["why"] = C.verdict(stats["full"], stats["exp"], stats["conf"], min_ok, econ, need)
     if fit is _rv_prep and res["verdict"] in ("CONFIRMED_STAT", "CANDIDATE"):
-        # amendments A9.7 / A9.8 / A9.16: the RV regression controls past RV over 4 h, 24 h and 7 days, the weekly price
-        # trend (below7) and the day of week; other features of the price path are not controlled
-        res["why"] += ("; A9.8/A9.16: beyond past RV 4h/24h/7d, the weekly price trend (below7) and the day of week; "
-                       "other price-path features not controlled")
-        res["attribution"] = ("gamma sign beyond past RV (4h, 24h, 7d), the weekly trend and the day of week, or other "
-                              "price-path features")
+        # amendments A9.7 / A9.8 / A9.21: the RV regression controls past RV over 4 h, 24 h and 7 days, the weekly price
+        # trend (below7) and the weekly calendar at 4h resolution; other features of the price path are not controlled
+        res["why"] += ("; A9.8/A9.21: beyond past RV 4h/24h/7d, the weekly price trend (below7) and the weekly calendar "
+                       "(day of week x 4-hour block); other price-path features and the calendar within a 4-hour block "
+                       "not controlled")
+        res["attribution"] = ("gamma sign beyond past RV (4h, 24h, 7d), the weekly trend and the weekly calendar (day of "
+                              "week x 4-hour block), or other price-path features")
     res["trend_phi"] = _phi(fr["neg"], fr.get("below7"))
     if "dow" in fr:                            # A9.16: descriptive link of the gamma sign with the weekend (Sat/Sun UTC)
         res["wkend_phi"] = _phi(fr["neg"], (fr["dow"].to_numpy() >= 5).astype(float))
+        res["cal_r2"], res["cal_phi_max"] = calendar_link(fr)    # A9.21: link with the day x 4h-block calendar
     res.update(full=stats["full"], exp=stats["exp"], conf=stats["conf"], n=stats["full"]["n"],
                mde=C.mde(stats["conf"]["n"], stats["conf"].get("sd", float("nan"))), good_days=good_days)
     return res
@@ -575,7 +615,7 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
                     "n": int(len(df))})
     prim = [("G1", "GEX walls (Deribit BTC, all+0dte+1dte) as S/R: 1h bounce vs placebo levels"),
             ("G4", "Zero gamma (Deribit BTC) as S/R: 1h bounce vs placebo levels"),
-            ("G2", "Negative gamma -> log RV next 4h (controls: past RV 4h/24h/7d, weekly trend, time of day, day of week)"),
+            ("G2", "Negative gamma -> log RV next 4h (controls: past RV 4h/24h/7d, weekly trend, day of week x 4h block)"),
             ("G3", "Negative gamma -> 1h return autocorrelation (interaction)")]
     if len(df) == 0:
         msg = "insufficient data: folder state/gex is missing or empty"
@@ -634,6 +674,8 @@ def evaluate(folder, prices, secondary=True, cutoff=None, start=None):
     d = out["desc"]
     d["g2_trend_phi"] = out["tests"][2].get("trend_phi", float("nan"))
     d["g2_weekend_phi"] = out["tests"][2].get("wkend_phi", float("nan"))
+    d["g2_calendar_r2"] = out["tests"][2].get("cal_r2", float("nan"))           # A9.21 (F18)
+    d["g2_calendar_phi_max"] = out["tests"][2].get("cal_phi_max", float("nan"))
     if len(eb):
         real = eb[eb["kind"] == "real"]
         d["touches_by_level"] = {f"{b}/{t}": int(n) for (b, t), n in real.groupby(["bucket", "typ"]).size().items()}

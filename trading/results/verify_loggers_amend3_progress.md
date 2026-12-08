@@ -4,3 +4,10 @@
 - 23:15 supersede test done (results/verify_loggers_amend3_supersede.json: OK). Launched run2.sh (waits ident -> trunc -> replay WORKDIR scratchpad/a3/replay -> null 1/2) and run3.sh (waits null 0/2 -> power). Resume: rerun run1/run2/run3 (skip done). Next: prereg diff, owner docs review.
 - 23:25 moved my scratch to scratchpad/va3 (a3 belongs to the author). Chains relaunched: run2 (ident wait -> trunc -> replay -> null 1/2), run3 (null 0/2 wait -> power -> peek; peek appended to run3.sh after launch: bash reads appended lines, check it ran).
 - 23:05 ident: 238/238 identical (hl 116, liq 122; results/verify_loggers_amend3_ident.csv). trunc: 0 diffs A/C on 6 worlds, B rows 0 bad, positive control caught (results/verify_loggers_amend3_trunc.json). replay running.
+- 23:22 replay done through d124+ (results/verify_loggers_amend3_replay.jsonl, reports scratchpad/va3/replay): hidden d110-122 all 3 families, 0 estimate keys, s3 all 'скрыто', s4 no outcome numbers; d123 frozen, finals PENDING with look_verdict. null 1/2 starts after replay (136 days).
+- 23:45 null 0/2 done; power started (run3). null 1/2 running.
+- 00:10 null gex 953/1014 worlds; power ~half. Waiting.
+- 00:25 null gex done (1014). FINDING: usday (weekday x 12-20 UTC) G2 mean t -0.87/-1.22/-1.55 at d120/180/240; forced d240 look G2 final CS 3/258 (all usday 3/43). mechzg G2 look CS 5/169. liqx (brk/pdl seed4) + power running.
+- 00:30 power restarted with L levels 0.3 (14 worlds) and 0.1 (10 worlds) instead of 0.7 (0.3 already 100%). run2: liqx -> calx (dow x slot cells, exploratory). run3: power -> peek -> author tests. Writing report.
+- 00:45 calx done (results/verify_loggers_amend3_calx.csv): dow x slot cells remove usday bias (t -0.86->+0.12 d120; -1.74->-0.23 d240), power look CS 8/50->2/50. run3 bash stopped (power python continues); run4: peek then author tests.
+- 01:00 all jobs done (peek, author tests PASSED). Report written: results/verify_loggers_amend3.md, verdict NOT CONFIRMED (G2 day x slot calendar confound usday; G2 forced d240 final 3/258; look CS 0.69%; L1 by-window UB 0.92%; deadline not in owner docs).

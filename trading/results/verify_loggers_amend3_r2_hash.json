@@ -1,0 +1,80 @@
+{
+ "files": {
+  "common.py": {
+   "A9r2_622265f": "dd9dc3681a734469",
+   "A9r3_HEAD": "97835ac5c5b146b5",
+   "A9r4_worktree": "139c978ea6109d52"
+  },
+  "gex_eval.py": {
+   "A9r2_622265f": "4d9506f0af8ed87e",
+   "A9r3_HEAD": "517cb604efd830e0",
+   "A9r4_worktree": "eb11558d7700ba9c"
+  },
+  "whales_eval.py": {
+   "A9r2_622265f": "f7de18f2df40b54c",
+   "A9r3_HEAD": "f7de18f2df40b54c",
+   "A9r4_worktree": "f7de18f2df40b54c"
+  },
+  "liq_eval.py": {
+   "A9r2_622265f": "2f917dbb62163a40",
+   "A9r3_HEAD": "2f917dbb62163a40",
+   "A9r4_worktree": "2f917dbb62163a40"
+  },
+  "run_all.py": {
+   "A9r2_622265f": "d49cbe66f6904dbb",
+   "A9r3_HEAD": "5bf2db8f091046ba",
+   "A9r4_worktree": "2b44c25ed676fb78"
+  }
+ },
+ "changed": {
+  "common.py:A9r2_622265f->A9r3_HEAD": [
+   "=PRE_A9R2_RULES",
+   "=RULES",
+   "final_verdict"
+  ],
+  "common.py:A9r3_HEAD->A9r4_worktree": [
+   "=RULES"
+  ],
+  "gex_eval.py:A9r2_622265f->A9r3_HEAD": [
+   "_rv_prep",
+   "evaluate",
+   "regime_frame",
+   "regime_test"
+  ],
+  "gex_eval.py:A9r3_HEAD->A9r4_worktree": [
+   "_block4",
+   "_rv_prep",
+   "calendar_cell",
+   "calendar_link",
+   "evaluate",
+   "regime_test"
+  ],
+  "whales_eval.py:A9r2_622265f->A9r3_HEAD": [],
+  "whales_eval.py:A9r3_HEAD->A9r4_worktree": [],
+  "liq_eval.py:A9r2_622265f->A9r3_HEAD": [],
+  "liq_eval.py:A9r3_HEAD->A9r4_worktree": [],
+  "run_all.py:A9r2_622265f->A9r3_HEAD": [
+   "=CONF_HIDE",
+   "=HIDE_KEYS",
+   "_pre_a9r2",
+   "_set_final",
+   "_strip",
+   "_supersede",
+   "build_report",
+   "hide_before_look"
+  ],
+  "run_all.py:A9r3_HEAD->A9r4_worktree": [
+   "=HIDE_EXTRA",
+   "=RV_FALLBACK_CAP",
+   "_empty_frozen",
+   "_load_frozen",
+   "_load_frozen_checked",
+   "_rv_test",
+   "_save_frozen",
+   "_set_final",
+   "_supersede",
+   "build_report",
+   "confirmatory"
+  ]
+ }
+}

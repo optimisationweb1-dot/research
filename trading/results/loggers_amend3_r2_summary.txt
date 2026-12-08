@@ -1,0 +1,86 @@
+NULL: 1020 worlds; models {'fri24': 85, 'mech7': 85, 'mechzg': 85, 'thuexp': 85, 'usday': 85, 'volreg': 85, 'markov': 85, 'mechvol': 85, 'mkvlong': 85, 'trend30': 85, 'usdst': 85, 'wkend': 85}; errors 0
+
+== mean t CONF (sd) at forced looks, r3 -> r4 ==
+fri24                              n=  85 d120: -0.01 (1.00) -> -0.02 (0.98) | d180: +0.02 (0.89) -> +0.09 (0.91) | d240: -0.14 (1.07) -> +0.02 (1.05) | R2 0.36 phi_wk +0.11 phimax 0.25
+mech7                              n=  85 d120: +0.01 (1.10) -> +0.05 (1.13) | d180: +0.06 (1.10) -> +0.17 (1.04) | d240: -0.05 (1.17) -> -0.01 (1.23) | R2 0.04 phi_wk +0.01 phimax 0.07
+mechzg                             n=  85 d120: +0.08 (1.36) -> +0.05 (1.32) | d180: +0.14 (1.42) -> +0.06 (1.40) | d240: +0.34 (1.42) -> +0.20 (1.43) | R2 0.03 phi_wk -0.00 phimax 0.06
+thuexp                             n=  85 d120: +0.25 (1.11) -> -0.08 (1.10) | d180: +0.44 (0.95) -> +0.02 (1.04) | d240: +0.37 (0.96) -> -0.06 (0.90) | R2 0.37 phi_wk -0.14 phimax 0.25
+usday                              n=  85 d120: -0.90 (0.98) -> +0.05 (1.03) | d180: -1.27 (1.06) -> -0.09 (1.17) | d240: -1.43 (0.99) -> -0.02 (1.05) | R2 0.44 phi_wk -0.22 phimax 0.22
+volreg                             n=  85 d120: +0.47 (1.06) -> +0.49 (1.03) | d180: +0.67 (1.10) -> +0.69 (1.01) | d240: +0.90 (1.05) -> +0.93 (0.97) | R2 0.08 phi_wk -0.03 phimax 0.08
+markov                             n=  85 d120: +0.21 (1.09) -> +0.22 (1.04) | d180: -0.12 (1.15) -> -0.13 (1.07) | d240: -0.08 (1.18) -> -0.04 (1.10) | R2 0.04 phi_wk -0.00 phimax 0.06
+mechvol                            n=  85 d120: +0.22 (1.26) -> +0.16 (1.18) | d180: +0.14 (1.33) -> +0.08 (1.25) | d240: +0.09 (1.19) -> +0.02 (1.14) | R2 0.01 phi_wk +0.00 phimax 0.03
+mkvlong                            n=  85 d120: -0.03 (1.35) -> -0.02 (1.26) | d180: +0.12 (1.38) -> +0.11 (1.31) | d240: -0.14 (1.41) -> -0.12 (1.33) | R2 0.02 phi_wk -0.00 phimax 0.04
+trend30                            n=  85 d120: -0.33 (1.04) -> -0.28 (1.08) | d180: -0.53 (1.31) -> -0.54 (1.31) | d240: -0.46 (1.20) -> -0.50 (1.23) | R2 0.03 phi_wk +0.02 phimax 0.06
+usdst                              n=  85 d120: -0.97 (1.04) -> -0.12 (1.02) | d180: -1.10 (1.03) -> +0.04 (0.99) | d240: -1.49 (1.08) -> -0.02 (0.89) | R2 0.45 phi_wk -0.23 phimax 0.22
+wkend                              n=  85 d120: +0.24 (1.01) -> +0.17 (1.00) | d180: +0.13 (0.92) -> +0.03 (0.84) | d240: +0.30 (1.02) -> +0.11 (0.92) | R2 0.50 phi_wk +0.55 phimax 0.17
+[календарь]                        n= 425 d120: -0.28 (1.16) -> -0.00 (1.03) | d180: -0.36 (1.19) -> +0.02 (0.99) | d240: -0.48 (1.31) -> +0.00 (0.96) | R2 0.42 phi_wk +0.01 phimax 0.22
+[медленные / не связаны с ценой]   n= 255 d120: +0.08 (1.27) -> +0.08 (1.21) | d180: +0.05 (1.32) -> +0.02 (1.27) | d240: +0.04 (1.35) -> +0.01 (1.30) | R2 0.03 phi_wk -0.00 phimax 0.05
+[тренд цены]                       n= 170 d120: -0.16 (1.08) -> -0.12 (1.12) | d180: -0.23 (1.24) -> -0.18 (1.23) | d240: -0.26 (1.20) -> -0.26 (1.25) | R2 0.03 phi_wk +0.01 phimax 0.07
+[режим волатильности]              n= 170 d120: +0.35 (1.17) -> +0.33 (1.12) | d180: +0.40 (1.24) -> +0.39 (1.17) | d240: +0.50 (1.19) -> +0.48 (1.15) | R2 0.04 phi_wk -0.02 phimax 0.06
+[все]                              n=1020 d120: -0.06 (1.20) -> +0.05 (1.11) | d180: -0.11 (1.27) -> +0.05 (1.15) | d240: -0.15 (1.33) -> +0.04 (1.15) | R2 0.20 phi_wk +0.01 phimax 0.13
+
+== forced looks: look CAND / look CS / final CS / final CAND / REP_OUT, r3 -> r4 ==
+fri24                              d120: 2/0/0/0/0 -> 1/1/0/0/0 | d180: 0/0/0/0/0 -> 1/0/0/0/0 | d240: 1/0/0/0/0 -> 2/0/0/0/0
+mech7                              d120: 3/1/0/1/0 -> 5/0/0/1/0 | d180: 2/1/0/0/0 -> 1/0/0/0/0 | d240: 6/0/0/0/0 -> 5/0/0/0/0
+mechzg                             d120: 3/3/0/0/0 -> 2/3/0/0/0 | d180: 10/2/0/1/0 -> 8/1/0/1/0 | d240: 2/3/0/0/0 -> 8/1/0/0/0
+thuexp                             d120: 3/0/0/0/0 -> 4/0/0/0/0 | d180: 2/0/0/1/0 -> 1/0/0/0/0 | d240: 1/0/0/0/0 -> 1/0/0/0/0
+usday                              d120: 5/1/1/0/0 -> 2/1/0/0/0 | d180: 14/1/2/1/0 -> 1/0/0/0/0 | d240: 17/1/1/4/0 -> 4/0/0/0/0
+volreg                             d120: 2/1/0/0/0 -> 4/0/0/0/0 | d180: 6/0/0/0/0 -> 6/0/0/0/0 | d240: 9/0/0/0/2 -> 8/0/0/0/0
+markov                             d120: 2/0/0/0/0 -> 3/0/0/0/0 | d180: 1/0/0/0/0 -> 1/0/0/0/0 | d240: 4/0/0/0/0 -> 2/0/0/0/0
+mechvol                            d120: 4/0/0/0/0 -> 4/0/0/0/0 | d180: 5/0/0/0/0 -> 3/0/0/0/0 | d240: 2/0/0/0/0 -> 1/0/0/0/0
+mkvlong                            d120: 2/0/0/0/0 -> 1/0/0/0/0 | d180: 4/1/0/0/0 -> 5/0/0/0/0 | d240: 2/0/0/0/0 -> 2/0/0/0/0
+trend30                            d120: 0/0/0/0/0 -> 0/0/0/0/0 | d180: 4/0/0/0/0 -> 4/0/0/0/0 | d240: 6/0/0/0/0 -> 5/0/0/1/0
+usdst                              d120: 9/0/0/1/0 -> 4/0/0/0/0 | d180: 11/2/0/3/0 -> 4/0/0/0/0 | d240: 12/4/1/5/0 -> 1/0/0/0/0
+wkend                              d120: 0/0/0/0/0 -> 1/0/0/0/0 | d180: 1/0/0/0/0 -> 0/0/0/0/0 | d240: 3/0/0/0/0 -> 5/0/0/0/0
+[календарь]                        d120: 19/1/1/1/0 -> 12/2/0/0/0 | d180: 28/3/2/5/0 -> 7/0/0/0/0 | d240: 34/5/2/9/0 -> 13/0/0/0/0
+[медленные / не связаны с ценой]   d120: 7/3/0/0/0 -> 6/3/0/0/0 | d180: 15/3/0/1/0 -> 14/1/0/1/0 | d240: 8/3/0/0/0 -> 12/1/0/0/0
+[тренд цены]                       d120: 3/1/0/1/0 -> 5/0/0/1/0 | d180: 6/1/0/0/0 -> 5/0/0/0/0 | d240: 12/0/0/0/0 -> 10/0/0/1/0
+[режим волатильности]              d120: 6/1/0/0/0 -> 8/0/0/0/0 | d180: 11/0/0/0/0 -> 9/0/0/0/0 | d240: 11/0/0/0/2 -> 9/0/0/0/0
+[все]                              d120: 35/6/1/2/0 -> 31/5/0/1/0 | d180: 60/7/2/6/0 -> 35/1/0/1/0 | d240: 65/8/2/9/2 -> 44/1/0/1/0
+
+== scheduled path (first non-INSUFFICIENT of 120/180/240): look CS / CAND / final CS / REP_OUT, r3 -> r4 ==
+fri24                              look CS 0 -> 1; CAND 2 -> 1; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 85}
+mech7                              look CS 1 -> 0; CAND 3 -> 5; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 85}
+mechzg                             look CS 3 -> 3; CAND 3 -> 2; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 84, 180: 1}
+thuexp                             look CS 0 -> 0; CAND 3 -> 4; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 85}
+usday                              look CS 1 -> 1; CAND 5 -> 2; final CS 1 -> 0; out 0 -> 0; look day r4 {120: 85}
+volreg                             look CS 1 -> 0; CAND 2 -> 4; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 68, 180: 16, 240: 1}
+markov                             look CS 0 -> 0; CAND 2 -> 3; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 84, 180: 1}
+mechvol                            look CS 0 -> 0; CAND 4 -> 4; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 82, 180: 3}
+mkvlong                            look CS 0 -> 0; CAND 3 -> 2; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 77, 180: 7, 240: 1}
+trend30                            look CS 0 -> 0; CAND 2 -> 1; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 71, 180: 13, 240: 1}
+usdst                              look CS 0 -> 0; CAND 9 -> 4; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 85}
+wkend                              look CS 0 -> 0; CAND 0 -> 1; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 85}
+[календарь]                        look CS 1 -> 2; CAND 19 -> 12; final CS 1 -> 0; out 0 -> 0; look day r4 {120: 425}
+[медленные / не связаны с ценой]   look CS 3 -> 3; CAND 8 -> 7; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 245, 180: 9, 240: 1}
+[тренд цены]                       look CS 1 -> 0; CAND 5 -> 6; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 156, 180: 13, 240: 1}
+[режим волатильности]              look CS 1 -> 0; CAND 6 -> 8; final CS 0 -> 0; out 0 -> 0; look day r4 {120: 150, 180: 19, 240: 1}
+[все]                              look CS 6 -> 5; CAND 38 -> 33; final CS 1 -> 0; out 0 -> 0; look day r4 {120: 976, 180: 41, 240: 3}
+
+== pooled (all models) ==
+r3: scheduled look CS 6 из 1020 (0.59%; ≤ 1.16%) ±0.25 (cluster); CAND 3.73% ±0.37; final CS 1 из 1020 (0.10%; ≤ 0.46%)
+   forced d120: look CS 6 из 1020 (0.59%; ≤ 1.16%); CAND 3.43%; final CS 1 из 1020 (0.10%; ≤ 0.46%); REP_OUT 0
+   forced d180: look CS 7 из 1020 (0.69%; ≤ 1.29%); CAND 5.88%; final CS 2 из 1020 (0.20%; ≤ 0.62%); REP_OUT 0
+   forced d240: look CS 8 из 1020 (0.78%; ≤ 1.41%); CAND 6.37%; final CS 2 из 1020 (0.20%; ≤ 0.62%); REP_OUT 2
+r4: scheduled look CS 5 из 1020 (0.49%; ≤ 1.03%) ±0.24 (cluster); CAND 3.24% ±0.49; final CS 0 из 1020 (0.00%; ≤ 0.29%)
+   forced d120: look CS 5 из 1020 (0.49%; ≤ 1.03%); CAND 3.04%; final CS 0 из 1020 (0.00%; ≤ 0.29%); REP_OUT 0
+   forced d180: look CS 1 из 1020 (0.10%; ≤ 0.46%); CAND 3.43%; final CS 0 из 1020 (0.00%; ≤ 0.29%); REP_OUT 0
+   forced d240: look CS 1 из 1020 (0.10%; ≤ 0.46%); CAND 4.31%; final CS 0 из 1020 (0.00%; ≤ 0.29%); REP_OUT 0
+
+A9.21 SWITCH: {180: {'k': 0, 'n': 1020, 'rate': 0.0, 'ub95': 0.002932683682081272, 'fires': False}, 240: {'k': 0, 'n': 1020, 'rate': 0.0, 'ub95': 0.002932683682081272, 'fires': False}} -> RV_FALLBACK_CAP = False
+
+== r4 worlds with a look CS or a final CS (any forced day) ==
+mechzg ETH 2025-07-03: d120 NO_EFFECT t -2.45 rep nan final NO_EFFECT; d180 NO_EFFECT t -1.35 rep nan final NO_EFFECT; d240 CONFIRMED_STAT t -3.49 rep NO_EFFECT final NO_EFFECT
+mechzg BTC 2025-05-28: d120 CONFIRMED_STAT t +3.88 rep NO_EFFECT final NO_EFFECT; d180 NO_EFFECT t +1.90 rep nan final NO_EFFECT; d240 CANDIDATE t +2.80 rep NO_EFFECT final NO_EFFECT
+mechzg ETH 2025-09-13: d120 CONFIRMED_STAT t -3.38 rep NO_EFFECT final NO_EFFECT; d180 NO_EFFECT t -1.77 rep nan final NO_EFFECT; d240 NO_EFFECT t +0.47 rep nan final NO_EFFECT
+fri24 ETH 2025-03-29: d120 CONFIRMED_STAT t -3.40 rep NO_EFFECT final NO_EFFECT; d180 NO_EFFECT t -0.30 rep nan final NO_EFFECT; d240 NO_EFFECT t +0.08 rep nan final NO_EFFECT
+mechzg ETH 2025-08-20: d120 NO_EFFECT t +0.45 rep nan final NO_EFFECT; d180 CONFIRMED_STAT t -3.32 rep NO_EFFECT final NO_EFFECT; d240 NO_EFFECT t +0.69 rep nan final NO_EFFECT
+mechzg BTC 2025-08-08: d120 CONFIRMED_STAT t +3.57 rep NO_EFFECT final NO_EFFECT; d180 NO_EFFECT t +1.51 rep nan final NO_EFFECT; d240 NO_EFFECT t +1.23 rep nan final NO_EFFECT
+usday ETH 2024-08-25: d120 CONFIRMED_STAT t -3.50 rep NO_EFFECT final NO_EFFECT; d180 NO_EFFECT t -0.87 rep nan final NO_EFFECT; d240 NO_EFFECT t +0.04 rep nan final NO_EFFECT
+
+POWER: 215 worlds
+markov   b=0.25 n= 43: mean t +1.97 -> +1.76; look >=CAND 34.9% -> 34.9%; look CS 16.3% -> 11.6%; final CS 14.0% -> 14.0%; paired only r4 / only r3: 0 / 0
+markov   b=0.50 n= 43: mean t +3.16 -> +2.93; look >=CAND 76.7% -> 79.1%; look CS 37.2% -> 32.6%; final CS 48.8% -> 51.2%; paired only r4 / only r3: 2 / 1
+usday    b=0.50 n= 43: mean t +3.87 -> +4.50; look >=CAND 93.0% -> 95.3%; look CS 65.1% -> 86.0%; final CS 76.7% -> 95.3%; paired only r4 / only r3: 9 / 1
+vplant   b=0.30 n= 43: mean t +2.58 -> +2.38; look >=CAND 69.8% -> 58.1%; look CS 20.9% -> 18.6%; final CS 27.9% -> 18.6%; paired only r4 / only r3: 0 / 4
+wkend    b=0.50 n= 43: mean t +4.59 -> +4.33; look >=CAND 100.0% -> 100.0%; look CS 83.7% -> 81.4%; final CS 100.0% -> 100.0%; paired only r4 / only r3: 0 / 0

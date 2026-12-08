@@ -1,0 +1,9 @@
+# loggers_amend3_r2 progress (F18-F23 after verify_loggers_amend3)
+- 2026-12-08 00:53 UTC: started. No prior progress for this key. No background python processes (ps). Verifier verify_loggers_amend3 finished (report written).
+- 00:59 prereg A9.21-A9.25 appended (before any code edit of this round). Prefix byte-identical (cmp -n 114028).
+- 00:59 FIRST code edit of this round (gex_eval: cells, calendar_link).
+- 01:03 launched G2 null chains results/loggers_amend3_r2_run.sh 0|1 2 (1020 null worlds, then 215 power; logs scratchpad a3r2/run_w*.log; csv results/loggers_amend3_r2_g2{null,power}_w{0,1}.csv). Driver fidelity vs real gex_eval.evaluate: 6/6 identical (verdict, est, t_day, p). Resume: rerun the two run.sh (skips done rows).
+- 01:25 interim 400 worlds: r3 forced d180/d240 final CS 1/2 of 400 (reproduces verifier's usday-type finding); r4 0/0; r4 scheduled look CS 1/400. Code edits done: gex_eval (F18), run_all (F22, F23, cap switch off), common RULES=A9r4, tests added (quick subset passed), README (placeholders [NULL_G2]/[CAP]/[NULL_RESID]), note atop results/loggers_amend3.md. Handoff text for STATUS/OWNER_GUIDE/RUNBOOK drafted in scratchpad a3r2/handoff.md.
+- 02:04 null (1020) + power (215) done; summary written. Switch A9.21: r4 forced d180/d240 final CS 0/1020 each (UB 0.29%) -> NOT fired, RV_FALLBACK_CAP stays False. Launched ident (hl/liq) and replay (A9r4 hiding/MDE).
+- 02:07 ident 72/72 identical (hl 34, liq 38); replay d110/116/122 hidden, 0 estimate keys incl. MDE, 56 hidden cells. A9.26 appended (prefix + A9.21-25 byte-identical). Baseline A9r4 written (RV_FALLBACK_CAP False).
+- 02:17 full tests PASSED (181 s); run_all empty rc0 (A9r4 база да); synthetic CLI rc0 64 s, all PENDING, A9r4; corrupted-file CLI check ok. README filled. Report results/loggers_amend3_r2.md written.
